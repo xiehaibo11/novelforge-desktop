@@ -53,7 +53,8 @@ tests/                         # Vitest 单元测试（*.test.ts），与核心�
 - **双编译路径导入规则** `[必须]`：
   - `src/renderer` 与 `tests` 使用路径别名 `@shared/*`、`@renderer/*`（配置于 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts`）。
   - `src/main` 与 `src/preload` 由 `tsconfig.main.json` 以 CommonJS 编译输出至 `dist-electron/`，**必须使用相对路径导入**（如 `../shared/ipc`），禁止在主进程源码中使用 `@shared/*` 别名。
-- **契约先行与模块粒度** `[建议]`：新增跨进程功能时先更新 `src/shared/types.ts` 与 `src/shared/ipc.ts`；单文件建议 ≤ 350 行，单函数 ≤ 60 行，复杂纯算法抽离为无 I/O 依赖的函数以便单测。
+- **契约先行与模块粒度** `[建议]`：新增跨进程功能时先更新 `src/shared/types.ts` 与 `src/shared/ipc.ts`；单函数 ≤ 60 行，复杂纯算法抽离为无 I/O 依赖的函数以便单测。
+- **单文件行数上限** `[必须]`：`src/` 与 `tests/` 下每个源码文件 ≤ 300 行（`wc -l`），宜控制在 200–300 行内的高内聚模块。超出时按职责拆分：原文件路径保留为入口并继续导出原有名称（调用方无需改动），拆出的模块放入同级领域目录（如 `services/fanqie/`、`components/fanqieRadar/`、`shared/schema/`），子模块不得反向导入入口文件以免循环依赖。
 
 ---
 
@@ -166,7 +167,7 @@ ipcMain.handle(IPC_CHANNELS.AI_DETECT, async (_event, payload: unknown): Promise
 
 ## 6. React UI 与交互规范
 
-- **组件职责与单向数据流** `[必须]`：统一采用 React 19 函数组件；容器层负责调用 `window.novelforge` 与维护异步状态，展示组件仅接收 Props 与事件回调，单组件超过 250 行须按子区域拆分；切页卸载时需忽略过期异步回调。
+- **组件职责与单向数据流** `[必须]`：统一采用 React 19 函数组件；容器层负责调用 `window.novelforge` 与维护异步状态，展示组件仅接收 Props 与事件回调，单组件文件超过 300 行须拆分为子组件、自定义 Hook 与纯函数模块；切页卸载时需忽略过期异步回调。
 - **Tailwind 设计 Token** `[必须]`：样式严格复用 `tailwind.config.js` 定义的语义 Token，`[禁止]` 在 JSX 中硬编码散落的任意十六进制色值：
   - 背景与边框：`bg-canvas`（`#0b0e14`）、`bg-surface`（`#131823`）、`bg-panel`（`#1a2130`）、`border-border`（`#273145`）。
   - 品牌强调色：`accent`（`#f97316` 火焰橙，主按钮/热榜高亮）、`cyber`（`#38bdf8` 赛博青，AI 检测与数据指标）。
@@ -232,6 +233,7 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
 - **提交信息规范** `[建议]`：采用 Conventional Commits，格式 `<type>(<scope>): <中文简述>`，如 `feat(humanizer): 增加深度网文化去AI味档位`、`fix(storage): 修复临时文件清理异常`。
 - **PR / 提交前强制自查清单** `[必须]`：
   - [ ] `npm run typecheck`、`npm run test`、`npm run build` 均零错误通过。
+  - [ ] 变更涉及的源码文件均 ≤ 300 行。
   - [ ] 变更中无新增 `any`、无敏感密钥/正文日志泄露、无越权 Node/IPC 暴露。
   - [ ] 新增 IPC 频道已同步声明于 `src/shared/ipc.ts`、`src/preload/index.ts` 与 `src/main/ipcHandlers.ts`。
   - [ ] 新增业务服务均实现超时控制、可观测降级与 `Result<T>` 统一返回。
