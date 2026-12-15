@@ -1,0 +1,70 @@
+import { useMemo } from 'react';
+import type { DesktopApi } from '@shared/ipc';
+import type { Result } from '@shared/types';
+
+function notElectronResult<T>(): Promise<Result<T>> {
+  return Promise.resolve({
+    ok: false,
+    error: {
+      code: 'NOT_ELECTRON',
+      message: '请在 Electron 桌面端窗口中运行此功能',
+    },
+  });
+}
+
+const FALLBACK_DESKTOP_API: DesktopApi = {
+  loadWorkspace: () => notElectronResult(),
+  updateProject: () => notElectronResult(),
+  createProject: () => notElectronResult(),
+  switchProject: () => notElectronResult(),
+  deleteProject: () => notElectronResult(),
+  saveChapters: () => notElectronResult(),
+  saveCharacters: () => notElectronResult(),
+  saveForeshadows: () => notElectronResult(),
+  generateChapterText: () => notElectronResult(),
+  scanBookAiHealth: () => notElectronResult(),
+  generateTitles: () => notElectronResult(),
+  checkTitlesUniqueness: () => notElectronResult(),
+  replaceDuplicateTitle: () => notElectronResult(),
+  fetchFanqieRanking: () => notElectronResult(),
+  batchFetchFanqie: () => notElectronResult(),
+  fetchFanqieDirectory: () => notElectronResult(),
+  getFanqieAuthStatus: () => notElectronResult(),
+  logoutFanqieAuth: () => notElectronResult(),
+  recommendFusionCompanions: () => notElectronResult(),
+  deconstructBook: () => notElectronResult(),
+  removeDeconstructedBook: () => notElectronResult(),
+  generateFusion: () => notElectronResult(),
+  detectAiFlavor: () => notElectronResult(),
+  rewriteDeAi: () => notElectronResult(),
+  saveSettings: () => notElectronResult(),
+  testLlmConnection: () => notElectronResult(),
+  getCliProviderAuthStatus: () => notElectronResult(),
+  loginCliProvider: () => notElectronResult(),
+  logoutCliProvider: () => notElectronResult(),
+  importTextFile: () => notElectronResult(),
+  exportTextFile: () => notElectronResult(),
+  openDataDir: () => notElectronResult(),
+  openExternalUrl: () => notElectronResult(),
+  openInAppReader: () => notElectronResult(),
+  resizeInAppReader: () => notElectronResult(),
+  reloadInAppReader: () => notElectronResult(),
+  closeInAppReader: () => notElectronResult(),
+};
+
+export function getDesktopApi(): DesktopApi {
+  if (typeof window !== 'undefined' && window.desktopApi) {
+    return window.desktopApi;
+  }
+  return FALLBACK_DESKTOP_API;
+}
+
+export function useDesktopApi(): { api: DesktopApi; isElectron: boolean } {
+  return useMemo(() => {
+    const isElectron = typeof window !== 'undefined' && Boolean(window.desktopApi);
+    return {
+      api: getDesktopApi(),
+      isElectron,
+    };
+  }, []);
+}
