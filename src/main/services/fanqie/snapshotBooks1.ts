@@ -1,0 +1,158 @@
+import type { FanqieBook } from '../../../shared/types';
+
+export const FANQIE_SNAPSHOT_BOOKS_1: readonly FanqieBook[] = [
+
+  {
+    bookId: 'fq-snap-1001',
+    title: '《让你写网文，没让你拿代码重构修仙界》',
+    author: '键盘敲碎天道',
+    category: '玄幻脑洞',
+    tags: ['程序员', '穿书', '搞笑', '系统', '硬核爽文'],
+    abstract:
+      '全栈架构师陈屿熬夜赶稿猝死，穿进自己写的逻辑稀碎玄幻文。护山大阵是死循环、功法心魔是内存泄漏、飞升雷劫竟是高并发压测！陈屿掏出天道调试面板，反手给修仙界热更新打补丁。',
+    score: 9.6,
+    readCountText: '186.4万人在读',
+    wordCountText: '112.8万字',
+    status: '连载中',
+    rankPosition: 1,
+    channel: 'male',
+    rankType: 'read',
+    source: 'offline-snapshot',
+    sampleText:
+      '“长老，你这九霄雷阵别再催动了，再跑两秒灵脉就OOM了。”陈屿翘着二郎腿指了指头顶冒黑烟的阵眼，“谁写的代码不加退出条件？递归套了三千层，真不怕天道把你们宗门进程直接Kill掉？”大长老胡子发抖，刚想骂他妖言惑众，头顶阵盘“啪”一声弹出红字警告。',
+  },
+  {
+    bookId: 'fq-snap-1002',
+    title: '《我都成幕后大反派了，魔尊还在帮我写单元测试》',
+    author: '递归不栈溢出',
+    category: '搞笑迪化',
+    tags: ['迪化流', '幕后黑手', '穿书', '对话玩梗', '反套路'],
+    abstract:
+      '社畜周衍穿成活不过三章的炮灰外门弟子，为了保命随口把互联网黑话当成无上道经糊弄魔尊。结果魔尊不仅信了，还连夜要求魔教十万弟子实行敏捷迭代与每日站会。',
+    score: 9.5,
+    readCountText: '154.2万人在读',
+    wordCountText: '96.4万字',
+    status: '连载中',
+    rankPosition: 2,
+    channel: 'male',
+    rankType: 'read',
+    source: 'offline-snapshot',
+    sampleText:
+      '魔尊负手立于血海之上，沉痛反思：“先生昨日所言‘解耦与降级’，本座悟了一整夜——莫非是要本座斩断七情六欲，自降修为以诱正道入局？”周衍端着枸杞茶手一抖：“大佬，我就让你把炼丹炉和引雷塔分开接电，别动不动就自废修为行不行！”',
+  },
+  {
+    bookId: 'fq-snap-1003',
+    title: '《赛博飞升：我的金丹其实是块液冷显卡》',
+    author: '液冷道君',
+    category: '科幻修仙',
+    tags: ['科幻修仙', '硬核', '脑洞', '搞笑', '算力流'],
+    abstract:
+      '别人结丹靠吞吐天地灵气，许燃结丹靠拉满算力集群超频运算。当上界仙帝降下灭世剑阵时，许燃默默打开了分布式并行计算：“剑气轨迹我都给你算成开源文档了，还装呢？”',
+    score: 9.4,
+    readCountText: '129.7万人在读',
+    wordCountText: '148.0万字',
+    status: '连载中',
+    rankPosition: 3,
+    channel: 'male',
+    rankType: 'read',
+    source: 'offline-snapshot',
+    sampleText:
+      '丹田里风扇嗡嗡直转，散热片透着幽蓝冷光。剑宗天骄一剑劈出三百道虚影，许燃戴上护目镜扫了一眼：“光追开太高了，帧率掉到十五了哥们，左下角那道才是本体。”说完反手一板砖把天骄拍进了草丛。',
+  },
+  {
+    bookId: 'fq-snap-1004',
+    title: '《天道报错404，我带着注释文档穿进来了》',
+    author: '注释写满十万字',
+    category: '玄幻脑洞',
+    tags: ['穿书', '程序员', '热更新', '吐槽役', '爽文'],
+    abstract:
+      '林知穿进自己停更三年的大纲草稿，发现因为当时没写配角结局，全世界 NPC 都卡在门口疯狂鬼畜。好在他手里握着一份带隐藏后门的架构文档，修一个 Bug 就能领一份天道分红。',
+    score: 9.5,
+    readCountText: '92.3万人在读',
+    wordCountText: '41.2万字',
+    status: '连载中',
+    rankPosition: 1,
+    channel: 'male',
+    rankType: 'new',
+    source: 'offline-snapshot',
+    sampleText:
+      '城门守卫原地鬼畜转了八十圈，嘴里循环播放：“来者止步、来者止步、NullPointerException！”林知捂着额头叹了口气，顺手从怀里掏出玉简敲了两行补丁：“怪不得当年读者骂我烂尾，我这状态机压根没写默认分支啊。”',
+  },
+  {
+    bookId: 'fq-snap-1005',
+    title: '《系统劝我当舔狗，我反手把系统源码开源了》',
+    author: '反手一个PR',
+    category: '都市脑洞',
+    tags: ['反套路', '系统流', '搞笑', '程序员', '沙雕'],
+    abstract:
+      '绑定坑爹舔狗系统第一天，陆沉直接逆向反编译了系统安装包，不仅把任务奖励改成了十倍，还顺手把系统接口开放给全校学生免费领羊毛，把主神干得连夜发公告求饶。',
+    score: 9.3,
+    readCountText: '78.6万人在读',
+    wordCountText: '36.5万字',
+    status: '连载中',
+    rankPosition: 2,
+    channel: 'male',
+    rankType: 'new',
+    source: 'offline-snapshot',
+    sampleText:
+      '【警告！宿主正在尝试越权访问系统核心配置，即将执行电击惩罚！】陆沉敲下回车键，淡定喝了口冰美式：“别叫了，你那电击模块走的是明文传输，我刚把目标地址改成你主神机房了，现在麻的是谁？”',
+  },
+  {
+    bookId: 'fq-snap-1006',
+    title: '《规则怪谈：别人靠命试错，我靠抓包看日志》',
+    author: '日志救我狗命',
+    category: '悬疑脑洞',
+    tags: ['规则怪谈', '硬核', '搞笑', '吐槽役', '智斗'],
+    abstract:
+      '诡异副本降临全球，每条纸条规则真假难辨。社畜测试工程师沈舟觉醒“异常日志视界”，别人看见的是索命鬼怪，他看见的是满屏飘红的报错堆栈和可卡死怪物的边界条件。',
+    score: 9.4,
+    readCountText: '85.1万人在读',
+    wordCountText: '52.9万字',
+    status: '连载中',
+    rankPosition: 3,
+    channel: 'male',
+    rankType: 'new',
+    source: 'offline-snapshot',
+    sampleText:
+      '规则第四条写着：半夜听见敲门声绝不能回答“是谁”。沈舟盯着门缝飘出来的红色报错日志乐了，直接冲门外喊了句：“你好，外卖放门口就行！”门外诡异当场触发未定义分支，原地卡死三分钟。',
+  },
+  {
+    bookId: 'fq-snap-1007',
+    title: '《全宗门都是卧底，只有我真在认真修Bug》',
+    author: '满门忠烈全是演',
+    category: '玄幻脑洞',
+    tags: ['群像', '搞笑', '迪化流', '对话玩梗', '爽文'],
+    abstract:
+      '清风宗上下三百人，掌门是魔教奸细，师姐是皇室暗桩，大师兄是妖族少主。唯独穿越过来的齐言一无所知，每天兢兢业业帮宗门重构灵石财务系统和护山大阵，硬生生把草台班子干成了天下第一宗。',
+    score: 9.6,
+    readCountText: '167.8万人在读',
+    wordCountText: '88.3万字',
+    status: '连载中',
+    rankPosition: 1,
+    channel: 'male',
+    rankType: 'hot',
+    source: 'offline-snapshot',
+    sampleText:
+      '掌门擦着冷汗递上密报：“圣教主，大事不好！那个齐言把宗门账本全改成区块链留痕了，咱们往外挪灵石的暗道全被标红预警了！”魔教教主沉默良久：“要不……咱们干脆入股清风宗算了？”',
+  },
+  {
+    bookId: 'fq-snap-1008',
+    title: '《让你开发仙侠游戏，你把修真界接入了内测服？》',
+    author: '策划祭天法力无边',
+    category: '都市脑洞',
+    tags: ['幕后黑手', '第四天灾', '搞笑', '程序员', '爽文'],
+    abstract:
+      '独立游戏开发者顾言意外把修真界连通成了自家服务器的测试服。于是百万沙雕玩家扛着锄头杀进魔域，一边给魔头打分写差评，一边把上古遗迹拆得只剩地基。',
+    score: 9.4,
+    readCountText: '141.5万人在读',
+    wordCountText: '104.2万字',
+    status: '连载中',
+    rankPosition: 2,
+    channel: 'male',
+    rankType: 'hot',
+    source: 'offline-snapshot',
+    sampleText:
+      '“家人们谁懂啊，这Boss二阶段前摇整整两秒，居然还带语音播报，策划是不是实习生？”屏幕里五百名光膀子玩家举着铁锅一拥而上，把活了三千年的血魔尊摁在地上刷成就。',
+  },
+
+];

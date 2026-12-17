@@ -5,42 +5,87 @@ import type {
   AppSettings,
   ChapterGenerateRequest,
   ChapterItem,
+  ChapterReviewRequest,
+  ChapterReviseRequest,
   CharacterCard,
   CliAuthProvider,
+  ComfyUiConfig,
   CreateProjectRequest,
+  CreatorPlatformId,
   DeAiOptions,
   DeconstructRequest,
+  DramaComposeRequest,
+  DramaEpisode,
+  DramaOneClickRequest,
+  DramaRenderShotRequest,
+  DramaStoryboardRequest,
   ExportFileRequest,
+  ExtractLedgerRequest,
   FanqieBatchRequest,
   FanqieFetchRequest,
   ForeshadowItem,
   FusionRecommendRequest,
   FusionRequest,
-  NovelProject,
+  LaunchFromBlueprintRequest,
+  NextChapterOutlineRequest,
+  OpenCreatorPortalRequest,
   OpenReaderRequest,
+  PlanSceneBeatsRequest,
+  ProjectPatch,
+  PublishApiConfig,
+  PublishBundleExportRequest,
+  PublishChapterRequest,
   ReaderBounds,
+  StoryLedger,
   TitleGenerateRequest,
   TitleReplaceRequest,
+  VideoPipelineProgressEvent,
+  WriterProgressEvent,
 } from '../shared/types';
 
 const desktopApi: DesktopApi = {
   loadWorkspace: () => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD),
-  updateProject: (patch: Partial<NovelProject>) =>
-    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_UPDATE, patch),
+  updateProject: (patch: ProjectPatch, projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_UPDATE, patch, projectId),
   createProject: (req: CreateProjectRequest) =>
     ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CREATE, req),
   switchProject: (projectId: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.PROJECT_SWITCH, projectId),
   deleteProject: (projectId: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.PROJECT_DELETE, projectId),
-  saveChapters: (chapters: ChapterItem[]) =>
-    ipcRenderer.invoke(IPC_CHANNELS.CHAPTERS_SAVE, chapters),
-  saveCharacters: (characters: CharacterCard[]) =>
-    ipcRenderer.invoke(IPC_CHANNELS.CHARACTERS_SAVE, characters),
-  saveForeshadows: (foreshadows: ForeshadowItem[]) =>
-    ipcRenderer.invoke(IPC_CHANNELS.FORESHADOWS_SAVE, foreshadows),
+  saveChapters: (chapters: ChapterItem[], projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHAPTERS_SAVE, chapters, projectId),
+  saveCharacters: (characters: CharacterCard[], projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHARACTERS_SAVE, characters, projectId),
+  saveForeshadows: (foreshadows: ForeshadowItem[], projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.FORESHADOWS_SAVE, foreshadows, projectId),
+  saveStoryLedger: (ledger: StoryLedger, projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.STORY_LEDGER_SAVE, ledger, projectId),
   generateChapterText: (req: ChapterGenerateRequest) =>
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_GENERATE, req),
+  onWriterProgress: (listener: (event: WriterProgressEvent) => void) => {
+    const wrapped = (_ipcEvent: Electron.IpcRendererEvent, payload: WriterProgressEvent): void => {
+      listener(payload);
+    };
+    ipcRenderer.on(IPC_CHANNELS.WRITER_PROGRESS, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.WRITER_PROGRESS, wrapped);
+    };
+  },
+  planChapterSceneBeats: (req: PlanSceneBeatsRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_PLAN_SCENE_BEATS, req),
+  reviewChapter: (req: ChapterReviewRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_REVIEW_CHAPTER, req),
+  reviseChapterByReview: (req: ChapterReviseRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_REVISE_CHAPTER, req),
+  extractChapterLedger: (req: ExtractLedgerRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_EXTRACT_LEDGER, req),
+  launchFromBlueprint: (req: LaunchFromBlueprintRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_LAUNCH_FROM_BLUEPRINT, req),
+  resetProjectMemory: (projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_RESET_PROJECT_MEMORY, projectId),
+  generateNextChapterOutline: (req: NextChapterOutlineRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITER_GENERATE_NEXT_OUTLINE, req),
   scanBookAiHealth: (customCliches?: string[]) =>
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_SCAN_BOOK_AI, customCliches),
   generateTitles: (req: TitleGenerateRequest) =>
@@ -63,8 +108,14 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.FUSION_DECONSTRUCT, req),
   removeDeconstructedBook: (id: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.FUSION_REMOVE_BOOK, id),
+  clearDeconstructedBooks: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.FUSION_CLEAR_BOOKS),
   generateFusion: (req: FusionRequest) =>
     ipcRenderer.invoke(IPC_CHANNELS.FUSION_GENERATE, req),
+  removeFusionBlueprint: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.FUSION_REMOVE_BLUEPRINT, id),
+  clearFusionHistory: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.FUSION_CLEAR_HISTORY),
   detectAiFlavor: (text: string, customCliches?: string[]) =>
     ipcRenderer.invoke(IPC_CHANNELS.DEAI_DETECT, text, customCliches),
   rewriteDeAi: (text: string, options: DeAiOptions) =>
@@ -88,6 +139,55 @@ const desktopApi: DesktopApi = {
   resizeInAppReader: (bounds: ReaderBounds) => ipcRenderer.invoke(IPC_CHANNELS.READER_RESIZE, bounds),
   reloadInAppReader: () => ipcRenderer.invoke(IPC_CHANNELS.READER_RELOAD),
   closeInAppReader: () => ipcRenderer.invoke(IPC_CHANNELS.READER_CLOSE),
+  testPublishConnector: (config: PublishApiConfig) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PUBLISH_TEST_CONNECTOR, config),
+  publishChapters: (req: PublishChapterRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PUBLISH_CHAPTERS, req),
+  checkPublishQuality: (chapterIds: string[]) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PUBLISH_CHECK_QUALITY, chapterIds),
+  exportPublishBundle: (req: PublishBundleExportRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PUBLISH_EXPORT_BUNDLE, req),
+  openCreatorPortal: (req: OpenCreatorPortalRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_OPEN, req),
+  resizeCreatorPortal: (bounds: ReaderBounds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_RESIZE, bounds),
+  reloadCreatorPortal: () => ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_RELOAD),
+  closeCreatorPortal: () => ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_CLOSE),
+  getCreatorPortalAuthStatus: (platform: CreatorPlatformId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_AUTH_STATUS, platform),
+  getAllCreatorPortalAuthStatuses: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_ALL_AUTH_STATUS),
+  logoutCreatorPortal: (platform: CreatorPlatformId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATOR_PORTAL_LOGOUT, platform),
+  checkComfyUiHealth: (config?: ComfyUiConfig) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_COMFY_HEALTH, config),
+  generateDramaStoryboard: (req: DramaStoryboardRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_GENERATE_STORYBOARD, req),
+  saveDramaEpisodes: (episodes: DramaEpisode[], projectId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_SAVE_EPISODES, episodes, projectId),
+  renderDramaShot: (req: DramaRenderShotRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_RENDER_SHOT, req),
+  composeDramaEpisode: (req: DramaComposeRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_COMPOSE_EPISODE, req),
+  runDramaOneClick: (req: DramaOneClickRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_RUN_ONE_CLICK, req),
+  cancelVideoJob: () => ipcRenderer.invoke(IPC_CHANNELS.VIDEO_CANCEL_JOB),
+  onVideoProgress: (listener: (event: VideoPipelineProgressEvent) => void) => {
+    const wrapped = (
+      _ipcEvent: Electron.IpcRendererEvent,
+      payload: VideoPipelineProgressEvent,
+    ): void => {
+      listener(payload);
+    };
+    ipcRenderer.on(IPC_CHANNELS.VIDEO_PROGRESS, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.VIDEO_PROGRESS, wrapped);
+    };
+  },
+  openVideoOutputDir: (dirPath?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_OPEN_OUTPUT_DIR, dirPath),
+  importComfyWorkflowJson: () => ipcRenderer.invoke(IPC_CHANNELS.VIDEO_IMPORT_WORKFLOW_JSON),
+  launchLocalComfyUi: () => ipcRenderer.invoke(IPC_CHANNELS.VIDEO_LAUNCH_LOCAL_COMFY),
 };
 
 contextBridge.exposeInMainWorld('desktopApi', desktopApi);

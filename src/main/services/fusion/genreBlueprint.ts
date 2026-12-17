@@ -37,7 +37,7 @@ export function buildGenreBlueprintPack(
     return buildScifiGenrePack(weights, worldSrcName, gfSrcName, comedySrcName);
   }
   if (genre === 'xuanhuan') {
-    return buildXuanhuanGenrePack(weights, worldSrcName, gfSrcName, comedySrcName);
+    return buildXuanhuanGenrePack(weights, worldSrcName, gfSrcName, comedySrcName, worldSrc, gfSrc, comedySrc, titleCtx);
   }
   // Default: 'coder-isekai' (preserves existing signature blueprint quality & tests)
   return buildCoderIsekaiGenrePack(weights, worldSrcName, gfSrcName, comedySrcName);

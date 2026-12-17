@@ -5,15 +5,31 @@ import type {
   ChapterGenerateRequest,
   ChapterGenerateResponse,
   ChapterItem,
+  ChapterQualityGateResult,
+  ChapterReviewReport,
+  ChapterReviewRequest,
+  ChapterReviseRequest,
+  ChapterReviseResponse,
   CharacterCard,
   CliAuthProvider,
   CliProviderAuthStatus,
+  ComfyUiConfig,
+  ComfyUiHealthStatus,
   CreateProjectRequest,
+  CreatorPlatformId,
+  CreatorPortalAuthStatus,
   DeAiOptions,
   DeAiResult,
   DeconstructRequest,
   DeconstructedBook,
+  DramaComposeRequest,
+  DramaEpisode,
+  DramaOneClickRequest,
+  DramaRenderShotRequest,
+  DramaStoryboardRequest,
   ExportFileRequest,
+  ExtractLedgerRequest,
+  ExtractLedgerResponse,
   FanqieAuthSessionStatus,
   FanqieBatchRequest,
   FanqieBatchResponse,
@@ -26,16 +42,30 @@ import type {
   FusionRecommendResponse,
   FusionRequest,
   ImportTextResult,
+  LaunchFromBlueprintRequest,
+  NextChapterOutlineRequest,
+  NextChapterOutlineResponse,
   NovelProject,
+  ProjectPatch,
+  OpenCreatorPortalRequest,
   OpenReaderRequest,
+  PlanSceneBeatsRequest,
+  PlanSceneBeatsResponse,
+  PublishApiConfig,
+  PublishBatchResponse,
+  PublishBundleExportRequest,
+  PublishChapterRequest,
   ReaderBounds,
   Result,
+  StoryLedger,
   TitleGenerateRequest,
   TitleIdea,
   TitleReplaceRequest,
   TitleReplaceResponse,
   TitleUniquenessReport,
+  VideoPipelineProgressEvent,
   WorkspaceState,
+  WriterProgressEvent,
 } from './types';
 
 export const IPC_CHANNELS = {
@@ -47,7 +77,16 @@ export const IPC_CHANNELS = {
   CHAPTERS_SAVE: 'writer:saveChapters',
   CHARACTERS_SAVE: 'writer:saveCharacters',
   FORESHADOWS_SAVE: 'writer:saveForeshadows',
+  STORY_LEDGER_SAVE: 'writer:saveStoryLedger',
   WRITER_GENERATE: 'writer:generate',
+  WRITER_PROGRESS: 'writer:progress',
+  WRITER_PLAN_SCENE_BEATS: 'writer:planSceneBeats',
+  WRITER_REVIEW_CHAPTER: 'writer:reviewChapter',
+  WRITER_REVISE_CHAPTER: 'writer:reviseChapter',
+  WRITER_EXTRACT_LEDGER: 'writer:extractLedger',
+  WRITER_LAUNCH_FROM_BLUEPRINT: 'writer:launchFromBlueprint',
+  WRITER_RESET_PROJECT_MEMORY: 'writer:resetProjectMemory',
+  WRITER_GENERATE_NEXT_OUTLINE: 'writer:generateNextOutline',
   WRITER_SCAN_BOOK_AI: 'writer:scanBookAi',
   TITLE_GENERATE: 'title:generate',
   TITLE_CHECK_UNIQUENESS: 'title:checkUniqueness',
@@ -60,7 +99,10 @@ export const IPC_CHANNELS = {
   FANQIE_RECOMMEND_FUSION: 'fanqie:recommendFusion',
   FUSION_DECONSTRUCT: 'fusion:deconstruct',
   FUSION_REMOVE_BOOK: 'fusion:removeBook',
+  FUSION_CLEAR_BOOKS: 'fusion:clearBooks',
   FUSION_GENERATE: 'fusion:generate',
+  FUSION_REMOVE_BLUEPRINT: 'fusion:removeBlueprint',
+  FUSION_CLEAR_HISTORY: 'fusion:clearHistory',
   DEAI_DETECT: 'deai:detect',
   DEAI_REWRITE: 'deai:rewrite',
   SETTINGS_SAVE: 'settings:save',
@@ -76,20 +118,53 @@ export const IPC_CHANNELS = {
   READER_RESIZE: 'reader:resize',
   READER_RELOAD: 'reader:reload',
   READER_CLOSE: 'reader:close',
+  PUBLISH_TEST_CONNECTOR: 'publish:testConnector',
+  PUBLISH_CHAPTERS: 'publish:chapters',
+  PUBLISH_CHECK_QUALITY: 'publish:checkQuality',
+  PUBLISH_EXPORT_BUNDLE: 'publish:exportBundle',
+  CREATOR_PORTAL_OPEN: 'creatorPortal:open',
+  CREATOR_PORTAL_RESIZE: 'creatorPortal:resize',
+  CREATOR_PORTAL_RELOAD: 'creatorPortal:reload',
+  CREATOR_PORTAL_CLOSE: 'creatorPortal:close',
+  CREATOR_PORTAL_AUTH_STATUS: 'creatorPortal:authStatus',
+  CREATOR_PORTAL_ALL_AUTH_STATUS: 'creatorPortal:allAuthStatus',
+  CREATOR_PORTAL_LOGOUT: 'creatorPortal:logout',
+  VIDEO_COMFY_HEALTH: 'video:comfyHealth',
+  VIDEO_GENERATE_STORYBOARD: 'video:generateStoryboard',
+  VIDEO_SAVE_EPISODES: 'video:saveEpisodes',
+  VIDEO_RENDER_SHOT: 'video:renderShot',
+  VIDEO_COMPOSE_EPISODE: 'video:composeEpisode',
+  VIDEO_RUN_ONE_CLICK: 'video:runOneClick',
+  VIDEO_CANCEL_JOB: 'video:cancelJob',
+  VIDEO_PROGRESS: 'video:progress',
+  VIDEO_OPEN_OUTPUT_DIR: 'video:openOutputDir',
+  VIDEO_IMPORT_WORKFLOW_JSON: 'video:importWorkflowJson',
+  VIDEO_LAUNCH_LOCAL_COMFY: 'video:launchLocalComfy',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
 
 export interface DesktopApi {
   loadWorkspace: () => Promise<Result<WorkspaceState>>;
-  updateProject: (patch: Partial<NovelProject>) => Promise<Result<NovelProject>>;
+  updateProject: (patch: ProjectPatch, projectId?: string) => Promise<Result<NovelProject>>;
   createProject: (req: CreateProjectRequest) => Promise<Result<WorkspaceState>>;
   switchProject: (projectId: string) => Promise<Result<WorkspaceState>>;
   deleteProject: (projectId: string) => Promise<Result<WorkspaceState>>;
-  saveChapters: (chapters: ChapterItem[]) => Promise<Result<ChapterItem[]>>;
-  saveCharacters: (characters: CharacterCard[]) => Promise<Result<CharacterCard[]>>;
-  saveForeshadows: (foreshadows: ForeshadowItem[]) => Promise<Result<ForeshadowItem[]>>;
+  saveChapters: (chapters: ChapterItem[], projectId?: string) => Promise<Result<ChapterItem[]>>;
+  saveCharacters: (characters: CharacterCard[], projectId?: string) => Promise<Result<CharacterCard[]>>;
+  saveForeshadows: (foreshadows: ForeshadowItem[], projectId?: string) => Promise<Result<ForeshadowItem[]>>;
+  saveStoryLedger: (ledger: StoryLedger, projectId?: string) => Promise<Result<StoryLedger>>;
   generateChapterText: (req: ChapterGenerateRequest) => Promise<Result<ChapterGenerateResponse>>;
+  onWriterProgress: (listener: (event: WriterProgressEvent) => void) => () => void;
+  planChapterSceneBeats: (req: PlanSceneBeatsRequest) => Promise<Result<PlanSceneBeatsResponse>>;
+  reviewChapter: (req: ChapterReviewRequest) => Promise<Result<ChapterReviewReport>>;
+  reviseChapterByReview: (req: ChapterReviseRequest) => Promise<Result<ChapterReviseResponse>>;
+  extractChapterLedger: (req: ExtractLedgerRequest) => Promise<Result<ExtractLedgerResponse>>;
+  launchFromBlueprint: (req: LaunchFromBlueprintRequest) => Promise<Result<WorkspaceState>>;
+  resetProjectMemory: (projectId?: string) => Promise<Result<WorkspaceState>>;
+  generateNextChapterOutline: (
+    req: NextChapterOutlineRequest,
+  ) => Promise<Result<NextChapterOutlineResponse>>;
   scanBookAiHealth: (customCliches?: string[]) => Promise<Result<ChapterAiSummary[]>>;
   generateTitles: (req: TitleGenerateRequest) => Promise<Result<TitleIdea[]>>;
   checkTitlesUniqueness: (
@@ -110,7 +185,10 @@ export interface DesktopApi {
   ) => Promise<Result<FusionRecommendResponse>>;
   deconstructBook: (req: DeconstructRequest) => Promise<Result<DeconstructedBook>>;
   removeDeconstructedBook: (id: string) => Promise<Result<DeconstructedBook[]>>;
+  clearDeconstructedBooks: () => Promise<Result<DeconstructedBook[]>>;
   generateFusion: (req: FusionRequest) => Promise<Result<FusionBlueprint>>;
+  removeFusionBlueprint: (id: string) => Promise<Result<FusionBlueprint[]>>;
+  clearFusionHistory: () => Promise<Result<FusionBlueprint[]>>;
   detectAiFlavor: (text: string, customCliches?: string[]) => Promise<Result<AiDetectionReport>>;
   rewriteDeAi: (text: string, options: DeAiOptions) => Promise<Result<DeAiResult>>;
   saveSettings: (settings: AppSettings) => Promise<Result<AppSettings>>;
@@ -126,4 +204,34 @@ export interface DesktopApi {
   resizeInAppReader: (bounds: ReaderBounds) => Promise<Result<void>>;
   reloadInAppReader: () => Promise<Result<void>>;
   closeInAppReader: () => Promise<Result<void>>;
+  testPublishConnector: (
+    config: PublishApiConfig,
+  ) => Promise<Result<{ latencyMs: number; target: string; detail: string }>>;
+  publishChapters: (req: PublishChapterRequest) => Promise<Result<PublishBatchResponse>>;
+  checkPublishQuality: (chapterIds: string[]) => Promise<Result<ChapterQualityGateResult[]>>;
+  exportPublishBundle: (
+    req: PublishBundleExportRequest,
+  ) => Promise<Result<{ savedPath: string; exportedCount: number } | null>>;
+  openCreatorPortal: (req: OpenCreatorPortalRequest) => Promise<Result<string>>;
+  resizeCreatorPortal: (bounds: ReaderBounds) => Promise<Result<void>>;
+  reloadCreatorPortal: () => Promise<Result<void>>;
+  closeCreatorPortal: () => Promise<Result<void>>;
+  getCreatorPortalAuthStatus: (
+    platform: CreatorPlatformId,
+  ) => Promise<Result<CreatorPortalAuthStatus>>;
+  getAllCreatorPortalAuthStatuses: () => Promise<Result<CreatorPortalAuthStatus[]>>;
+  logoutCreatorPortal: (
+    platform: CreatorPlatformId,
+  ) => Promise<Result<CreatorPortalAuthStatus>>;
+  checkComfyUiHealth: (config?: ComfyUiConfig) => Promise<Result<ComfyUiHealthStatus>>;
+  generateDramaStoryboard: (req: DramaStoryboardRequest) => Promise<Result<DramaEpisode>>;
+  saveDramaEpisodes: (episodes: DramaEpisode[], projectId?: string) => Promise<Result<DramaEpisode[]>>;
+  renderDramaShot: (req: DramaRenderShotRequest) => Promise<Result<DramaEpisode>>;
+  composeDramaEpisode: (req: DramaComposeRequest) => Promise<Result<DramaEpisode>>;
+  runDramaOneClick: (req: DramaOneClickRequest) => Promise<Result<DramaEpisode>>;
+  cancelVideoJob: () => Promise<Result<{ cancelled: boolean }>>;
+  onVideoProgress: (listener: (event: VideoPipelineProgressEvent) => void) => () => void;
+  openVideoOutputDir: (dirPath?: string) => Promise<Result<string>>;
+  importComfyWorkflowJson: () => Promise<Result<{ fileName: string; content: string } | null>>;
+  launchLocalComfyUi: () => Promise<Result<{ launched: boolean; path?: string; message: string }>>;
 }

@@ -1,0 +1,214 @@
+import type {
+  ChapterGenerateRequest,
+  ChapterGenerateResponse,
+  ChapterSceneBeat,
+  LlmConfig,
+  WriterProgressEvent,
+} from '../../../shared/types';
+import { callLlmChat } from '../llmClient';
+import type { ActSpec } from './actPlan';
+import { buildPriorActsDigest } from './sceneBeats';
+import { clamp, countChars } from './textUtils';
+
+export function cleanChapterChunk(raw: string): string {
+  return raw
+    .replace(/^```(?:\w+)?\n?/g, '')
+    .replace(/\n?```$/g, '')
+    // 只删整行像标题的短行（不含句末标点），避免误删以「第二段路…」开头的正文
+    .replace(/^[ \t]*(?:#{1,4}[ \t]*)?(?:【[^】\n]{0,30}】|第[一二三四五六七八九十\d]+[幕节段部分][^\n。！？，,.!?]{0,24}|第\s*\d+\s*章[^\n。！？，,.!?]{0,40})[ \t]*\n+/g, '')
+    .trim();
+}
+
+export interface ActRelayArgs {
+  readonly req: ChapterGenerateRequest;
+  readonly llmConfig: LlmConfig;
+  readonly targetWords: number;
+  readonly plans: readonly ActSpec[];
+  readonly activeSceneBeats: ChapterSceneBeat[] | undefined;
+  readonly newlyGeneratedBeats: ChapterSceneBeat[] | undefined;
+  readonly sharedContextLines: readonly string[];
+  readonly systemPrompt: string;
+  readonly buildLocalFallback: (warning?: string) => ChapterGenerateResponse;
+  readonly onProgress?: (event: WriterProgressEvent) => void;
+}
+
+/** 四幕接力：逐幕调用大模型，失败或过短时保留已写幕或回退本地引擎；末尾按需补足字数 */
+export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateResponse> {
+  const {
+    req,
+    llmConfig,
+    targetWords,
+    plans,
+    activeSceneBeats,
+    newlyGeneratedBeats,
+    sharedContextLines,
+    systemPrompt,
+    buildLocalFallback,
+    onProgress,
+  } = args;
+  const segments: string[] = [];
+  let runningChapterTail = req.mode === 'continue' ? req.chapter.content.trim().slice(-1400) : '';
+
+  for (let idx = 0; idx < plans.length; idx += 1) {
+    const plan = plans[idx];
+    const existingPartial = segments.join('\n\n');
+    const writtenSoFar = countChars(existingPartial);
+
+    // 动态字数预算控流：实时按剩余目标字数分配本幕配额，彻底杜绝单章飙到 7000+ 字注水
+    const remainingRatioSum = plans.slice(idx).reduce((sum, p) => sum + p.ratio, 0) || 1;
+    const remainingBudget = Math.max(450, targetWords - writtenSoFar);
+    const rawActTarget =
+      idx === 0
+        ? Math.round(targetWords * plan.ratio)
+        : Math.round(remainingBudget * (plan.ratio / remainingRatioSum));
+    const actTarget = clamp(rawActTarget, 450, Math.max(1250, Math.round(targetWords * 0.34)));
+    const actMax = Math.round(actTarget * 1.12);
+
+    onProgress?.({
+      chapterId: req.chapter.id,
+      mode: req.mode,
+      stageIndex: idx + 1,
+      totalStages: plans.length,
+      stageTitle: plan.title,
+      accumulatedChars: writtenSoFar,
+      targetWords,
+      partialText: existingPartial,
+    });
+
+    const priorDigest = buildPriorActsDigest(segments, activeSceneBeats);
+
+    const userPromptLines = [
+      ...sharedContextLines,
+      priorDigest,
+      `当前写作阶段（${idx + 1}/${plans.length}）：${plan.title}`,
+      `本段字数硬控指标：严格控制在 ${actTarget}–${actMax} 个中文字符之间（全章总目标 ${targetWords} 字，目前已写 ${writtenSoFar} 字；请把篇幅花在具象器物、感官细节、微动作与短句对话上，严禁注水超长，也严禁一笔带过或提前写到下一幕）。`,
+      `本段剧情与分场要求：\n${plan.instruction}`,
+      runningChapterTail.length > 0
+        ? `紧接前文末尾（请从最后一句话后无缝续写，严禁重复已写情节或重新开场）：\n${runningChapterTail}`
+        : '这是本章正文开篇第一段，请直接落笔切入具体场景、器物与动作。',
+      '输出格式硬约束：只输出本段新增的小说正文，不要写章节标题、不要写“第一幕/承接上文”等标签、不要加任何解释或字数统计。',
+    ].filter((line) => line.length > 0);
+
+    try {
+      const raw = await callLlmChat(
+        llmConfig,
+        [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPromptLines.join('\n\n') },
+        ],
+        Math.min(3200, Math.max(2000, Math.round(actMax * 1.85))),
+      );
+
+      const cleaned = cleanChapterChunk(raw);
+      if (cleaned.length < 40) {
+        if (segments.length > 0) {
+          const kept = segments.join('\n\n');
+          return {
+            text: kept,
+            modeUsed: 'llm',
+            addedChars: countChars(kept),
+            segmentsGenerated: segments.length,
+            ...(newlyGeneratedBeats ? { generatedSceneBeats: newlyGeneratedBeats } : {}),
+            warning: `第 ${idx + 1} 幕返回内容过短，已保留前 ${segments.length} 幕共 ${countChars(kept)} 字，可点击「补满至 ${targetWords} 字」继续续写。`,
+          };
+        }
+        return buildLocalFallback('大模型返回正文过短，已自动回退本地创作引擎。');
+      }
+
+      segments.push(cleaned);
+      const mergedNow = segments.join('\n\n');
+      runningChapterTail =
+        req.mode === 'continue'
+          ? `${req.chapter.content.trim()}\n\n${mergedNow}`.slice(-1400)
+          : mergedNow.slice(-1400);
+
+      onProgress?.({
+        chapterId: req.chapter.id,
+        mode: req.mode,
+        stageIndex: idx + 1,
+        totalStages: plans.length,
+        stageTitle: `${plan.title}（已完成）`,
+        accumulatedChars: countChars(mergedNow),
+        targetWords,
+        partialText: mergedNow,
+      });
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? err.message : '大模型请求失败';
+      if (segments.length > 0) {
+        const kept = segments.join('\n\n');
+        return {
+          text: kept,
+          modeUsed: 'llm',
+          addedChars: countChars(kept),
+          segmentsGenerated: segments.length,
+          ...(newlyGeneratedBeats ? { generatedSceneBeats: newlyGeneratedBeats } : {}),
+          warning: `第 ${idx + 1}/${plans.length} 幕调用中断（${reason}），已完整保留前 ${segments.length} 幕共 ${countChars(kept)} 字，点击「补满至 ${targetWords} 字」可无缝续完。`,
+        };
+      }
+      return buildLocalFallback(`大模型写作调用失败（${reason}），已自动回退本地创作引擎。`);
+    }
+  }
+
+  // 自动字数补足：四幕写完仍不够单章目标字数（模型常写得偏精炼），紧接章末追加延展，最多补两轮
+  let combinedText = segments.join('\n\n');
+  for (let round = 0; round < 2; round += 1) {
+    const currentTotal = countChars(combinedText);
+    if (plans.length < 3 || targetWords < 2800 || currentTotal < 600 || currentTotal >= targetWords) {
+      break;
+    }
+    const shortage = clamp(targetWords - currentTotal, 600, 1400);
+    onProgress?.({
+      chapterId: req.chapter.id,
+      mode: req.mode,
+      stageIndex: plans.length,
+      totalStages: plans.length,
+      stageTitle: `自动补足字数（还差约 ${targetWords - currentTotal} 字）`,
+      accumulatedChars: currentTotal,
+      targetWords,
+      partialText: combinedText,
+    });
+
+    try {
+      const topUpRaw = await callLlmChat(
+        llmConfig,
+        [
+          { role: 'system', content: systemPrompt },
+          {
+            role: 'user',
+            content: [
+              ...sharedContextLines,
+              buildPriorActsDigest(segments, activeSceneBeats),
+              `当前正文已写 ${currentTotal} 字，距离单章 ${targetWords} 字目标尚差约 ${targetWords - currentTotal} 字。`,
+              `请紧接下方末尾无缝延展约 ${shortage} 字：通过深化余波中的势力反应、战利品细节、隐藏人物露面或更狠的次级反转，把本章推向更具记忆点的终极章末断章钩！严禁重复前文，直接输出纯正文。`,
+              `前文末尾：\n${runningChapterTail}`,
+            ]
+              .filter((line) => line.length > 0)
+              .join('\n\n'),
+          },
+        ],
+        Math.min(4000, Math.max(1600, Math.round(shortage * 2.2) + 400)),
+      );
+      const topUpClean = cleanChapterChunk(topUpRaw);
+      if (countChars(topUpClean) < 120) {
+        break;
+      }
+      segments.push(topUpClean);
+      combinedText = segments.join('\n\n');
+      runningChapterTail =
+        req.mode === 'continue'
+          ? `${req.chapter.content.trim()}\n\n${combinedText}`.slice(-1400)
+          : combinedText.slice(-1400);
+    } catch {
+      // 补足失败不影响已生成的完整四幕正文
+      break;
+    }
+  }
+
+  return {
+    text: combinedText,
+    modeUsed: 'llm',
+    addedChars: countChars(combinedText),
+    segmentsGenerated: segments.length,
+    ...(newlyGeneratedBeats ? { generatedSceneBeats: newlyGeneratedBeats } : {}),
+  };
+}

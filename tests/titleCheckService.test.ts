@@ -139,6 +139,37 @@ describe('TitleCheckService', () => {
     expect(localDup.exactMatches.some((m) => m.source === 'local')).toBe(true);
   });
 
+  it('catches source-book proprietary title-word leakage (e.g., 惊鸿 / 长生万古) instead of false-positive unique', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ code: 0, data: { ret_data: [], datas: { list: [] } }, g: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+
+    const service = new TitleCheckService({
+      timeoutMs: 2000,
+      getLocalTitles: async () => [
+        { title: '《惊鸿》', category: '玄幻', label: '拆书参考库' },
+        { title: '《长生万古》', category: '仙侠', label: '拆书参考库' },
+      ],
+    });
+
+    const leaked = await service.checkTitleUniqueness('《永夜禁区：我在惊鸿里反向收割法则》');
+    expect(leaked.status).toBe('similar');
+    expect(leaked.similarMatches.some((m) => m.source === 'local' && m.matchedTitle.includes('惊鸿'))).toBe(true);
+
+    const leakedLong = await service.checkTitleUniqueness('《星野之境：惊鸿与长生万古的热血燃向变奏》');
+    expect(leakedLong.status).toBe('similar');
+    expect(leakedLong.similarMatches.length).toBeGreaterThanOrEqual(2);
+
+    const cleanOriginal = await service.checkTitleUniqueness('《废丹房杂役开局：我靠悟性面板重塑剑坛》');
+    expect(cleanOriginal.status).toBe('unique');
+  });
+
   it('degrades transparently to offline-unchecked when all remote sources fail', async () => {
     vi.stubGlobal(
       'fetch',

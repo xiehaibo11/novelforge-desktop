@@ -1,0 +1,123 @@
+import type { LaunchFromBlueprintRequest } from '@shared/types';
+import type { WriterStudioShared, ChapterListActions, ProjectActions } from './writerStudioTypes';
+
+export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListActions): ProjectActions {
+  const {
+    api, project, chapters, characters, foreshadows, onLaunchFromBlueprint, onResetProjectMemory, onSelectChapterId,
+    onNotify, isMountedRef, projectIdRef, useLlm, setShowLaunchModal, setLaunchingBp, setGeneratingNextOutline, activeChapter,
+    premiseDraft, ledgerDraft, generatingMode, confirmingResetMemory, setConfirmingResetMemory, setResettingMemory, isDirty, buildUpdatedActiveChapter,
+    persistChapterList, handleImportFromBlueprint,
+  } = ctx;
+  async function handleTriggerResetMemory(forceDirect = false): Promise<void> {
+    if (!onResetProjectMemory) return;
+    if (!forceDirect && chapters.length > 0 && !confirmingResetMemory) {
+      setConfirmingResetMemory(true);
+      window.setTimeout(() => {
+        if (isMountedRef.current) {
+          setConfirmingResetMemory(false);
+        }
+      }, 4500);
+      return;
+    }
+    setConfirmingResetMemory(false);
+    setResettingMemory(true);
+    try {
+      await onResetProjectMemory();
+    } finally {
+      if (isMountedRef.current) {
+        setResettingMemory(false);
+      }
+    }
+  }
+
+  async function handleGenerateNextOutline(): Promise<void> {
+    if (generatingMode !== null) {
+      onNotify('当前正在生成本章正文，请等待完成后再续推下一章细纲', 'info');
+      return;
+    }
+    const originProjectId = projectIdRef.current;
+    setGeneratingNextOutline(true);
+    try {
+      const baseList = isDirty
+        ? chapters.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
+        : [...chapters];
+      const nextNo = baseList.length + 1;
+      const res = await api.generateNextChapterOutline({
+        nextChapterNo: nextNo,
+        project: {
+          title: project.title,
+          premise: premiseDraft.trim() || project.premise,
+          goldenFinger: project.goldenFinger,
+          styles: project.styles,
+          writerSkillIds: project.writerSkillIds,
+        },
+        recentChapters: baseList.slice(-2).map((ch) => ({
+          chapterNo: ch.chapterNo,
+          title: ch.title,
+          outlineHook: ch.outlineHook,
+          outlineConflict: ch.outlineConflict,
+          outlinePayoff: ch.outlinePayoff,
+          content: ch.content.slice(-1000),
+        })),
+        characters,
+        openForeshadows: foreshadows.filter((f) => f.status === 'open'),
+        storyLedger: ledgerDraft,
+        useLlm,
+      });
+      if (!isMountedRef.current) return;
+      if (res.ok) {
+        const created = res.data.chapter;
+        const ok = await persistChapterList(
+          [...baseList, created],
+          `已自动续推「${created.title}」四拍细纲（${res.data.modeUsed === 'llm' ? 'LLM' : '本地引擎'}）`,
+          originProjectId,
+        );
+        if (ok && projectIdRef.current === originProjectId) {
+          onSelectChapterId(created.id);
+        }
+        if (res.data.warning) {
+          onNotify(res.data.warning, 'info');
+        }
+      } else {
+        onNotify(`续推下一章细纲失败：${res.error.message}`, 'error');
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        onNotify(err instanceof Error ? err.message : '续推下一章细纲异常', 'error');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setGeneratingNextOutline(false);
+      }
+    }
+  }
+
+  async function handleConfirmBlueprintLaunch(
+    req: LaunchFromBlueprintRequest,
+    autoStartWrite: boolean,
+  ): Promise<void> {
+    if (!onLaunchFromBlueprint) {
+      await handleImportFromBlueprint();
+      setShowLaunchModal(false);
+      return;
+    }
+    setLaunchingBp(true);
+    try {
+      await onLaunchFromBlueprint(req, autoStartWrite);
+      if (isMountedRef.current) {
+        setShowLaunchModal(false);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setLaunchingBp(false);
+      }
+    }
+  }
+
+
+  return {
+    handleTriggerResetMemory,
+    handleGenerateNextOutline,
+    handleConfirmBlueprintLaunch,
+  };
+}

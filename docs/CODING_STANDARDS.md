@@ -22,7 +22,7 @@
 | **Shared** | `src/shared` | 跨进程通用 | 纯类型、IPC 频道白名单、错误码、无副作用常量 | 引入 `electron`、`node:*` 或 DOM API |
 | **Main** | `src/main` | Node + Electron | 窗口生命周期、文件对话框、抓取、融书、AI 检测/改写、落盘 | 持有前端组件状态或直接操作 DOM |
 | **Preload** | `src/preload` | 受限上下文 | 经 `contextBridge` 暴露强类型、最小化业务 API | 暴露原始 `ipcRenderer` 或 Node 全局对象 |
-| **Renderer** | `src/renderer` | Chromium 沙盒 | 界面渲染、交互状态流转、调用 `window.novelforge` | 直接读写本地文件、绕过主进程发抓取请求 |
+| **Renderer** | `src/renderer` | Chromium 沙盒 | 界面渲染、交互状态流转、经 `useDesktopApi()` 调用 `window.desktopApi` | 直接读写本地文件、绕过主进程发抓取请求 |
 
 ---
 
@@ -30,25 +30,61 @@
 
 ```text
 src/
-├── shared/                    # 跨进程契约：types.ts、ipc.ts、constants.ts
+├── shared/                         # 【契约层】纯类型、IPC 白名单、默认值、跨进程纯函数
+│   ├── types.ts                    # 入口：re-export schema/*，调用方一律从此导入
+│   ├── schema/<domain>.ts          # 按领域拆分的类型（common/project/writer/title/fanqie/fusion/ai/settings/publish/drama…）
+│   ├── constants.ts                # 入口：re-export defaults/*
+│   ├── defaults/<domain>.ts        # 默认配置、预设表与元数据（project/fanqie/fusion/deai/llmProviders/theme/publish…）
+│   ├── ipc.ts                      # IPC_CHANNELS + DesktopApi 接口
+│   └── <tool>.ts                   # 跨进程纯函数（textFormat、directoryDigest、comfyuiPresets…）
 ├── main/
-│   ├── index.ts               # Electron 入口、BrowserWindow 创建与生命周期管理
-│   ├── ipcHandlers.ts         # 统一 IPC 路由、入参校验与 Result 封装（薄控制层）
-│   └── services/              # 领域服务层（每个子域独立文件，高内聚可单测）
-│       ├── fanqieService.ts   # 番茄热门榜单抓取、限频、缓存与降级
-│       ├── fusionService.ts   # 拆书结构化分析与多书融合引擎（本地+LLM）
-│       ├── aiDetector.ts      # 多维小说 AI 味量化检测与片段定位
-│       ├── humanizer.ts       # 分档去 AI 味改写与前后差异统计
-│       ├── llmClient.ts       # OpenAI 兼容接口封装、超时与安全脱敏
-│       └── storageService.ts  # userData 本地存储、原子写入与导入导出
-├── preload/
-│   └── index.ts               # contextBridge 白名单桥接与全局类型声明
+│   ├── index.ts                    # 【装配入口】app.whenReady 构造服务并注入控制层
+│   ├── app/                        # 窗口、菜单、CSP 与安全、冒烟自检
+│   ├── ipcHandlers.ts              # 【控制层入口】registerIpcHandlers，只按领域调用 ipc/channels/*
+│   ├── ipc/
+│   │   ├── registerChannel.ts …    # 通用件：registerChannel、toSafeResult、类型守卫、白名单、文件对话框、依赖接口
+│   │   ├── validators/<domain>.ts  # unknown → 请求 DTO 的守卫与解析
+│   │   └── channels/<domain>.ts    # 每领域一个 registerXxxChannels(deps)
+│   └── services/
+│       ├── <domain>Service.ts      # 【领域服务入口】原路径保留，导出原有名称
+│       └── <domain>/               # fanqie/ fusion/ deAi/ titleCheck/ llm/ storage/ writer/ videoDrama/ publish/
+├── preload/index.ts                # 【桥接层】contextBridge 暴露 window.desktopApi
 └── renderer/
-    ├── App.tsx                # 顶层布局、macOS 标题栏与侧边导航
-    ├── components/            # 功能面板与纯展示组件（热榜/拆书融书/去AI味/设置）
-    └── styles/                # Tailwind 入口、暗色滚动条与拖拽区样式
-tests/                         # Vitest 单元测试（*.test.ts），与核心服务一一对应
+    ├── App.tsx                     # 【外壳入口】组合 app/*
+    ├── app/                        # 标题栏、侧边导航、Toast、工作区加载与变更 Hook
+    ├── hooks/                      # 跨视图共享 Hook（useDesktopApi…）
+    └── components/
+        ├── <View>.tsx              # 【视图入口】原路径与导出名保留
+        └── <viewCamel>/            # 视图实现（如 writerStudio/、fanqieRadar/、videoDramaStudio/、publishCenter/）
+tests/
+├── <name>.test.ts                  # ≤ 300 行的单文件测试
+└── <domain>/                       # 超限测试按主题拆分：<topic>.test.ts + fixtures.ts
 ```
+
+### 2.1 代码类别分类 `[必须]`
+
+新增或拆分代码时，先判定类别，再放入对应位置；一个文件只承担一个类别。
+
+| 类别 | 位置 | 判定标准 | 允许依赖 |
+| --- | --- | --- | --- |
+| 契约类型 | `shared/schema/` | 只有 `type` / `interface`，无运行时代码 | 同目录 schema |
+| 默认值与预设 | `shared/defaults/` | 无副作用常量、预设表、元数据 | schema |
+| 跨进程纯函数 | `shared/<tool>.ts` | 无 I/O、主进程与渲染层都会用 | schema、defaults |
+| 装配与窗口 | `main/index.ts`、`main/app/` | Electron 生命周期、窗口、CSP、菜单 | services、ipc |
+| 控制层 | `main/ipc/` | 校验 `unknown` 入参、委托服务、返回 `Result<T>`，不写业务逻辑 | services、shared |
+| 领域逻辑 | `services/<domain>/` | 规则库、算法、提示词构造、结果规整；优先写成无 I/O 纯函数 | 同领域、llm、shared |
+| 外部适配器 | `services/llm/`、`httpFetch.ts`、`comfyUiClient.ts`、`readerViewService.ts`、`creatorPortalService.ts` | 网络、子进程、`WebContentsView` 等 I/O | shared |
+| 持久化 | `services/storage/` | 读写 `userData`、信封与迁移、密钥加解密 | shared |
+| 内置数据 | `services/<domain>/` 下的 `snapshot*.ts`、`*Patterns*.ts`、`genreBlueprints*.ts` 等；渲染层也要展示的放 `shared/<tool>/`（如 `shared/writerSkills/`） | 大段静态表（套话库、榜单快照、题材蓝图、写作技能包） | schema |
+| 外壳 | `renderer/App.tsx`、`renderer/app/` | 布局、导航、Toast、工作区状态 | hooks、components |
+| 视图入口 | `components/<View>.tsx` | 只组合子组件与 Hook | 本视图目录 |
+| 展示组件 | `components/<viewCamel>/<Section>.tsx` | 只收 Props 与回调，不直接调 `desktopApi` | 同目录、shared |
+| 状态 Hook | `components/<viewCamel>/use<Xxx>.ts` | `useState`/`useEffect`、调用 `desktopApi`、异步四态 | hooks、shared |
+| 视图纯函数 | `components/<viewCamel>/<view>Helpers.ts`、`constants.ts`、`types.ts` | 格式化、派生计算、本视图常量与类型 | shared |
+| 测试 | `tests/`、`tests/<domain>/` | 每个领域一组 `*.test.ts` + `fixtures.ts` | 被测模块 |
+
+- 跨视图复用的 Hook 或组件上移到 `renderer/hooks/` 或 `components/` 根下，不在多个视图目录里各留一份。
+- 已有 `services/` 根下的小文件（`writerMemes.ts`、`offscreenPngRenderer.ts` 等）不足 300 行时不强行迁移；拆分超限文件时再归入对应领域目录。
 
 - **双编译路径导入规则** `[必须]`：
   - `src/renderer` 与 `tests` 使用路径别名 `@shared/*`、`@renderer/*`（配置于 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts`）。
@@ -68,11 +104,9 @@ tests/                         # Vitest 单元测试（*.test.ts），与核心�
 - **统一错误模型 `Result<T>` 与异常收敛** `[必须]`：服务层边界与所有 IPC 响应统一返回判别联合类型，禁止跨进程抛出裸异常：
 
 ```ts
-export type AppErrorCode =
-  | 'VALIDATION_ERROR' | 'NETWORK_ERROR' | 'TIMEOUT' | 'IO_ERROR' | 'LLM_ERROR' | 'UNKNOWN';
-
+// code 为自由字符串；常用值：VALIDATION_ERROR、NETWORK_ERROR、TIMEOUT、IO_ERROR、LLM_ERROR、NOT_ELECTRON、UNKNOWN
 export interface AppError {
-  readonly code: AppErrorCode;
+  readonly code: string;
   readonly message: string;
   readonly retryable?: boolean;
 }
@@ -99,7 +133,8 @@ export async function toSafeResult<T>(task: () => Promise<T> | T): Promise<Resul
 | 类型 / 接口 / React 组件 | `PascalCase` | `HotBookItem`、`FusionWorkspace.tsx` |
 | 函数 / 变量 / Hook / 服务 | `camelCase` | `detectAiScore`、`useAsyncAction` |
 | 常量 / IPC 频道键 | `UPPER_SNAKE_CASE` | `MAX_IMPORT_BYTES`、`IPC_CHANNELS.AI_DETECT` |
-| 单元测试文件 | `<name>.test.ts` | `tests/aiDetector.test.ts` |
+| 单元测试文件 | `<name>.test.ts` | `tests/deAiService.test.ts`、`tests/fanqie/ranking.test.ts` |
+| 领域目录 / 视图目录 | `camelCase` | `services/titleCheck/`、`components/fanqieRadar/` |
 
 ---
 
@@ -109,32 +144,20 @@ export async function toSafeResult<T>(task: () => Promise<T> | T): Promise<Resul
   - 强制配置 `contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`；`[建议]` 启用 `sandbox: true`。
   - `[禁止]` 开启 `allowRunningInsecureContent`、`webSecurity: false` 或加载未信任远程页面。
   - 外链跳转（`shell.openExternal`）前必须解析 `new URL(raw)` 并校验协议仅为 `https:`。
-- **频道白名单集中管理** `[必须]`：全部频道集中声明于 `src/shared/ipc.ts`，采用 `领域:动作` 命名，Preload 仅暴露语义化桥接方法，并在全局声明文件维护唯一的 `Window.novelforge` 接口定义，`[禁止]` 暴露原始 `ipcRenderer` 或任意动态频道透传：
+- **频道白名单集中管理** `[必须]`：全部频道集中声明于 `src/shared/ipc.ts` 的 `IPC_CHANNELS`，采用 `领域:动作` 命名（如 `project:update`、`writer:saveChapters`、`fusion:generate`）；`DesktopApi` 接口是 `window.desktopApi` 的唯一类型定义，Preload 只暴露语义化桥接方法，`[禁止]` 暴露原始 `ipcRenderer` 或任意动态频道透传。
+- **新增 IPC 调用五处同步** `[必须]`：`shared/types`（请求/响应类型）→ `shared/ipc.ts`（频道 + `DesktopApi` 方法）→ `preload/index.ts`（桥接）→ `main/ipc/channels/<domain>.ts`（`registerChannel` + `validators/<domain>.ts` 校验）→ `renderer/hooks/useDesktopApi.ts`（`FALLBACK_DESKTOP_API` 桩）。
+- **薄控制层与运行时校验** `[必须]`：控制层仅负责校验 `unknown` 入参、委托 `services/` 与返回 `Result<T>`，禁止在控制层内编写业务逻辑或文件直写：
 
 ```ts
-// src/shared/ipc.ts
-export const IPC_CHANNELS = {
-  FANQIE_FETCH_HOT: 'fanqie:fetchHot',
-  FUSION_DECONSTRUCT: 'fusion:deconstruct',
-  FUSION_GENERATE: 'fusion:generate',
-  AI_DETECT: 'ai:detect',
-  AI_HUMANIZE: 'ai:humanize',
-  FILE_IMPORT_TEXT: 'file:importText',
-  FILE_EXPORT_TEXT: 'file:exportText',
-  SETTINGS_LOAD: 'settings:load',
-  SETTINGS_SAVE: 'settings:save',
-} as const;
-```
-
-- **薄控制层与运行时校验** `[必须]`：`src/main/ipcHandlers.ts` 仅负责校验 `unknown` 入参、委托 `services/` 与返回 `Result<T>`，禁止在控制层内编写业务逻辑或文件直写：
-
-```ts
-// src/main/ipcHandlers.ts
-ipcMain.handle(IPC_CHANNELS.AI_DETECT, async (_event, payload: unknown): Promise<Result<AiDetectReport>> => {
-  if (!isDetectRequest(payload) || payload.text.trim().length === 0) {
-    return { ok: false, error: { code: 'VALIDATION_ERROR', message: '请输入待检测的小说正文' } };
+// src/main/ipc/channels/deai.ts
+registerChannel<AiDetectionReport>(IPC_CHANNELS.DEAI_DETECT, async (_event, rawText, rawCustomCliches) => {
+  if (typeof rawText !== 'string' || rawText.trim().length === 0) {
+    return validationError('请输入待检测的小说正文');
   }
-  return toSafeResult(() => aiDetector.analyze(payload));
+  if (rawCustomCliches !== undefined && !isStringArray(rawCustomCliches)) {
+    return validationError('自定义违禁词列表格式无效');
+  }
+  return toSafeResult(() => deAi.detectAiFlavor(rawText, rawCustomCliches), 'DEAI_DETECT_ERROR');
 });
 ```
 
@@ -167,10 +190,10 @@ ipcMain.handle(IPC_CHANNELS.AI_DETECT, async (_event, payload: unknown): Promise
 
 ## 6. React UI 与交互规范
 
-- **组件职责与单向数据流** `[必须]`：统一采用 React 19 函数组件；容器层负责调用 `window.novelforge` 与维护异步状态，展示组件仅接收 Props 与事件回调，单组件文件超过 300 行须拆分为子组件、自定义 Hook 与纯函数模块；切页卸载时需忽略过期异步回调。
+- **组件职责与单向数据流** `[必须]`：统一采用 React 19 函数组件；状态 Hook 负责经 `useDesktopApi()` 调用主进程与维护异步状态，展示组件仅接收 Props 与事件回调，单组件文件超过 300 行须拆分为子组件、自定义 Hook 与纯函数模块；切页卸载时需忽略过期异步回调。
 - **Tailwind 设计 Token** `[必须]`：样式严格复用 `tailwind.config.js` 定义的语义 Token，`[禁止]` 在 JSX 中硬编码散落的任意十六进制色值：
-  - 背景与边框：`bg-canvas`（`#0b0e14`）、`bg-surface`（`#131823`）、`bg-panel`（`#1a2130`）、`border-border`（`#273145`）。
-  - 品牌强调色：`accent`（`#f97316` 火焰橙，主按钮/热榜高亮）、`cyber`（`#38bdf8` 赛博青，AI 检测与数据指标）。
+  - 语义 Token：`canvas`、`surface`、`panel`、`border`、`accent`（主按钮/热榜高亮）、`cyber`（AI 检测与数据指标）及重映射的 `slate-100..600`。
+  - Token 解析为 `--nf-*` CSS 变量，按 `src/renderer/index.css` 中 `:root[data-theme=...]` 随主题切换，与 `THEME_PRESETS` 一一对应。
   - 字体规范：正文 `font-sans`，评分、字数、耗时等数字指标使用 `font-mono tabular-nums` 防抖动。
 - **异步四态完备** `[必须]`：每个业务视图必须完整呈现：
   1. **空态（Empty）**：展示引导文案与一键填充示例/立即抓取入口。
@@ -235,7 +258,8 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
   - [ ] `npm run typecheck`、`npm run test`、`npm run build` 均零错误通过。
   - [ ] 变更涉及的源码文件均 ≤ 300 行。
   - [ ] 变更中无新增 `any`、无敏感密钥/正文日志泄露、无越权 Node/IPC 暴露。
-  - [ ] 新增 IPC 频道已同步声明于 `src/shared/ipc.ts`、`src/preload/index.ts` 与 `src/main/ipcHandlers.ts`。
+  - [ ] 新增 IPC 频道已按「五处同步」落到 types、ipc、preload、控制层与 `FALLBACK_DESKTOP_API`。
+  - [ ] 新增或拆出的文件已按 §2.1 归入正确类别目录。
   - [ ] 新增业务服务均实现超时控制、可观测降级与 `Result<T>` 统一返回。
   - [ ] 新增页面严格使用 Tailwind Token，完整覆盖空态/加载态/错误态，且 macOS 标题栏拖拽区无点击失效。
   - [ ] 本地写盘全部走 `.tmp -> rename` 原子流程，导入导出均经原生对话框并校验扩展名与文件体积上限。

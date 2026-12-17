@@ -1,5 +1,6 @@
-import type { FusionWeights } from '../../../shared/types';
+import type { DeconstructedBook, FusionWeights } from '../../../shared/types';
 import type { GenreBlueprintPack } from './genreBlueprintTypes';
+import type { DynamicTitleContext } from './titleContext';
 
 export function buildScifiGenrePack(
   weights: FusionWeights,
@@ -73,75 +74,110 @@ export function buildScifiGenrePack(
   };
 }
 
+const XUANHUAN_PROTAG_NAMES = ['陆沉', '谢临', '苏珩', '裴寂', '纪砚', '秦昼'] as const;
+const XUANHUAN_RIVAL_NAMES = ['周执事', '顾承礼', '柳青河', '韩敬之', '魏明德', '沈玉衡'] as const;
+const XUANHUAN_STAGES = ['外门藏书阁', '北岭演武台', '百草药园', '山门试剑坪', '青石执事堂', '灵脉矿窟'] as const;
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
 export function buildXuanhuanGenrePack(
   weights: FusionWeights,
   worldSrcName: string,
   gfSrcName: string,
   comedySrcName: string,
+  worldSrc?: DeconstructedBook,
+  gfSrc?: DeconstructedBook,
+  comedySrc?: DeconstructedBook,
+  titleCtx?: DynamicTitleContext,
 ): GenreBlueprintPack {
+  const seed = hashSeed(`${worldSrcName}|${gfSrcName}|${comedySrcName}|${titleCtx?.primaryMotif ?? ''}`);
+  const protagName = XUANHUAN_PROTAG_NAMES[seed % XUANHUAN_PROTAG_NAMES.length];
+  const rivalName = XUANHUAN_RIVAL_NAMES[(seed + 2) % XUANHUAN_RIVAL_NAMES.length];
+  const openingStage = XUANHUAN_STAGES[(seed + 1) % XUANHUAN_STAGES.length];
+  const motifA = titleCtx?.primaryMotif || '古道真意';
+  const motifB = titleCtx?.secondaryMotif || '隐秘命格';
+  const cheat = titleCtx?.cheatLabel || '逆天悟性推演面板';
+  const styleLine =
+    titleCtx && titleCtx.styles.length > 0 ? titleCtx.styles.join(' / ') : '杀伐果断 / 越阶逆袭';
+  const cleanHook = worldSrc
+    ? worldSrc.coreHook.replace(/《[^》]+》/g, '样本架构')
+    : '弱肉强食的广袤修行世界，宗门林立、机缘与杀机并存。';
+  const cleanGf = gfSrc
+    ? gfSrc.goldenFingerPattern.replace(/《[^》]+》/g, '样本机制')
+    : '凡俗残篇一眼看穿破绽，实战破境持续截留高额悟道收益。';
+
   return {
     genreLabel: '玄幻仙侠',
     worldRule: [
-      `【核心世界规则（世界观权重 ${weights.worldBuilding}%）】大道争锋、弱肉强食的广袤修仙世界，宗门林立、机缘与杀机并存。`,
-      '1. 灵根资质与宗门出身决定常规修行上限，但古老遗迹与逆天悟性/系统机制足以打破阶层封锁。',
-      '2. 每次境界突破、宗门大比与秘境争夺都伴随实打实的战力碾压与名望扩散。',
+      `【核心世界规则（世界观权重 ${weights.worldBuilding}%）】大道争锋、弱肉强食的广袤修行世界，围绕「${motifA}」与「${motifB}」展开阶层博弈。`,
+      `1. 灵根出身决定常人上限，但真正掌控「${motifA}」底层规律者可越阶改写生死秩序。`,
+      `2. 核心脉络融合：${cleanHook}`,
       worldSrcName
-        ? `3. 融合拆书基因：吸收《${worldSrcName}》的高燃升级闭环与宗门冲突结构，爽点密集不拖沓。`
-        : '3. 境界体系清晰（炼气→筑基→金丹→元婴→化神），越阶反杀爽感极强。',
+        ? `3. 节奏特性：吸收《${worldSrcName}》的高燃升级闭环与冲突密度，爽点密集不拖沓。`
+        : '3. 境界体系清晰（炼气→筑基→金丹→元婴→化神），每次突破都有实打实的战力碾压。',
     ].join('\n'),
     goldenFinger: [
-      `【逆天悟性 / 词条推演面板（金手指权重 ${weights.goldenFinger}%）】`,
-      '• 功法简化与极速推演：凡俗残篇一眼看穿破绽，直接推演出超越圣阶的完美版本。',
-      '• 实战暴击返还：每次破境、炼丹或斗法都能截留高额悟道值，形成滚雪球式越阶成长。',
+      `【${cheat}（金手指权重 ${weights.goldenFinger}%）】`,
+      `• 核心机制：${cleanGf}`,
+      `• 实战兑现：每次围绕「${motifA}」破局、破境或斗法都能截留高额成长收益，形成滚雪球式越阶成长。`,
       gfSrcName
-        ? `• 融合强化：融合《${gfSrcName}》的核心外挂体验，前期立威够快、中后期上限够高。`
-        : '• 强隐蔽反差：外人眼中的废材/杂役，实则早已把顶级神通肝到圆满大成。',
+        ? `• 融合强化：结合《${gfSrcName}》的高反馈外挂节奏，前期立威够快、中后期上限够高。`
+        : '• 强隐蔽反差：外人眼中的籍籍无名之辈，实则早已把关键神通推演至圆满大成。',
     ].join('\n'),
     protagonistCard: [
-      '【主角人设卡：陈渊（表面稳健藏锋、出手必绝杀的逆袭剑修）】',
-      '• 表层气质：不争无谓口舌，平日低调发育，该亮剑时绝不留半点后患。',
-      '• 里层底色：道心坚定、悟性逆天、极度护短；别人靠丹药堆境界，他靠满级功法直接降维秒杀。',
-      '• 核心口癖：“你们宗门压箱底的绝学，就只有这点变化？” / “既然上了生死台，就别指望我只废你一条胳膊。”',
+      `【主角人设卡：${protagName}（风格：${styleLine}）】`,
+      comedySrc
+        ? `• 性格基底：${comedySrc.protagonistArchetype}`
+        : '• 表层气质：不争无谓口舌，平日低调发育，该亮剑时绝不留半点后患。',
+      `• 里层底色：道心坚定、洞察极深，擅长围绕「${motifB}」一击制敌，以弱胜强。`,
+      '• 核心口癖：“你们压箱底的传承，就只有这点变化？” / “既然动了杀心，就别指望我只废你半身修为。”',
       comedySrcName
-        ? `• 融合反差：吸收《${comedySrcName}》的爽利对话节奏，让传统玄幻焕发轻快网感。`
-        : '• 爽感反差：越阶出剑如砍瓜切菜，老祖宗当场破防抢着收徒。',
+        ? `• 融合反差：吸收《${comedySrcName}》的爽利对话节奏，让玄幻对抗更有呼吸感与网感。`
+        : '• 爽感反差：越阶破局干脆利落，幕后老祖当场震动亲自现身。',
     ].join('\n'),
-    dialogueLead: `【玄幻燃爽节奏指南（权重 ${weights.comedyAndMemes}%）】舍弃冗长招式说明，用干脆利落的动作起手、反派震惊反应和一针见血的短台词拉满高燃爽感。`,
+    dialogueLead: `【玄幻燃爽节奏指南（权重 ${weights.comedyAndMemes}% · 风格：${styleLine}）】舍弃冗长招式说明，用干脆利落的动作起手、对手震惊反应和一针见血的短台词拉满高燃爽感。`,
     baseChapters: [
       {
         chapterNo: 1,
-        title: '第1章：废丹房杂役开局，我一眼看穿镇宗剑诀的三处致命暗伤',
-        hook: '宗门考核在即，主角因灵根被判定为下品，遭内门恶霸当众夺走月俸丹药并逼签外放契。',
-        conflict: '执法执事偏袒权贵弟子，扬言主角若接不住对方三招，便直接逐出山门。',
-        payoff: '逆天悟性面板瞬间激活，当场推演出对方剑招死穴；主角仅用最基础的铁剑一招破招，反手把恶霸抽飞十丈远。',
-        memeLine: '“练了三年连起手式都漏风，就这还敢号称内门第一剑？”',
+        title: `第1章：${openingStage}遭刁难，我一眼看穿对手功法的三处致命死穴`,
+        hook: `宗门考核临近，${protagName}在${openingStage}遭权贵弟子${rivalName}当众截走月俸资源并逼签外放契。`,
+        conflict: `${rivalName}仗着内门背景步步紧逼，扬言${protagName}若接不住三招便当场逐出山门。`,
+        payoff: `${protagName}激活「${cheat}」，瞬间洞悉对方功法流转破绽，借「${motifA}」一招反制抽飞${rivalName}立威。`,
+        memeLine: '“练了三年连起手灵息都漏风，就这还敢号称同阶无敌？”',
       },
       {
         chapterNo: 2,
-        title: '第2章：随手把废丹炼成极品灵液，藏经阁老祖连夜坐不住了',
-        hook: '恶霸搬来丹堂师兄试图断主角资源，反手把一堆剧毒废丹塞给主角充当考核任务。',
-        conflict: '所有人都等着看主角炸炉受伤、彻底沦为废人。',
-        payoff: '主角借面板剔除丹毒、重组药性，一炉炼出丹纹满溢的极品宝丹，异象惊动闭关多年的老祖亲自现身护短。',
-        memeLine: '“师兄送来的这批废料成色不错，下回还有这种好事，记得多送几筐。”',
+        title: `第2章：逆向补全残缺秘术，${motifB}异象惊动山门长老`,
+        hook: `${rivalName}怀恨在心，暗中借考核任务把一份公认必败的残缺难题塞给${protagName}。`,
+        conflict: '众人等着看他修为受损、彻底沦为笑柄，执事堂亦冷眼旁观。',
+        payoff: `${protagName}借「${cheat}」剔除隐患并重塑脉络，当场引动「${motifB}」异象，收获远超内门真传的罕见机缘。`,
+        memeLine: '“师兄送来的这份残卷成色不错，下回还有这种好事，记得多送几份。”',
       },
       {
         chapterNo: 3,
-        title: '第3章：外门大比一剑镇压全场，昔日弃我者跪求回头',
-        hook: '宗门大比正式开战，各大山峰真传齐聚，幕后黑手暗中把主角分进死亡小组。',
-        conflict: '对手祭出高阶法宝步步紧逼，准备借大比名义当场格杀主角。',
-        payoff: '主角当众破境、剑意冲霄，一剑劈碎法宝横扫全场，夺得魁首并让幕后长老颜面尽失。',
-        memeLine: '“下一位一起上吧，我赶着回去领魁首赏赐，不想耽误晚饭。”',
+        title: `第3章：宗门大比一招定胜负，昔日轻视者当场变色`,
+        hook: `宗门大比开战，幕后推手暗中把${protagName}划入最凶险的淘汰组。`,
+        conflict: '对手祭出高阶灵器步步压迫，意图借擂台规矩当众废掉他的根基。',
+        payoff: `${protagName}借前两章积攒的「${motifA}」底牌临阵破境，一招击碎灵器夺得魁首，并撕开山门背后更大暗线的第一角。`,
+        memeLine: '“下一位一起上吧，我赶着回去领赏赐，不想耽误晚饭。”',
       },
     ],
-    openingSample: `演武场石板被烈日晒得发烫，周围外门弟子围成一圈，目光里大多带着几分看戏的冷淡。
-赵明轩横剑挡在石阶前，脚尖轻蔑地踢翻了地上的粗瓷药瓶：“陈渊，下品杂灵根就别浪费宗门的聚气丹了。今儿你主动把名额让出来，我还能替你在执事堂求个情，留你在柴房打杂。”
-人群里响起几声低笑。执事堂长老负手立在高台边缘，眼皮都没抬一下，显然早已默许。
-陈渊蹲下身，慢条斯理把滚落的药瓶捡起来拍了拍灰，视线掠过赵明轩腰间那柄嗡鸣不止的青锋剑。
-一行淡金色篆文倏然在他眼前铺开——
-【青云基础剑诀（残缺版）：第三息灵力回转滞涩，左肋空门暴露零点七寸。】
-陈渊站直身子，拎起手里那柄磨得发亮的杂役铁剑，笑了笑：“丹药可以给你，前提是你先接我一剑。接住了，我立马卷铺盖走人。”
-赵明轩嗤笑一声，挥剑直刺，剑气尚未及身，陈渊已贴着那道致命空门一步欺近，铁剑剑背“啪”地抽在他手腕上。
-青锋脱手倒飞，插在十丈外的石柱上剧烈震颤，满场哄笑声戛然而止。`,
+    openingSample: `${openingStage}的青石阶泛着微凉的湿气，四周外门弟子围成半圈，目光里大多带着几分袖手旁观的冷淡。
+${rivalName}横步挡在阶前，脚尖轻蔑地踢翻了地上的木匣：“${protagName}，下品资质就别浪费宗门的灵资了。今儿你主动把名额让出来，我还能替你在执事堂说句好话。”
+人群里响起几声低笑。高台边缘的执事垂着眼皮，显然早已默许。
+${protagName}蹲下身，慢条斯理将滚落的木匣拾起拍去浮灰，视线掠过${rivalName}周身剧烈鼓荡的灵光。
+一行只有他自己能看见的淡金推演纹路倏然在眼底铺开——
+【功法流转破绽已标定：第三息气海回转滞涩，左肋空门暴露七分。】
+${protagName}站直身子，指节轻轻摩挲过腰间旧兵刃，笑了笑：“东西可以给你，前提是你先接我一招。接住了，我立马转身走人。”
+${rivalName}嗤笑一声，灵光暴涨迎面压来，可杀招尚未递实，${protagName}已贴着那道致命空门一步欺近，反手一击精准落在他腕脉死穴上。
+一声闷响炸开，${rivalName}踉跄倒退七步撞上石柱，满场哄笑声戛然而止。`,
   };
 }
 

@@ -1,4 +1,3 @@
-import { DEFAULT_PROJECT } from '../../../shared/constants';
 import type { ChapterBeat, DeconstructedBook, FusionBlueprint, FusionRequest, TitleIdea } from '../../../shared/types';
 import { buildExtendedChapters } from './extendedChapters';
 import { buildFusionMatrix, describeDominantWeights, pickMappedSource, resolveGenreFocus } from './fusionMatrix';
@@ -26,7 +25,18 @@ export function buildLocalFusion(
 
   const styles = req.styles.map((s) => s.trim()).filter((s) => s.length > 0);
   const weights = req.weights;
-  const targetChapterCount = clamp(req.chapterCount ?? 3, 3, 10);
+  const referenceBook =
+    (req.referenceBookId
+      ? sources.find((s) => s.id === req.referenceBookId || s.bookId === req.referenceBookId)
+      : undefined) ??
+    sources.find((s) => (s.sourceChapterCount ?? s.sourceChapters?.length ?? 0) > 0) ??
+    sources[0];
+  const isFullBookRef = Boolean(req.fullBookReference);
+  const inferredBookCount =
+    referenceBook?.sourceChapterCount ?? referenceBook?.sourceChapters?.length;
+  const targetChapterCount = isFullBookRef
+    ? clamp(inferredBookCount ?? req.chapterCount ?? 30, 3, 2000)
+    : clamp(req.chapterCount ?? 3, 3, 2000);
 
   const sourceCorpus = sources
     .map((s) => `${s.title} ${s.category} ${s.tags.join(' ')} ${s.coreHook}`)
@@ -55,7 +65,12 @@ export function buildLocalFusion(
     ? sources
         .map((s) => `《${cleanBookName(s.title)}》（${s.category}）：${s.coreHook}`)
         .join('；')
-    : rawPremise || DEFAULT_PROJECT.premise;
+    : rawPremise ||
+      (sources.length > 0
+        ? sources
+            .map((s) => `《${cleanBookName(s.title)}》（${s.category}）：${s.coreHook}`)
+            .join('；')
+        : '围绕主角核心底牌与阶层跃迁展开高张力原创故事');
 
   const titleCtx = extractDynamicTitleContext(
     effectivePremise,
@@ -79,20 +94,24 @@ export function buildLocalFusion(
     titleCtx,
   );
 
-  const recommendedTitles = buildDynamicTitlesFromContext(titleCtx, 6, 0);
+  const recommendedTitles = buildDynamicTitlesFromContext(
+    titleCtx,
+    6,
+    Math.floor(Date.now() / 1000) % 97,
+  );
 
   const dominantAxis = describeDominantWeights(weights);
   const firstSource = sources[0];
   const secondSource = sources[1];
   const displayProjectTitle = effectiveSourceDriven
     ? cleanBookName(recommendedTitles[0]?.title ?? titleCtx.primaryMotif)
-    : cleanBookName(rawProjectTitle || DEFAULT_PROJECT.title);
+    : cleanBookName(rawProjectTitle || recommendedTitles[0]?.title || titleCtx.primaryMotif);
 
   const logline =
     sources.length >= 2
-      ? `【${pack.genreLabel}】融合《${cleanBookName(firstSource.title)}》（${firstSource.category}）与《${cleanBookName(secondSource.title)}》（${secondSource.category}）的核心基因，以「${dominantAxis}」为主轴，围绕「${titleCtx.primaryMotif} × ${titleCtx.secondaryMotif}」展开全新原创故事。`
+      ? `【${pack.genreLabel}】融合《${cleanBookName(firstSource.title)}》（${firstSource.category}）与《${cleanBookName(secondSource.title)}》（${secondSource.category}）的核心基因${isFullBookRef && referenceBook ? `，并以《${cleanBookName(referenceBook.title)}》全书 ${targetChapterCount} 章结构为节奏蓝本` : ''}，以「${dominantAxis}」为主轴，围绕「${titleCtx.primaryMotif} × ${titleCtx.secondaryMotif}」展开全新原创故事。`
       : sources.length === 1
-        ? `【${pack.genreLabel}】基于《${cleanBookName(firstSource.title)}》（${firstSource.category}）的结构拆解与「${dominantAxis}」权重，提炼「${titleCtx.primaryMotif}」核心张力并原创重构新局。`
+        ? `【${pack.genreLabel}】以《${cleanBookName(firstSource.title)}》（${firstSource.category}）${isFullBookRef ? `整书 ${targetChapterCount} 章完整结构` : '结构拆解'}为参考，结合「${dominantAxis}」权重，提炼「${titleCtx.primaryMotif}」核心张力并全原创重构新局。`
         : `【${pack.genreLabel}】围绕《${displayProjectTitle}》与「${dominantAxis}」高配权重打造：${effectivePremise.slice(0, 130)}${effectivePremise.length > 130 ? '……' : ''}`;
 
   const sourceMemeTips = sources
@@ -112,6 +131,12 @@ export function buildLocalFusion(
     pack.genreLabel,
     displayProjectTitle,
     gfSrc ? cleanBookName(gfSrc.title) : '',
+    {
+      referenceBook,
+      fullBookReference: isFullBookRef,
+      primaryMotif: titleCtx.primaryMotif,
+      secondaryMotif: titleCtx.secondaryMotif,
+    },
   );
 
   return {
@@ -119,6 +144,12 @@ export function buildLocalFusion(
     createdAt: new Date().toISOString(),
     mode: 'local',
     genreApplied: resolvedGenre,
+    sourceBookIds: sources.map((s) => s.id),
+    stylesApplied: styles,
+    sourceDrivenOnly: effectiveSourceDriven,
+    ...(isFullBookRef ? { fullBookReference: true } : {}),
+    ...(referenceBook ? { referenceBookTitle: referenceBook.title } : {}),
+    totalPlannedChapters: chapters.length,
     sourceBookTitles,
     fusionMatrix,
     recommendedTitles,
@@ -179,6 +210,8 @@ export function parseLlmChapterBeats(raw: unknown, fallback: ChapterBeat[]): Cha
     parsed.push({
       chapterNo: i + 1,
       title: typeof item.title === 'string' && item.title.trim().length > 0 ? item.title.trim() : fb.title,
+      ...(fb.volumeName ? { volumeName: fb.volumeName } : {}),
+      ...(fb.referenceHint ? { referenceHint: fb.referenceHint } : {}),
       hook: typeof item.hook === 'string' && item.hook.trim().length > 0 ? item.hook.trim() : fb.hook,
       conflict:
         typeof item.conflict === 'string' && item.conflict.trim().length > 0
