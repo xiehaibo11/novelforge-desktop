@@ -43,16 +43,20 @@
     "appId": "com.novelforge.desktop",
     "productName": "穿书热更工坊",
     "directories": {
-      "buildResources": "build"
+      "buildResources": "build",
+      "output": "release"
     },
+    "afterPack": "build/adhoc-sign.cjs",
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "build/icon.png"
+      "build/icon.png",
+      "!node_modules/**/*"
     ],
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "build/icon.icns",
+      "identity": null,
       "target": [
         "dmg",
         "dir"
