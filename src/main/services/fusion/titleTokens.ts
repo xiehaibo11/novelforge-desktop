@@ -1,5 +1,5 @@
 import { DEFAULT_PROJECT } from '../../../shared/constants';
-import { normalizeBookTitle } from '../titleCheckService';
+import { normalizeBookTitle } from '../titleCheck/normalize';
 
 export const CODER_SIGNAL_REGEX =
   /程序员|代码|Bug|PR|热更新|热更|源码|屎山|空指针|内存泄漏|架构师|调试终端|单元测试|开源|404/i;

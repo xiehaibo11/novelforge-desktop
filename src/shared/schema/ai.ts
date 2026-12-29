@@ -47,6 +47,7 @@ export interface DeAiOptions {
   intensity: DeAiIntensity;
   preserveDialogue: boolean;
   styleTags: string[];
+  writerSkillIds?: string[];
   genreProfile?: DeAiGenreProfile;
   customCliches?: string[];
   chunkLongText?: boolean;

@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { formatChapterTitle, isPlaceholderChapterTitle } from '@shared/chapterTitle';
+
+describe('章节标题格式', () => {
+  it('按章节号统一序号前缀，纠正 AI 写错的序号', () => {
+    expect(formatChapterTitle(4, '第五章 风起赤岩府')).toBe('第4章：风起赤岩府');
+    expect(formatChapterTitle(4, '第4章：风起赤岩府')).toBe('第4章：风起赤岩府');
+    expect(formatChapterTitle(4, '风起赤岩府')).toBe('第4章：风起赤岩府');
+    expect(formatChapterTitle(4, '第4章')).toBe('第4章：新章节待拟标题');
+  });
+
+  it('不把以「第X回/节」开头的正文标题当成序号', () => {
+    expect(formatChapterTitle(7, '第一回合')).toBe('第7章：第一回合');
+    expect(formatChapterTitle(7, '第三节课的秘密')).toBe('第7章：第三节课的秘密');
+    expect(formatChapterTitle(7, '第五章暗流')).toBe('第7章：暗流');
+    expect(formatChapterTitle(7, '第3回 夜袭')).toBe('第7章：夜袭');
+    expect(formatChapterTitle(7, '第3节')).toBe('第7章：新章节待拟标题');
+  });
+
+  it('识别还没定标题的章', () => {
+    expect(isPlaceholderChapterTitle('第4章：新章节待拟标题')).toBe(true);
+    expect(isPlaceholderChapterTitle('第4章')).toBe(true);
+    expect(isPlaceholderChapterTitle('第3章：借火点炮仗，一丸炸穿一品坊')).toBe(false);
+  });
+});

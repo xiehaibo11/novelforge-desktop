@@ -1,4 +1,3 @@
-import { lazy } from 'react';
 import type { ReactElement } from 'react';
 import type { DesktopApi } from '@shared/ipc';
 import type {
@@ -17,36 +16,22 @@ import type {
   WorkspaceState,
 } from '@shared/types';
 import type { AppNotify, NavTab } from './appTypes';
+import {
+  DeAiLabView,
+  FanqieRadarView,
+  FusionStudioView,
+  ProjectTitleView,
+  PublishCenterView,
+  SettingsView,
+  VideoDramaStudioView,
+  WriterStudioView,
+} from './lazyViews';
 import { TabErrorBoundary } from './TabErrorBoundary';
 import type { AppSession } from './useAppSession';
 
-const DeAiLabView = lazy(async () => ({
-  default: (await import('../components/DeAiLabView')).DeAiLabView,
-}));
-const FanqieRadarView = lazy(async () => ({
-  default: (await import('../components/FanqieRadarView')).FanqieRadarView,
-}));
-const FusionStudioView = lazy(async () => ({
-  default: (await import('../components/FusionStudioView')).FusionStudioView,
-}));
-const ProjectTitleView = lazy(async () => ({
-  default: (await import('../components/ProjectTitleView')).ProjectTitleView,
-}));
-const PublishCenterView = lazy(async () => ({
-  default: (await import('../components/PublishCenterView')).PublishCenterView,
-}));
-const SettingsView = lazy(async () => ({
-  default: (await import('../components/SettingsView')).SettingsView,
-}));
-const VideoDramaStudioView = lazy(async () => ({
-  default: (await import('../components/VideoDramaStudioView')).VideoDramaStudioView,
-}));
-const WriterStudioView = lazy(async () => ({
-  default: (await import('../components/WriterStudioView')).WriterStudioView,
-}));
-
 export interface TabActions {
   readonly handleProjectUpdated: (updated: NovelProject) => void;
+  readonly applyNewWorkspaceSnapshot: (next: WorkspaceState) => void;
   readonly handleApplyProjectTitle: (newTitle: string) => Promise<void>;
   readonly handleCreateProject: (req: CreateProjectRequest, jumpTab?: NavTab) => Promise<void>;
   readonly handleBookDeconstructed: (book: DeconstructedBook) => void;
@@ -81,13 +66,12 @@ export interface TabContentProps {
 export function TabContent({ api, workspace, hasLlmConfigured, session, actions, notify }: TabContentProps): ReactElement {
   const { activeTab, setActiveTab, visitedTabs, setWriterBgStatus, setVideoBgStatus,
     publishInitialSubTab, setPublishInitialSubTab, videoInitialChapterId,
-    setVideoInitialChapterId, workspaceResetVersion, titleIdeas, setTitleIdeas,
-    hasGeneratedTitles, setHasGeneratedTitles, fanqieResponse, setFanqieResponse,
+    setVideoInitialChapterId, workspaceResetVersion, fanqieResponse, setFanqieResponse,
     fanqieBatchResponse, setFanqieBatchResponse, deAiEditorText, setDeAiEditorText,
     activeChapterId, setActiveChapterId, linkedDeAiChapterId, setLinkedDeAiChapterId,
     preselectedFusionIds, setPreselectedFusionIds, preferredTargetWords, autoWriteChapterId,
     setAutoWriteChapterId, projectMenuOpen, themeMenuOpen } = session;
-  const { handleProjectUpdated, handleApplyProjectTitle, handleCreateProject,
+  const { handleProjectUpdated, applyNewWorkspaceSnapshot, handleApplyProjectTitle,
     handleBookDeconstructed, handleRemoveDeconstructedBook, handleClearDeconstructedBooks,
     handleBlueprintGenerated, handleRemoveFusionBlueprint, handleClearFusionHistory,
     handleLaunchFromBlueprint, handleSendToDeAi, handleResetProjectMemory, handleChaptersSaved,
@@ -101,21 +85,23 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
               <ProjectTitleView
                 api={api}
                 project={workspace.project}
-                hasLlmConfigured={hasLlmConfigured}
+                settings={workspace.settings}
+                deconstructedBooks={workspace.deconstructedBooks}
+                hasWrittenChapters={workspace.chapters.some((ch) => ch.content.trim().length > 0)}
                 resetVersion={workspaceResetVersion}
-                titleIdeas={titleIdeas}
-                hasGeneratedTitles={hasGeneratedTitles}
+                latestBlueprint={workspace.fusionHistory[0]}
                 onProjectUpdated={handleProjectUpdated}
-                onApplyTitle={handleApplyProjectTitle}
-                onTitleIdeasChange={(ideas, generated) => {
-                  setTitleIdeas(ideas);
-                  setHasGeneratedTitles(generated);
+                onSettingsSaved={handleSettingsSaved}
+                onWorkspaceReplaced={(nextWs, jumpToWriter) => {
+                  applyNewWorkspaceSnapshot(nextWs);
+                  if (jumpToWriter) setActiveTab('writer');
                 }}
+                onJumpToFusion={() => setActiveTab('fusion')}
+                onJumpToSettings={() => setActiveTab('settings')}
                 onNotify={(msg, lvl) => notify(msg, lvl)}
               />
             </TabErrorBoundary>
           )}
-
           {activeTab === 'fanqie' && (
             <TabErrorBoundary>
               <FanqieRadarView
@@ -127,7 +113,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                 onResponseChange={setFanqieResponse}
                 onBatchResponseChange={setFanqieBatchResponse}
                 onBookDeconstructed={handleBookDeconstructed}
-                onCreateProjectFromTrend={(req) => handleCreateProject(req, 'project')}
                 onJumpToFusion={() => setActiveTab('fusion')}
                 onJumpToFusionWithBooks={(ids) => {
                   setPreselectedFusionIds(ids);
@@ -137,7 +122,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
               />
             </TabErrorBoundary>
           )}
-
           {visitedTabs.includes('fusion') && (
             <div className={activeTab === 'fusion' ? '' : 'hidden'}>
               <TabErrorBoundary>
@@ -168,7 +152,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
               </TabErrorBoundary>
             </div>
           )}
-
           {visitedTabs.includes('writer') && (
             <div className={activeTab === 'writer' ? '' : 'hidden'}>
               <TabErrorBoundary>
@@ -202,13 +185,18 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                     setActiveTab('video');
                   }}
                   onJumpToPublish={() => setActiveTab('publish')}
+                  onOpenCreatorPortal={() => {
+                    setPublishInitialSubTab('portal');
+                    setActiveTab('publish');
+                  }}
+                  skillSettings={workspace.settings.skills}
+                  onJumpToSkillSettings={() => setActiveTab('settings')}
                   onGeneratingStateChange={setWriterBgStatus}
                   onNotify={(msg, lvl) => notify(msg, lvl)}
                 />
               </TabErrorBoundary>
             </div>
           )}
-
           {visitedTabs.includes('video') && (
             <div className={activeTab === 'video' ? '' : 'hidden'}>
               <TabErrorBoundary>
@@ -230,7 +218,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
               </TabErrorBoundary>
             </div>
           )}
-
           {visitedTabs.includes('deai') && (
             <div className={activeTab === 'deai' ? '' : 'hidden'}>
               <TabErrorBoundary>

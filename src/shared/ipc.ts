@@ -1,5 +1,6 @@
 import type {
   AiDetectionReport,
+  ApplyProjectProposalRequest,
   AppSettings,
   ChapterAiSummary,
   ChapterGenerateRequest,
@@ -18,6 +19,7 @@ import type {
   CreateProjectRequest,
   CreatorPlatformId,
   CreatorPortalAuthStatus,
+  CustomWriterSkill,
   DeAiOptions,
   DeAiResult,
   DeconstructRequest,
@@ -28,6 +30,7 @@ import type {
   DramaRenderShotRequest,
   DramaStoryboardRequest,
   ExportFileRequest,
+  ExtractCustomSkillRequest,
   ExtractLedgerRequest,
   ExtractLedgerResponse,
   FanqieAuthSessionStatus,
@@ -46,6 +49,12 @@ import type {
   NextChapterOutlineRequest,
   NextChapterOutlineResponse,
   NovelProject,
+  ProjectChatPrefsPatch,
+  ProjectChatSendRequest,
+  ProjectChatSendResponse,
+  ProjectChatSession,
+  ProjectChatStreamEvent,
+  ProjectCreationMode,
   ProjectPatch,
   OpenCreatorPortalRequest,
   OpenReaderRequest,
@@ -58,8 +67,6 @@ import type {
   ReaderBounds,
   Result,
   StoryLedger,
-  TitleGenerateRequest,
-  TitleIdea,
   TitleReplaceRequest,
   TitleReplaceResponse,
   TitleUniquenessReport,
@@ -88,7 +95,6 @@ export const IPC_CHANNELS = {
   WRITER_RESET_PROJECT_MEMORY: 'writer:resetProjectMemory',
   WRITER_GENERATE_NEXT_OUTLINE: 'writer:generateNextOutline',
   WRITER_SCAN_BOOK_AI: 'writer:scanBookAi',
-  TITLE_GENERATE: 'title:generate',
   TITLE_CHECK_UNIQUENESS: 'title:checkUniqueness',
   TITLE_REPLACE_DUPLICATE: 'title:replaceDuplicate',
   FANQIE_FETCH_RANKING: 'fanqie:fetchRanking',
@@ -140,6 +146,14 @@ export const IPC_CHANNELS = {
   VIDEO_OPEN_OUTPUT_DIR: 'video:openOutputDir',
   VIDEO_IMPORT_WORKFLOW_JSON: 'video:importWorkflowJson',
   VIDEO_LAUNCH_LOCAL_COMFY: 'video:launchLocalComfy',
+  PROJECT_CHAT_LOAD: 'projectChat:load',
+  PROJECT_CHAT_CLEAR: 'projectChat:clear',
+  PROJECT_CHAT_UPDATE_PREFS: 'projectChat:updatePrefs',
+  PROJECT_CHAT_SEND: 'projectChat:send',
+  PROJECT_CHAT_ABORT: 'projectChat:abort',
+  PROJECT_CHAT_STREAM: 'projectChat:stream',
+  PROJECT_CHAT_APPLY_PROPOSAL: 'projectChat:applyProposal',
+  SKILLS_EXTRACT_CUSTOM: 'skills:extractCustom',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -166,7 +180,6 @@ export interface DesktopApi {
     req: NextChapterOutlineRequest,
   ) => Promise<Result<NextChapterOutlineResponse>>;
   scanBookAiHealth: (customCliches?: string[]) => Promise<Result<ChapterAiSummary[]>>;
-  generateTitles: (req: TitleGenerateRequest) => Promise<Result<TitleIdea[]>>;
   checkTitlesUniqueness: (
     titles: string[],
     forceRefresh?: boolean,
@@ -234,4 +247,18 @@ export interface DesktopApi {
   openVideoOutputDir: (dirPath?: string) => Promise<Result<string>>;
   importComfyWorkflowJson: () => Promise<Result<{ fileName: string; content: string } | null>>;
   launchLocalComfyUi: () => Promise<Result<{ launched: boolean; path?: string; message: string }>>;
+  loadProjectChatSession: (projectId: string) => Promise<Result<ProjectChatSession>>;
+  clearProjectChatSession: (
+    projectId: string,
+    creationMode?: ProjectCreationMode,
+  ) => Promise<Result<ProjectChatSession>>;
+  updateProjectChatPrefs: (
+    projectId: string,
+    patch: ProjectChatPrefsPatch,
+  ) => Promise<Result<ProjectChatSession>>;
+  sendProjectChatMessage: (req: ProjectChatSendRequest) => Promise<Result<ProjectChatSendResponse>>;
+  abortProjectChatMessage: (requestId: string) => Promise<Result<{ aborted: boolean }>>;
+  onProjectChatStream: (listener: (event: ProjectChatStreamEvent) => void) => () => void;
+  applyProjectProposal: (req: ApplyProjectProposalRequest) => Promise<Result<WorkspaceState>>;
+  extractCustomSkillFromNotes: (req: ExtractCustomSkillRequest) => Promise<Result<CustomWriterSkill>>;
 }

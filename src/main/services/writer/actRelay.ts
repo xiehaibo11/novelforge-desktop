@@ -85,7 +85,9 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
       `本段剧情与分场要求：\n${plan.instruction}`,
       runningChapterTail.length > 0
         ? `紧接前文末尾（请从最后一句话后无缝续写，严禁重复已写情节或重新开场）：\n${runningChapterTail}`
-        : '这是本章正文开篇第一段，请直接落笔切入具体场景、器物与动作。',
+        : req.chapter.chapterNo > 1 && req.previousChapterSummary?.trim()
+          ? `这是第 ${req.chapter.chapterNo} 章正文第一段：紧接上一章结尾的时间、地点与人物状态往下写，不复述上一章情节，不再重新介绍主角来历和世界观，直接落笔切入本章具体场景、器物与动作。`
+          : '这是本章正文开篇第一段，请直接落笔切入具体场景、器物与动作。',
       '输出格式硬约束：只输出本段新增的小说正文，不要写章节标题、不要写“第一幕/承接上文”等标签、不要加任何解释或字数统计。',
     ].filter((line) => line.length > 0);
 

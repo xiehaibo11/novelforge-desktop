@@ -1,205 +1,106 @@
-import type { TitleGenerateRequest, TitleIdea } from '../../../shared/types';
-import { computeTitleSimilarity, normalizeBookTitle } from '../titleCheckService';
-import { extractDynamicTitleContext } from './titleContext';
-import type { DynamicTitleContext } from './titleContext';
-import { genreSpecificTitles } from './titleGenreCandidates';
-import { findLeakedSourceToken } from './titleTokens';
-import { clamp } from './utils';
+import type { TitleIdea } from '../../../shared/types';
+import { signatureCrafts } from './titleConcepts';
+import { bookTitleBody } from '../../../shared/bookTitle';
+import { computeTitleSimilarity, normalizeBookTitle } from '../titleCheck/normalize';
+import { collectPlotTerms, isSpecific, plotPairs, plotText, type TitlePlot } from './titleGenreCandidates';
+import { extractSourceTitleForbiddenTerms, findLeakedSourceToken } from './titleTokens';
 
-function pickMotifAt(ctx: DynamicTitleContext, idx: number, fallback: string): string {
-  if (ctx.motifChoices.length === 0) {
-    return fallback;
-  }
-  return ctx.motifChoices[idx % ctx.motifChoices.length] ?? fallback;
+interface NamingOptions {
+  readonly sources: readonly string[];
+  readonly avoid?: readonly string[];
+  readonly proposals?: unknown;
+  readonly count?: number;
 }
 
-export function filterAndDiversifyTitles(
-  candidates: ReadonlyArray<TitleIdea>,
-  options: {
-    readonly avoidNormalized: ReadonlySet<string>;
-    readonly forbiddenSourceTokens: readonly string[];
-    readonly sourceFullNormTitles: readonly string[];
-    readonly count: number;
-  },
-): TitleIdea[] {
-  const accepted: TitleIdea[] = [];
-  const seenNorm = new Set<string>(options.avoidNormalized);
-
-  for (const item of candidates) {
-    const norm = normalizeBookTitle(item.title);
-    if (!norm || norm.length < 4 || seenNorm.has(norm)) {
-      continue;
-    }
-    // 1. 严禁泄漏任何原参考书的专属书名词或 >=5 字连续片段
-    if (
-      findLeakedSourceToken(
-        item.title,
-        options.forbiddenSourceTokens,
-        options.sourceFullNormTitles,
-      ) !== null
-    ) {
-      continue;
-    }
-    // 2. 批内差异化守卫：拒绝与已入选候选相似度 >= 58% 的换皮重复名
-    const tooCloseToAccepted = accepted.some(
-      (prev) => computeTitleSimilarity(prev.title, item.title) >= 58,
-    );
-    if (tooCloseToAccepted) {
-      continue;
-    }
-
-    seenNorm.add(norm);
-    accepted.push(item);
-    if (accepted.length >= options.count) {
-      break;
-    }
-  }
-
-  return accepted;
+interface Candidate {
+  readonly name: string;
+  readonly angle: string;
+  readonly evidence: string[];
+  readonly score: number;
+  readonly reason?: string;
 }
 
-export function buildDynamicTitlesFromContext(
-  ctx: DynamicTitleContext,
-  count: number,
-  salt = 0,
-): TitleIdea[] {
-  const styleLabel =
-    ctx.styles.length > 0 ? ctx.styles.slice(0, 3).join(' · ') : `${ctx.domainLabel}自由混搭`;
-  const genrePool: Array<Omit<TitleIdea, 'id'>> = genreSpecificTitles(ctx, styleLabel);
-
-  // 原创高点击跨界变异池（遵循番茄 8-16 字直白爽感公式，杜绝“A与B的XX变奏”等机械文艺拼接）
-  const saltPrefixes = [
-    ['破界', '惊蛰', '长夜', '潮汐', '问道', '无双'],
-    ['青冥', '霜降', '逆光', '临渊', '孤城', '烬火'],
-    ['沧澜', '逐风', '昭明', '听澜', '扶摇', '断岳'],
-  ];
-  const prefixPack = saltPrefixes[salt % saltPrefixes.length];
-  const p1 = prefixPack[0];
-  const p2 = prefixPack[1];
-  const p3 = prefixPack[2];
-  const p4 = prefixPack[3];
-
-  const m0 = pickMotifAt(ctx, salt, ctx.primaryMotif);
-  const m1 = pickMotifAt(ctx, salt + 1, ctx.secondaryMotif);
-  const m2 = pickMotifAt(ctx, salt + 2, ctx.hookConcept);
-  const m3 = pickMotifAt(ctx, salt + 3, ctx.cheatLabel);
-  const m4 = pickMotifAt(ctx, salt + 4, ctx.primaryMotif);
-  const m5 = pickMotifAt(ctx, salt + 5, ctx.secondaryMotif);
-
-  const openEndPool: Array<Omit<TitleIdea, 'id'>> = [
-    {
-      title: `《让你当${ctx.protagonistLabel}，你反手拿${m0}掀了桌子？》`,
-      angle: '反差搞事 · 番茄高点击',
-      hookScore: 95,
-      reason: `采用番茄高转化反差问句，围绕拆书核心机制「${m0}」原创起名，完全避开原书字面复用。`,
-    },
-    {
-      title: `《别人还在拼命，我靠${m1}在${ctx.stageLabel}悄悄无敌》`,
-      angle: '群体对比 · 爽感直给',
-      hookScore: 94,
-      reason: `用“别人X我却Y”强反差对比立住卖点，8–16 字手机端一眼看懂爽点。`,
-    },
-    {
-      title: `《${p1}之下：唯有我看穿了${m2}的隐藏规则》`,
-      angle: '悬念高概念 · 差异化原创',
-      hookScore: 92,
-      reason: '凝练带画面感，突出主角独占信息差优势，不易与全网套路名撞车。',
-    },
-    {
-      title: `《${ctx.protagonistLabel}开局：我的${m3}每天自动进化》`,
-      angle: '身份+金手指 · 节奏直白',
-      hookScore: 91,
-      reason: '身份开局搭配清晰外挂成长预期，算法标签识别度高。',
-    },
-    {
-      title: `《坏消息：开局陷落${ctx.stageLabel}；好消息：我有${m4}》`,
-      angle: '双反转爆点 · 强节奏',
-      hookScore: 90,
-      reason: '经典反转节奏，两句话立住开局绝境与反杀底牌。',
-    },
-    {
-      title: `《${p2}纪事：从${m5}开始掀翻旧秩序》`,
-      angle: '大气群像 · 正剧精品',
-      hookScore: 89,
-      reason: '书名耐看大气，适配热血升级、权谋正剧或慢热精品路线。',
-    },
-    {
-      title: `《${p3}时刻：我以${m0}改写${ctx.stageLabel}终局》`,
-      angle: '宿命燃向 · 差异化原创',
-      hookScore: 88,
-      reason: '兼具情绪张力与高度原创辨识度，有效避开全网高频撞名词组。',
-    },
-    {
-      title: `《${p4}奇录：手握${m1}的${ctx.protagonistLabel}》`,
-      angle: '凝练短名 · 高辨识度',
-      hookScore: 87,
-      reason: '10 字以内精悍短名，极具品牌识别度且极难撞名。',
-    },
-  ];
-
-  // 若用户填写了具体风格词，用该风格气质微调第一条的定位，但绝不把风格标签生硬拼进书名里！
-  if (ctx.styles.length > 0) {
-    const customStyle = ctx.styles[salt % ctx.styles.length];
-    openEndPool[0] = {
-      ...openEndPool[0],
-      angle: `${customStyle} · 高转化反差`,
-      reason: `紧扣「${customStyle}」调性与拆书核心机制「${m0}」量身原创，拒绝照搬参考书原名。`,
-    };
+// 模型的角度、营销理由和自评分均不作为证据。允许原文专名，或把两个真实意象合成短名。
+function evidenceFor(name: string, text: string): string[] {
+  if (text.includes(name)) return [name];
+  for (let i = 2; i <= name.length - 2; i++) {
+    const a = name.slice(0, i);
+    const b = name.slice(i).replace(/^[之的与]/, '');
+    if (isSpecific(a) && isSpecific(b) && text.includes(a) && text.includes(b)) return [a, b];
   }
+  return [];
+}
 
-  const combinedPool = salt > 0 ? [...openEndPool, ...genrePool] : [...genrePool, ...openEndPool];
-  const asIdeas: TitleIdea[] = combinedPool
-    .sort((a, b) => b.hookScore - a.hookScore)
-    .map((entry, idx) => ({
-      id: `title-gen-${Date.now()}-${salt}-${idx + 1}`,
-      ...entry,
-    }));
-
-  const filtered = filterAndDiversifyTitles(asIdeas, {
-    avoidNormalized: ctx.avoidNormalized,
-    forbiddenSourceTokens: ctx.forbiddenSourceTokens,
-    sourceFullNormTitles: ctx.sourceFullNormTitles,
-    count,
+function modelNames(raw: unknown): string[] {
+  const list = raw && typeof raw === 'object' && 'titles' in raw ? raw.titles : raw;
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 24).flatMap((item: unknown) => {
+    const value = item && typeof item === 'object' && 'title' in item ? item.title : item;
+    return typeof value === 'string' ? [bookTitleBody(value)] : [];
   });
-
-  // 极端兜底：若源书名极其宽泛导致过滤后条数不足，使用全原创盐值短名补齐
-  if (filtered.length < count) {
-    const safeFallbacks: TitleIdea[] = [
-      `《${p1}破局：我在${ctx.stageLabel}另立新规》`,
-      `《${p2}之上：从零打穿${ctx.stageLabel}》`,
-      `《${p3}无双：开局激活${ctx.cheatLabel}》`,
-      `《${p4}问鼎：我的规矩就是法则》`,
-      `《绝境掀桌：这个${ctx.protagonistLabel}不按套路出牌》`,
-      `《暗流之上：一念改写全城棋局》`,
-    ].map((title, i) => ({
-      id: `title-safe-${Date.now()}-${salt}-${i + 1}`,
-      title,
-      angle: `高原创避撞 · ${styleLabel}`,
-      hookScore: 86 - i,
-      reason: '完全剥离原书字面元素的高辨识原创替补书名，确保不重名、不碰瓷。',
-    }));
-
-    const existingNorms = new Set<string>([
-      ...ctx.avoidNormalized,
-      ...filtered.map((f) => normalizeBookTitle(f.title)),
-    ]);
-    const extra = filterAndDiversifyTitles(safeFallbacks, {
-      avoidNormalized: existingNorms,
-      forbiddenSourceTokens: ctx.forbiddenSourceTokens,
-      sourceFullNormTitles: ctx.sourceFullNormTitles,
-      count: count - filtered.length,
-    });
-    return [...filtered, ...extra];
-  }
-
-  return filtered;
 }
 
-export function buildLocalTitles(req: TitleGenerateRequest): TitleIdea[] {
-  const count = clamp(req.count ?? 8, 4, 12);
-  const premise = req.premise.trim();
-  const styles = req.styles.map((s) => s.trim()).filter((s) => s.length > 0);
-  const keywords = req.keywords.map((k) => k.trim()).filter((k) => k.length > 0);
-  const ctx = extractDynamicTitleContext(premise, keywords, styles);
-  return buildDynamicTitlesFromContext(ctx, count, 0);
+export function buildPlotTitles(plot: TitlePlot, options: NamingOptions): TitleIdea[] {
+  const text = plotText(plot);
+  const terms = collectPlotTerms(text);
+  const forbidden = extractSourceTitleForbiddenTerms(options.sources);
+  const sources = options.sources.map(normalizeBookTitle);
+  const avoid = (options.avoid ?? []).map(normalizeBookTitle).filter(Boolean);
+  const pool: Candidate[] = [];
+  function add(name: string, angle: string, evidence: string[], base: number, reason?: string): void {
+    if (!isSpecific(name) || !evidence.length || findLeakedSourceToken(name, forbidden, sources)) return;
+    if (avoid.some((other) => computeTitleSimilarity(name, other) >= 58)) return;
+    if (avoid.some((other) => other.length <= 8 && (name.includes(other) || other.includes(name)))) return;
+    // 优先跨梗概、世界设定与核心能力反复出现的概念，降低只在某一章出现的物品权重。
+    const fields = [plot.logline, plot.goldenFinger, plot.worldRule];
+    const breadth = fields.filter((field) => evidence.some((word) => field.includes(word))).length;
+    const preferred = name.length >= 3 && name.length <= 6;
+    const score = base + (preferred ? 7 : 0) + 3 * breadth - (breadth === 0 ? 24 : 0);
+    pool.push({ name, angle, evidence, score, reason });
+  }
+  for (const craft of signatureCrafts(plot)) {
+    add(craft.name, '主角身份', craft.evidence, 79, craft.reason);
+  }
+  for (const name of modelNames(options.proposals)) {
+    if (!isSpecific(name) || /^(?:半枚|一颗|那个|这颗)|^(?:打破|逆天|称霸|拿下|搓出|解锁|获得|修复)/.test(name)) continue;
+    const evidence = evidenceFor(name, text);
+    const kind = terms.find((t) => t.word === name)?.kind;
+    // 单一普通名词即使由模型推荐，也不应压过全书独有的名字。
+    const weight = kind && name.length === 2 ? 72 : 86;
+    add(name, kind ?? (evidence.length > 1 ? '意象组合' : '故事主线'), evidence, weight);
+  }
+  for (const term of terms) {
+    add(term.word, term.kind, [term.word], (term.kind === '核心器物' ? 58 : term.kind === '主线' && term.word.length === 2 ? 38 : 53) + term.weight);
+  }
+  for (const pair of plotPairs(text)) {
+    const score = text.includes(pair.join('')) ? 70 : 59;
+    add(pair.join(''), '主线意象', pair, score);
+  }
+
+  const chosen: Candidate[] = [];
+  const sorted = pool.sort((a, b) => b.score - a.score);
+  // 先挑不同切口，再容许一个意象在组合名中复用一次。
+  for (const reuse of [false, true]) {
+    for (const idea of sorted) {
+      if (chosen.length >= (options.count ?? 6)) break;
+      if (chosen.some((other) => computeTitleSimilarity(idea.name, other.name) >= 58 ||
+        idea.name.includes(other.name) || other.name.includes(idea.name))) continue;
+      if (chosen.some((other) => idea.name.length >= 4 && other.name.length >= 4 &&
+        (idea.name.slice(0, 2) === other.name.slice(0, 2) || idea.name.slice(-2) === other.name.slice(-2)))) continue;
+      if (idea.evidence.some((word) => chosen.filter((c) => c.name.includes(word)).length >= (reuse ? 2 : 1))) continue;
+      chosen.push(idea);
+    }
+  }
+  const stamp = Date.now();
+  return chosen.map(({ name, evidence, angle, score, reason }, i) => ({
+    id: 'plot-' + stamp + '-' + i,
+    title: '《' + name + '》',
+    angle,
+    hookScore: Math.min(99, score),
+    reason: reason ?? evidence.map((word) => {
+      const source = plot.logline.includes(word) ? '梗概' : plot.goldenFinger.includes(word) ? '能力设定'
+        : plot.worldRule.includes(word) ? '世界设定' : '开篇细纲';
+      return source + '中的「' + word + '」';
+    }).join('与'),
+  }));
 }

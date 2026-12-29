@@ -80,11 +80,12 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
     }
   }
 
-  async function handleExtractLedger(): Promise<void> {
+  /** 同步记忆账本；成功时返回已落盘的章节列表（含本章草稿与摘要），失败返回 null */
+  async function handleExtractLedger(): Promise<ChapterItem[] | null> {
     const current = buildUpdatedActiveChapter();
     if (!current || !current.content.trim()) {
       onNotify('请先生成或填写本章正文后再同步记忆账本', 'info');
-      return;
+      return null;
     }
     const originProjectId = projectIdRef.current;
     setExtractingLedger(true);
@@ -103,32 +104,28 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
         currentLedger: ledgerDraft,
         useLlm,
       });
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) return null;
       if (!res.ok) {
         onNotify(`同步记忆账本失败：${res.error.message}`, 'error');
-        return;
+        return null;
       }
 
       const data = res.data;
       const savedLedgerRes = await api.saveStoryLedger(data.updatedLedger, originProjectId);
-      if (!isMountedRef.current || projectIdRef.current !== originProjectId) return;
+      if (!isMountedRef.current || projectIdRef.current !== originProjectId) return null;
       setLedgerDraft(data.updatedLedger);
       if (savedLedgerRes.ok) {
         onStoryLedgerSaved(savedLedgerRes.data);
       }
 
-      // 将本章摘要写回章节，便于后续衔接
-      const latestChapter = chaptersRef.current.find((ch) => ch.id === current.id) ?? current;
+      // 将本章摘要连同分析所用的草稿一起写回章节，便于后续衔接
       const updatedChapter: ChapterItem = {
-        ...latestChapter,
+        ...current,
         chapterSummary: data.chapterSummary,
         updatedAt: new Date().toISOString(),
       };
-      await persistChapterList(
-        chaptersRef.current.map((ch) => (ch.id === updatedChapter.id ? updatedChapter : ch)),
-        undefined,
-        originProjectId,
-      );
+      const savedList = chaptersRef.current.map((ch) => (ch.id === updatedChapter.id ? updatedChapter : ch));
+      const chaptersSaved = await persistChapterList(savedList, undefined, originProjectId);
 
       // 合并新出场具名人物 & 角色最新状态
       let addedCharsCount = 0;
@@ -174,10 +171,12 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
       if (data.warning) {
         onNotify(data.warning, 'info');
       }
+      return chaptersSaved ? savedList : null;
     } catch (err: unknown) {
       if (isMountedRef.current) {
         onNotify(err instanceof Error ? err.message : '同步记忆账本异常', 'error');
       }
+      return null;
     } finally {
       if (isMountedRef.current) {
         setExtractingLedger(false);

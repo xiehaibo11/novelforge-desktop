@@ -13,10 +13,11 @@ export async function callGeminiCli(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  options?: { readonly signal?: AbortSignal; readonly onStdoutChunk?: (chunk: string) => void },
 ): Promise<string> {
   const agyBinary = await resolveCliBinary('agy');
   if (agyBinary) {
-    return callAgyCli(agyBinary, config, messages, maxTokens);
+    return callAgyCli(agyBinary, config, messages, maxTokens, { signal: options?.signal });
   }
 
   const binary = await resolveCliBinary('gemini');
@@ -60,6 +61,8 @@ export async function callGeminiCli(
     stdinText: combinedPrompt,
     timeoutMs,
     stripEnvKeys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI'],
+    signal: options?.signal,
+    onStdoutChunk: options?.onStdoutChunk,
   });
 
   if (result.timedOut) {

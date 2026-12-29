@@ -1,5 +1,6 @@
 import type {
   ChapterItem,
+  ChapterOutlineRationale,
   NextChapterOutlineRequest,
   NextChapterOutlineResponse,
 } from '../../../shared/types';
@@ -10,6 +11,7 @@ import { buildLocalNextOutline } from './localGenerate';
 import { buildWriterSkillBlock } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
 import { isRecord } from './textUtils';
+import { CHAPTER_TITLE_RULES, formatChapterTitle } from '../../../shared/chapterTitle';
 
 /** 下一章细纲：大模型续推，未配置或失败时回退本地引擎 */
 export async function generateNextChapterOutline(
@@ -67,13 +69,14 @@ export async function generateNextChapterOutline(
             formatStoryLedgerContext(req.storyLedger),
             buildWriterSkillBlock(req.project, 'outline', req.nextChapterNo),
             recentDigest ? `最近章节剧情衔接：\n${recentDigest}` : '',
-            `返回严格 JSON 对象，字段：title（包含“第${req.nextChapterNo}章：...”）, outlineHook（开篇场景钩子）, outlineConflict（核心矛盾与步步紧逼细节）, outlinePayoff（主角底牌破局与爽点收益）, memeLine（本章最出彩的一句台词或金句）。`,
+            CHAPTER_TITLE_RULES,
+            `返回严格 JSON 对象，字段：title（只写正文标题，不要带「第N章」）, outlineHook（开篇场景钩子）, outlineConflict（核心矛盾与步步紧逼细节）, outlinePayoff（主角底牌破局与爽点收益）, memeLine（本章最出彩的一句台词或金句）, why（对象，含 title/hook/conflict/payoff 四个字段，各用一句大白话告诉新手作者为什么这样安排：怎么接住上一章、读者为什么会想往下看、爽点从哪来）。`,
           ]
             .filter((line) => line.length > 0)
             .join('\n\n'),
         },
       ],
-      1200,
+      1800,
     );
 
     const parsed = extractJsonFromLlmResponse(raw);
@@ -85,13 +88,10 @@ export async function generateNextChapterOutline(
       };
     }
 
-    const rawTitle =
-      typeof parsed.title === 'string' && parsed.title.trim().length > 0
-        ? parsed.title.trim()
-        : fallback.title;
-    const formattedTitle = rawTitle.startsWith('第')
-      ? rawTitle
-      : `第${req.nextChapterNo}章：${rawTitle}`;
+    const formattedTitle = formatChapterTitle(
+      req.nextChapterNo,
+      typeof parsed.title === 'string' && parsed.title.trim().length > 0 ? parsed.title : fallback.title,
+    );
 
     const chapter: ChapterItem = {
       ...fallback,
@@ -113,7 +113,8 @@ export async function generateNextChapterOutline(
           ? parsed.memeLine.trim()
           : fallback.memeLine,
     };
-    return { chapter, modeUsed: 'llm' };
+    const rationale = parseRationale(parsed.why);
+    return { chapter, modeUsed: 'llm', ...(rationale ? { rationale } : {}) };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '请求失败';
     return {
@@ -122,4 +123,11 @@ export async function generateNextChapterOutline(
       warning: `大模型续推下一章细纲失败（${reason}），已自动回退本地细纲引擎。`,
     };
   }
+}
+
+function parseRationale(raw: unknown): ChapterOutlineRationale | undefined {
+  if (!isRecord(raw)) return undefined;
+  const pick = (key: string): string => (typeof raw[key] === 'string' ? String(raw[key]).trim().slice(0, 160) : '');
+  const rationale = { title: pick('title'), hook: pick('hook'), conflict: pick('conflict'), payoff: pick('payoff') };
+  return Object.values(rationale).some((v) => v.length > 0) ? rationale : undefined;
 }

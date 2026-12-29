@@ -134,6 +134,7 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
         intensity,
         preserveDialogue,
         styleTags: project.styles,
+        writerSkillIds: project.writerSkillIds,
         genreProfile,
         customCliches: customCliches.length > 0 ? customCliches : undefined,
         chunkLongText,

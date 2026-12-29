@@ -21,51 +21,52 @@ export interface SecretCipher {
 }
 
 export interface PersistedLlmSettings {
-  providerPreset: AppSettings['llm']['providerPreset'];
-  baseUrl: string;
-  apiKey: string;
-  apiKeyEncrypted?: string;
-  model: string;
-  temperature: number;
-  timeoutMs: number;
+  readonly providerPreset: AppSettings['llm']['providerPreset'];
+  readonly baseUrl: string;
+  readonly apiKey: string;
+  readonly apiKeyEncrypted?: string;
+  readonly model: string;
+  readonly temperature: number;
+  readonly timeoutMs: number;
 }
 
 export interface PersistedPublishConfig extends PublishApiConfig {
-  webhookTokenEncrypted?: string;
-  wpAppPasswordEncrypted?: string;
-  githubTokenEncrypted?: string;
+  readonly webhookTokenEncrypted?: string;
+  readonly wpAppPasswordEncrypted?: string;
+  readonly githubTokenEncrypted?: string;
 }
 
 export interface PersistedComfyUiConfig extends ComfyUiConfig {
-  authTokenEncrypted?: string;
+  readonly authTokenEncrypted?: string;
 }
 
 export interface PersistedAppSettings {
-  llm: PersistedLlmSettings;
-  fanqie: AppSettings['fanqie'];
-  appearance?: AppSettings['appearance'];
-  publishing?: PersistedPublishConfig;
-  comfyui?: PersistedComfyUiConfig;
+  readonly llm: PersistedLlmSettings;
+  readonly fanqie: AppSettings['fanqie'];
+  readonly appearance?: AppSettings['appearance'];
+  readonly publishing?: PersistedPublishConfig;
+  readonly comfyui?: PersistedComfyUiConfig;
+  readonly skills?: AppSettings['skills'];
 }
 
 export interface VersionedEnvelope<T> {
-  schemaVersion: number;
-  updatedAt: string;
-  seeded?: boolean;
-  data: T;
+  readonly schemaVersion: number;
+  readonly updatedAt: string;
+  readonly seeded?: boolean;
+  readonly data: T;
 }
 
 export interface ProjectRegistryData {
-  activeProjectId: string;
-  projects: NovelProject[];
+  readonly activeProjectId: string;
+  readonly projects: NovelProject[];
 }
 
 export interface ProjectAssetsData {
-  chapters: ChapterItem[];
-  characters: CharacterCard[];
-  foreshadows: ForeshadowItem[];
-  storyLedger: StoryLedger;
-  dramaEpisodes?: DramaEpisode[];
+  readonly chapters: ChapterItem[];
+  readonly characters: CharacterCard[];
+  readonly foreshadows: ForeshadowItem[];
+  readonly storyLedger: StoryLedger;
+  readonly dramaEpisodes?: DramaEpisode[];
 }
 
 export interface StorageContext {

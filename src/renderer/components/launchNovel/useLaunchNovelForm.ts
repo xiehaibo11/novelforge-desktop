@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDesktopApi } from '@renderer/hooks/useDesktopApi';
-import { titleDeepVerdict } from '@shared/titleVerdict';
+import { isShortBookTitle, orderTitleIdeas } from '@shared/bookTitle';
+import { deepCheckTitle } from '@renderer/hooks/deepTitleCheck';
 import type {
   FusionBlueprint,
   LaunchFromBlueprintRequest,
@@ -53,11 +54,12 @@ export function useLaunchNovelForm({
   const bestDefaultTitle = useMemo(() => {
     const getRep = (title: string, fallback?: TitleUniquenessReport): TitleUniquenessReport | undefined =>
       titleReports?.[title.trim()] ?? fallback;
-    const uniq = blueprint.recommendedTitles.find((t) => getRep(t.title, t.uniqueness)?.status === 'unique');
-    const nonDup = blueprint.recommendedTitles.find((t) => getRep(t.title, t.uniqueness)?.status !== 'duplicate');
-    return (uniq ?? nonDup ?? blueprint.recommendedTitles[0])?.title ?? '《融书原创新作》';
+    const short = blueprint.recommendedTitles.filter((t) => isShortBookTitle(t.title));
+    const ranked = orderTitleIdeas(short, (t) => getRep(t.title, t.uniqueness));
+    return ranked.find((t) => !['duplicate', 'similar'].includes(getRep(t.title, t.uniqueness)?.status ?? ''))?.title ?? '';
   }, [blueprint.recommendedTitles, titleReports]);
 
+  const previousDefault = useRef(bestDefaultTitle);
   const [chosenTitle, setChosenTitle] = useState<string>(bestDefaultTitle);
   const [mode, setMode] = useState<'new-project' | 'apply-current'>(initialMode);
   const [chapterMergeMode, setChapterMergeMode] = useState<'replace' | 'append'>('replace');
@@ -82,7 +84,10 @@ export function useLaunchNovelForm({
   const needsReplaceConfirm = mode === 'apply-current' && chapterMergeMode === 'replace' && hasWrittenChapters === true;
 
   useEffect(() => {
-    setChosenTitle(bestDefaultTitle);
+    // 后台查重改变排序时只更新自动选择，不能抹掉作者输入的书名。
+    const prior = previousDefault.current;
+    setChosenTitle((prev) => prev === prior ? bestDefaultTitle : prev);
+    previousDefault.current = bestDefaultTitle;
   }, [bestDefaultTitle]);
 
   useEffect(() => {
@@ -113,28 +118,17 @@ export function useLaunchNovelForm({
       setConfirmingReplace(true);
       return;
     }
-    const title = chosenTitle.trim() || bestDefaultTitle;
+    const title = chosenTitle.trim();
+    if (!title) {
+      setTitleCheckError('请先选择或输入书名');
+      return;
+    }
     // 书名不能与全网重复：立项前强制刷新深度查重，查不全或撞名都不放行
     setTitleCheckError(null);
     setCheckingTitle(true);
-    let blocked: string | null;
-    let note: string | null = null;
-    try {
-      const res = await api.checkTitlesUniqueness([title], true);
-      const report = res.ok ? res.data[0] : undefined;
-      const verdict = report ? titleDeepVerdict(report) : null;
-      note = verdict?.note ?? null;
-      blocked = !res.ok
-        ? `深度查重失败：${res.error.message}`
-        : verdict
-          ? verdict.blocked
-          : '深度查重没有返回结果';
-    } catch (err: unknown) {
-      blocked = err instanceof Error ? `深度查重异常：${err.message}` : '深度查重异常';
-    } finally {
-      if (isMountedRef.current) setCheckingTitle(false);
-    }
+    const { blocked, note } = await deepCheckTitle(api, title);
     if (!isMountedRef.current) return;
+    setCheckingTitle(false);
     if (blocked) {
       setTitleCheckError(`书名未通过全网深度查重：${blocked}`);
       return;

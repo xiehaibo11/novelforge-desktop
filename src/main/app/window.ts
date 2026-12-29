@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrowserWindow, nativeImage, shell } from 'electron';
+import { BrowserWindow, dialog, nativeImage, shell } from 'electron';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { THEME_PRESETS } from '../../shared/constants';
 import type { AppThemeId } from '../../shared/types';
@@ -86,6 +86,21 @@ export function createMainWindow(
 
   win.on('closed', () => {
     onClosed(win);
+  });
+
+  // 写作页有未保存修改时会拦截关闭：问一句再决定，不选「直接关闭」就留在窗口里
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = isSmokeTest
+      ? 1
+      : dialog.showMessageBoxSync(win, {
+          type: 'warning',
+          buttons: ['返回保存', '不保存，直接关闭'],
+          defaultId: 0,
+          cancelId: 0,
+          message: '本章有未保存的修改',
+          detail: '现在关闭，这些修改会丢失。可以先返回点「保存本章」。',
+        });
+    if (choice === 1) event.preventDefault();
   });
 
   // 渲染进程崩溃（内存/GPU 等）时自动重载，避免整窗空白；10 秒内重复崩溃不再重载，防止死循环

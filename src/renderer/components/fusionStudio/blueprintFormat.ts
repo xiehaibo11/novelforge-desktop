@@ -17,7 +17,7 @@ export function formatBlueprintMarkdown(bp: FusionBlueprint, projectTitle: strin
   const titlesSection = bp.recommendedTitles
     .map(
       (item, idx) =>
-        `${idx + 1}. **${item.title}**（吸睛度 ${item.hookScore}/100 · ${item.angle}）— ${item.reason}`
+        `${idx + 1}. **${item.title}**（${item.angle}）— ${item.reason}`
     )
     .join('\n');
 
@@ -59,7 +59,7 @@ export function formatBlueprintMarkdown(bp: FusionBlueprint, projectTitle: strin
     '## 一句话核心卖点 (Logline)',
     bp.logline,
     '',
-    '## 推荐爆款书名',
+    '## 推荐剧情短书名',
     titlesSection,
     '',
     '## 世界观规则',

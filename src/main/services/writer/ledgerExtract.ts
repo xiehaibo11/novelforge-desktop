@@ -120,7 +120,7 @@ export function extractLocalChapterLedger(req: ExtractLedgerRequest): ExtractLed
   // 2. 从正文/细纲提取道具关键词
   const itemMatches =
     content.match(
-      /[\u4e00-\u9fa5]{1,4}(?:丹药|聚气丹|筑基丹|灵液|灵石|药瓶|玉简|玉佩|令牌|秘籍|剑诀|长剑|古剑|匕首|残图|地图|密信|契约|法宝|丹炉|储物袋|芯片|密钥|账本)/g,
+      /[\u4e00-\u9fa5]{1,4}(?:丹药|聚气丹|筑基丹|灵液|灵石|药瓶|玉简|玉佩|令牌|秘籍|剑诀|长剑|古剑|匕首|残图|地图|密信|契约|法宝|丹炉|储物袋|芯片|密钥)/g,
     ) ?? [];
   const inventorySet = new Set(currentLedger.inventory);
   for (const item of itemMatches) {

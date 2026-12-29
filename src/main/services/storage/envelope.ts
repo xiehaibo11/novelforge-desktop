@@ -10,7 +10,14 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
   const tmpPath = `${filePath}.${nonce}.tmp`;
   await fs.mkdir(dir, { recursive: true });
   try {
-    await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    const handle = await fs.open(tmpPath, 'w');
+    try {
+      await handle.writeFile(JSON.stringify(data, null, 2), 'utf8');
+      // 先落盘再改名：断电或系统崩溃时不会留下「名字已换、内容为空」的存档
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     await fs.rename(tmpPath, filePath);
   } catch (err: unknown) {
     await fs.rm(tmpPath, { force: true }).catch(() => undefined);

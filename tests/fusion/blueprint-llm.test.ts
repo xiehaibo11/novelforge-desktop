@@ -139,7 +139,9 @@ describe('FusionService', () => {
 
     expect(result.mode).toBe('llm');
     expect(result.warning).toBeUndefined();
-    expect(result.recommendedTitles[0].title).toBe('《穿进屎山大纲，我把天道改成了开源项目》');
+    expect(result.recommendedTitles.length).toBeGreaterThan(0);
+    expect(result.recommendedTitles.map((t) => t.title)).not.toContain(mockedBlueprint.recommendedTitles[0].title);
+    expect(result.recommendedTitles.every((t) => /^《[\p{Script=Han}]{2,8}》$/u.test(t.title))).toBe(true);
     expect(result.goldenThreeChapters).toHaveLength(3);
   });
 });

@@ -1,4 +1,5 @@
-// 番茄作家课堂「大神专访」技能：由子代理通读原文后用自己的话归纳，来源见各模块 sources；可直接手工修改
+// 番茄作家课堂「大神专访」技能：按主题提炼，来源见作家课堂目录
+import { sourcesFor } from './courses';
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
@@ -8,7 +9,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
     tab: '大神专访',
     genres: [],
     stages: ['outline', 'review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '先立核心矛盾与粗纲，细纲随写作调整，伏笔有去处',
     rules: [
       '动笔前先写清核心矛盾、主线走向和大致结局，讲不清楚的先别开写。',
@@ -22,14 +23,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '新加入的设定和前文是否互相兼容？',
       '本卷的核心矛盾在大纲中是否有清楚的爆发节点？',
     ],
-    sources: [
-      { title: '番茄大师课 | 东西：如何讲好故事', link: 'https://fanqienovel.com/writer/zone/article/7585478927619997720' },
-      { title: '她的江湖是从“心”出发，作者空留笔下的情义与锋芒', link: 'https://fanqienovel.com/writer/zone/article/7524921385353740313' },
-      { title: '古言爆款《缚春情》作者任欢游：我想成为有影响力的作者', link: 'https://fanqienovel.com/writer/zone/article/7244103288071651385' },
-      { title: '《咬一口甜梨》作者「春不语」：在我喜欢的状态生活', link: 'https://fanqienovel.com/writer/zone/article/7162082639715762183' },
-      { title: '作者冯一病：彷徨岁月里扎入网文行业写修仙', link: 'https://fanqienovel.com/writer/zone/article/7149101743404482591' },
-      { title: '自述 | 历史大佬月关：如果能穿越，我想去种田', link: 'https://fanqienovel.com/writer/zone/article/7143895456446152717' },
-    ],
+    sources: sourcesFor('fq-story-skeleton'),
   },
   {
     id: 'fq-character-core',
@@ -37,7 +31,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
     tab: '大神专访',
     genres: [],
     stages: ['outline', 'chapter'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '人设由性格和动机推出，群像各有辨识度',
     rules: [
       '给主角定好初始性格，之后每章言行都围绕这个性格展开。',
@@ -51,14 +45,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '配角是否有独立的动机，而不只是为主角服务？',
       '不看名字，能否分辨出两个以上角色的说话人？',
     ],
-    sources: [
-      { title: '《我一个史莱姆吊打巨龙很合理吧？》 作者三风11', link: 'https://fanqienovel.com/writer/zone/article/7154265360449929224' },
-      { title: '她的江湖是从“心”出发，作者空留笔下的情义与锋芒', link: 'https://fanqienovel.com/writer/zone/article/7524921385353740313' },
-      { title: '作者冯一病：彷徨岁月里扎入网文行业写修仙', link: 'https://fanqienovel.com/writer/zone/article/7149101743404482591' },
-      { title: '自述 | 历史大佬月关：如果能穿越，我想去种田', link: 'https://fanqienovel.com/writer/zone/article/7143895456446152717' },
-      { title: '鸟松米：从《深情诱引》到《盛夏芬德拉》，好故事如何打穿媒介？', link: 'https://fanqienovel.com/writer/zone/article/7606251020766674968' },
-      { title: '专访| 作者睡醒不呆：50万人在追她的9.6分喜剧烧脑马甲文', link: 'https://fanqienovel.com/writer/zone/article/7138359901453025317' },
-    ],
+    sources: sourcesFor('fq-character-core'),
   },
   {
     id: 'fq-conflict-rhythm',
@@ -66,7 +53,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
     tab: '大神专访',
     genres: [],
     stages: ['outline', 'chapter', 'review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '欲望与阻碍制造矛盾，快慢交替，每章都有读下去的理由',
     rules: [
       '把每个冲突拆成角色想要什么、什么在阻碍他，两者相撞即矛盾。',
@@ -80,14 +67,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '本章有没有大段与推进无关的铺垫或废话？',
       '能力或地图的变化是否有清楚的前因后果？',
     ],
-    sources: [
-      { title: '爆款制造者——作者爱哭的小十七：拆解新媒体网文的创作密钥', link: 'https://fanqienovel.com/writer/zone/article/7525034514356109337' },
-      { title: '这本玄幻脑洞文从单机十万字到破100w人在读', link: 'https://fanqienovel.com/writer/zone/article/7172029587289800712' },
-      { title: '作者冯一病：彷徨岁月里扎入网文行业写修仙', link: 'https://fanqienovel.com/writer/zone/article/7149101743404482591' },
-      { title: '自述 | 历史大佬月关：如果能穿越，我想去种田', link: 'https://fanqienovel.com/writer/zone/article/7143895456446152717' },
-      { title: '古言医术作者「曲梨瑶」：写作两年我的生活“天翻地覆”', link: 'https://fanqienovel.com/writer/zone/article/7238967951854927927' },
-      { title: '作家路长在：从扑街到月入过万，他如何写出凡人流修仙热作', link: 'https://fanqienovel.com/writer/zone/article/7068217337182158884' },
-    ],
+    sources: sourcesFor('fq-conflict-rhythm'),
   },
   {
     id: 'fq-scene-detail',
@@ -95,7 +75,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
     tab: '大神专访',
     genres: [],
     stages: ['outline', 'chapter'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '用具体细节与动作写画面和情绪，爽点靠铺垫兑现',
     rules: [
       '场景写清环境、光线与物件，让读者能在脑中想象出画面。',
@@ -109,20 +89,13 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '爽点之前是否有足够铺垫，让读者知道为什么爽？',
       '打斗或比赛场面的动作先后是否清楚可读？',
     ],
-    sources: [
-      { title: '鸟松米：从《深情诱引》到《盛夏芬德拉》，好故事如何打穿媒介？', link: 'https://fanqienovel.com/writer/zone/article/7606251020766674968' },
-      { title: '陈若舟专访：95后的她，作品为何成为短剧改编富矿？', link: 'https://fanqienovel.com/writer/zone/article/7641113277128245273' },
-      { title: '十二日谈｜王跃文、骁骑校、郑小悠：雪山下的文学对话', link: 'https://fanqienovel.com/writer/zone/article/7577731229638737982' },
-      { title: '人气萌神作者【酒小七】携青春竞技文《冰糖炖雪梨》入驻番茄', link: 'https://fanqienovel.com/writer/zone/article/7211442623062474812' },
-      { title: '《咬一口甜梨》作者「春不语」：在我喜欢的状态生活', link: 'https://fanqienovel.com/writer/zone/article/7162082639715762183' },
-      { title: '采薇采薇：怎么写出百万字完读率14%的爆笑萌宝文?', link: 'https://fanqienovel.com/writer/zone/article/7141291404109545479' },
-    ],
+    sources: sourcesFor('fq-scene-detail'),
   },
   {
     id: 'fq-romance-tension',
     title: '感情线与张力',
     tab: '大神专访',
-    genres: [],
+    genres: ['言情', '双强', '感情线', '甜宠', 'CP'],
     stages: ['outline', 'chapter'],
     defaultOn: false,
     summary: '让感情戏有铺垫、有误会，避免油腻和无效拉扯。',
@@ -137,12 +110,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '感情戏是否压过了主线的推进？',
       '留白之处，读者能否从前文推断出人物情绪？',
     ],
-    sources: [
-      { title: '鸟松米：从《深情诱引》到《盛夏芬德拉》，好故事如何打穿媒介？', link: 'https://fanqienovel.com/writer/zone/article/7606251020766674968' },
-      { title: '专访｜短故事爆款作者如火如荼：从稿费1元到字字千金', link: 'https://fanqienovel.com/writer/zone/article/7470485838405582910' },
-      { title: '【她·悬疑】第一名《小山河》：连载期即签约出版', link: 'https://fanqienovel.com/writer/zone/article/7167286707526565924' },
-      { title: '【她·甜宠】征文活动第一名作者三奈果子', link: 'https://fanqienovel.com/writer/zone/article/7158821774317060110' },
-    ],
+    sources: sourcesFor('fq-romance-tension'),
   },
   {
     id: 'fq-brainstorm-goldfinger',
@@ -163,12 +131,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '主角的强大是否有代价或限制，读者能否感到紧张？',
       '这次爽点靠的是信息差，还是单纯的实力碾压？',
     ],
-    sources: [
-      { title: '这本玄幻脑洞文从单机十万字到破100w人在读', link: 'https://fanqienovel.com/writer/zone/article/7172029587289800712' },
-      { title: '95w人在读玄幻脑洞《玄幻，我顿悟了混沌体》作者', link: 'https://fanqienovel.com/writer/zone/article/7159517490131763207' },
-      { title: '爆款制造者——作者爱哭的小十七：拆解新媒体网文的创作密钥', link: 'https://fanqienovel.com/writer/zone/article/7525034514356109337' },
-      { title: '番茄大师课 | 阿来：破除分别心，探寻共同性', link: 'https://fanqienovel.com/writer/zone/article/7576975849325330456' },
-    ],
+    sources: sourcesFor('fq-brainstorm-goldfinger'),
   },
   {
     id: 'fq-steady-serial',
@@ -190,14 +153,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '这一周的更新节奏是否按计划保持不断线？',
       '卡文时是在硬写，还是回到前文找线索？',
     ],
-    sources: [
-      { title: '专访｜短故事爆款作者如火如荼：从稿费1元到字字千金', link: 'https://fanqienovel.com/writer/zone/article/7470485838405582910' },
-      { title: '番茄作者的十年成长｜网文圈没有童话', link: 'https://fanqienovel.com/writer/zone/article/7522364779684446233' },
-      { title: '这本玄幻脑洞文从单机十万字到破100w人在读', link: 'https://fanqienovel.com/writer/zone/article/7172029587289800712' },
-      { title: '作者冯一病：彷徨岁月里扎入网文行业写修仙', link: 'https://fanqienovel.com/writer/zone/article/7149101743404482591' },
-      { title: '从22个阅读到40w人在看，现言品类之王洛宝儿亲述创作路', link: 'https://fanqienovel.com/writer/zone/article/7091875924219527176' },
-      { title: '作家天香瞳: 不断更是一个写手的基本素养', link: 'https://fanqienovel.com/writer/zone/article/7069669035889131527' },
-    ],
+    sources: sourcesFor('fq-steady-serial'),
   },
   {
     id: 'fq-review-feedback',
@@ -205,10 +161,10 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
     tab: '大神专访',
     genres: [],
     stages: ['review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '用数据与反馈找掉队章节，逐章自问是否推进了剧情',
     rules: [
-      '用完读率和追更数据定位掉队章节，再检查那几章的节奏和情节。',
+      '有真实反馈时，用完读率和追更数据定位掉队章节，再检查那几章的节奏和情节。',
       '读者意见分三类：错漏采纳，启发参考，情绪化的不改主线。',
       '修改时优先删掉不推进剧情的段落，而不只是调整字句。',
       '写完一段后检查时间线、人物关系和因果链，漏洞常出在这些地方。',
@@ -219,22 +175,16 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '掉队的章节是否存在节奏拖沓或情节注水？',
       '读者的意见是指出错漏，还是情绪化的反应？',
     ],
-    sources: [
-      { title: '爆款制造者——作者爱哭的小十七：拆解新媒体网文的创作密钥', link: 'https://fanqienovel.com/writer/zone/article/7525034514356109337' },
-      { title: '古言爆款《缚春情》作者任欢游：我想成为有影响力的作者', link: 'https://fanqienovel.com/writer/zone/article/7244103288071651385' },
-      { title: '95w人在读玄幻脑洞《玄幻，我顿悟了混沌体》作者', link: 'https://fanqienovel.com/writer/zone/article/7159517490131763207' },
-      { title: '自述 | 历史大佬月关：如果能穿越，我想去种田', link: 'https://fanqienovel.com/writer/zone/article/7143895456446152717' },
-      { title: '【她·悬疑】第一名《小山河》：连载期即签约出版', link: 'https://fanqienovel.com/writer/zone/article/7167286707526565924' },
-      { title: '作家神无踪：从钢筋工到年入百万', link: 'https://fanqienovel.com/writer/zone/article/7026227093125988365' },
-    ],
+    sources: sourcesFor('fq-review-feedback'),
   },
   {
     id: 'fq-topic-fit',
+    openingOnly: true,
     title: '选题与擅长题材',
     tab: '大神专访',
     genres: [],
     stages: ['outline'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '先选自己擅长的题材，再把热门元素揉进去，避免跟风同质',
     rules: [
       '先确定自己最擅长的类型，再决定加入哪些热门元素，不为追热点硬写。',
@@ -245,12 +195,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '这本书的核心类型是作者擅长的，还是只是跟风选的？',
       '热门元素之间是否有自然联系，能否顺畅地拼在一起？',
     ],
-    sources: [
-      { title: '从22个阅读到40w人在看，现言品类之王洛宝儿亲述创作路', link: 'https://fanqienovel.com/writer/zone/article/7091875924219527176' },
-      { title: '旧题材怎么写出新花样？番茄签约作家月下灼灼告诉你一个小诀窍', link: 'https://fanqienovel.com/writer/zone/article/7037381503491244045' },
-      { title: '沙漠里的雕: 都市修真文怎么月收破十万？', link: 'https://fanqienovel.com/writer/zone/article/7112746232228872228' },
-      { title: '作家天香瞳: 不断更是一个写手的基本素养', link: 'https://fanqienovel.com/writer/zone/article/7069669035889131527' },
-    ],
+    sources: sourcesFor('fq-topic-fit'),
   },
   {
     id: 'fq-opening-tempo',
@@ -258,7 +203,7 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
     tab: '大神专访',
     genres: [],
     stages: ['outline', 'chapter'],
-    defaultOn: false,
+    defaultOn: true,
     openingOnly: true,
     summary: '开篇要快速建立冲突与悬念，让读者几章内就想继续看',
     rules: [
@@ -272,13 +217,6 @@ export const INTERVIEW_SKILLS: readonly WriterSkillModule[] = [
       '开篇有没有与推进无关的设定说明或景物长段？',
       '开篇人物的第一个行动能否看出他的性格？',
     ],
-    sources: [
-      { title: '沙漠里的雕: 都市修真文怎么月收破十万？', link: 'https://fanqienovel.com/writer/zone/article/7112746232228872228' },
-      { title: '《五行混沌经》作者：“扑街”四本后终于体验日收破千是什么感觉', link: 'https://fanqienovel.com/writer/zone/article/7088149874390073352' },
-      { title: '现实题材爆款作者阿刀：努力就是我故事主角的金手指', link: 'https://fanqienovel.com/writer/zone/article/7067885223702167560' },
-      { title: '《天神殿》：一个“社恐患者”内心的热血世界', link: 'https://fanqienovel.com/writer/zone/article/7040011127811473415' },
-      { title: '作家神无踪：从钢筋工到年入百万', link: 'https://fanqienovel.com/writer/zone/article/7026227093125988365' },
-      { title: '自述|最高68万在读逃荒文作者锦火火：写作能赚钱 行走有故事', link: 'https://fanqienovel.com/writer/zone/article/7123142804968046600' },
-    ],
+    sources: sourcesFor('fq-opening-tempo'),
   },
 ];

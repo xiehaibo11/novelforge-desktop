@@ -1,3 +1,4 @@
+import { withShortNames } from '../fusion/legacyTitles';
 import type {
   ChapterItem,
   LaunchFromBlueprintRequest,
@@ -22,12 +23,13 @@ import { buildChaptersFromBlueprint, extractForeshadowsFromBlueprint } from './b
 
 export async function launchFromBlueprint(ctx: StorageContext, req: LaunchFromBlueprintRequest): Promise<WorkspaceState> {
   const history = await loadFusionHistory(ctx);
-  const blueprint =
+  const original =
     history.find((item) => item.id === req.blueprintId) ?? (req.blueprintId === 'latest' ? history[0] : undefined);
-  if (!blueprint) {
+  if (!original) {
     throw new Error('未找到指定的融书蓝图，请先生成融书蓝图后再进入写作');
   }
 
+  const blueprint = withShortNames(original);
   const now = new Date().toISOString();
   const targetChapterWords =
     typeof req.targetChapterWords === 'number' && Number.isFinite(req.targetChapterWords)

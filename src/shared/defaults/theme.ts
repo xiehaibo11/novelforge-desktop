@@ -33,7 +33,7 @@ export const THEME_PRESETS: readonly ThemePresetMeta[] = [
     canvasHex: '#f4eee4',
     surfaceHex: '#fffdf8',
     panelHex: '#f8f2e7',
-    accentHex: '#d97706',
+    accentHex: '#b45309',
     cyberHex: '#0f766e',
   },
   {

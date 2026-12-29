@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import type { DesktopApi } from '@shared/ipc';
-import type { NovelProject, TitleIdea } from '@shared/types';
+import type { NovelProject } from '@shared/types';
+import { deepCheckTitle } from '@renderer/hooks/deepTitleCheck';
 import { formatProjectMarkdown } from './formatters';
 import type { ProjectDraft } from './useProjectDraft';
 
@@ -16,7 +17,6 @@ interface UseProjectSaveParams {
   readonly api: DesktopApi;
   readonly project: NovelProject;
   readonly draft: ProjectDraft;
-  readonly titleIdeas: TitleIdea[];
   readonly isMountedRef: RefObject<boolean>;
   /** 当前作品 id（渲染时同步），用来判断保存期间是否已切书 */
   readonly projectIdRef: RefObject<string>;
@@ -28,7 +28,6 @@ export function useProjectSave({
   api,
   project,
   draft,
-  titleIdeas,
   isMountedRef,
   projectIdRef,
   onProjectUpdated,
@@ -51,6 +50,17 @@ export function useProjectSave({
     const originProjectId = project.id;
     setSaving(true);
     try {
+      // 改了书名就必须先过全网深度查重（番茄必过，其他站点没查到只提醒），和立项同一套规则
+      let titleNote: string | null = null;
+      if (cleanTitle !== project.title.trim()) {
+        const verdict = await deepCheckTitle(api, cleanTitle);
+        if (!isMountedRef.current) return;
+        if (verdict.blocked) {
+          onNotify(`新书名未通过全网深度查重：${verdict.blocked}，设定没有保存`, 'error');
+          return;
+        }
+        titleNote = verdict.note;
+      }
       const res = await api.updateProject(
         {
           title: cleanTitle,
@@ -70,7 +80,7 @@ export function useProjectSave({
         onNotify('已切换作品，设定仅保存到原作品', 'info');
       } else if (res.ok) {
         onProjectUpdated(res.data);
-        onNotify('项目设定已保存到本地工作区', 'success');
+        onNotify(titleNote ? `作品设定已保存（${titleNote}）` : '作品设定已保存到本地工作区', 'success');
       } else {
         onNotify(`保存失败：${res.error.message}`, 'error');
       }
@@ -102,7 +112,7 @@ export function useProjectSave({
       const safeFileBase = currentSnapshot.title.replace(/[《》\\/:*?"<>|]/g, '').trim() || '项目设定';
       const res = await api.exportTextFile({
         defaultFileName: `${safeFileBase}-项目设定.md`,
-        content: formatProjectMarkdown(currentSnapshot, titleIdeas),
+        content: formatProjectMarkdown(currentSnapshot),
         extension: 'md',
       });
       if (!isMountedRef.current) {

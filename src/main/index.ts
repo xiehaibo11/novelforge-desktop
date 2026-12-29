@@ -11,12 +11,14 @@ import { DeAiService } from './services/deAiService';
 import { FanqieService } from './services/fanqieService';
 import { FusionService } from './services/fusionService';
 import { renderHtmlToPngBuffer } from './services/offscreenPngRenderer';
+import { ProjectAgentService } from './services/projectAgentService';
 import { PublishService } from './services/publishService';
 import { ReaderViewService } from './services/readerViewService';
 import { StorageService } from './services/storageService';
 import { TitleCheckService } from './services/titleCheckService';
 import { VideoDramaService } from './services/videoDramaService';
 import { WriterService } from './services/writerService';
+import { syncMainSkillSettings } from './services/writer/skillBlock';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -72,6 +74,12 @@ void app.whenReady().then(async () => {
     getLocalTitles: () => storage.getKnownLocalTitles(),
     getFanqieSearchTemplate: async () => (await storage.getSettings()).fanqie.searchApiTemplate,
   });
+  const projectAgent = new ProjectAgentService({
+    storage,
+    fanqie,
+    fusion,
+    titleCheck,
+  });
 
   registerIpcHandlers({
     storage,
@@ -84,6 +92,7 @@ void app.whenReady().then(async () => {
     publish,
     videoDrama,
     titleCheck,
+    projectAgent,
     getMainWindow: () => mainWindow,
   });
 
@@ -93,6 +102,7 @@ void app.whenReady().then(async () => {
     app.dock.setIcon(appIcon);
   }
   const initialSettings = await storage.getSettings();
+  syncMainSkillSettings(initialSettings.skills);
   const initialBg = resolveThemeBackgroundHex(initialSettings.appearance?.theme);
   mainWindow = createMainWindow(windowEnv, handleMainWindowClosed, appIcon, initialBg);
 

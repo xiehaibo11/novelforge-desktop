@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import type { DesktopApi } from '@shared/ipc';
-import type { CreateProjectRequest, DeconstructedBook, FanqieBatchResponse, FanqieFetchResponse } from '@shared/types';
+import type { DeconstructedBook, FanqieBatchResponse, FanqieFetchResponse } from '@shared/types';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useBatchAggregation } from './fanqieRadar/useBatchAggregation';
 import { useBatchDeconstruct } from './fanqieRadar/useBatchDeconstruct';
@@ -32,7 +32,6 @@ export interface FanqieRadarViewProps {
   onResponseChange: (response: FanqieFetchResponse) => void;
   onBatchResponseChange: (response: FanqieBatchResponse) => void;
   onBookDeconstructed: (book: DeconstructedBook) => void;
-  onCreateProjectFromTrend: (req: CreateProjectRequest) => Promise<void>;
   onJumpToFusion: () => void;
   onJumpToFusionWithBooks: (deconstructedIds: string[]) => void;
   onNotify: (
@@ -51,7 +50,6 @@ export function FanqieRadarView({
   onResponseChange,
   onBatchResponseChange,
   onBookDeconstructed,
-  onCreateProjectFromTrend,
   onJumpToFusion,
   onJumpToFusionWithBooks,
   onNotify,
@@ -81,7 +79,7 @@ export function FanqieRadarView({
   const { deconstructedIdSet, rawBooks, activeCategoryStats, activeTagStats, visibleBooks, busy, visibleCategoriesForTab, marketInsights } = useRadarDerived({ state, deconstructedBooks, cachedResponse, cachedBatchResponse });
   const { handleBatchDeconstruct, selectedBookIdSet, selectedVisibleBooks, handleToggleSelectBook, handleToggleSelectAllVisible } = useBatchDeconstruct({ state, api, onBookDeconstructed, onNotify, onJumpToFusion, onJumpToFusionWithBooks, visibleBooks, deconstructedIdSet });
   const { handleExportBooks } = useBookExport({ state, api, cachedBatchResponse, onNotify, visibleBooks, activeCategoryStats, activeTagStats });
-  const { handleLaunchProjectFromTrend } = useTrendProjectLaunch({ state, onCreateProjectFromTrend, visibleBooks, activeCategoryStats, activeTagStats, marketInsights });
+  const { handleLaunchProjectFromTrend } = useTrendProjectLaunch({ state, api, visibleBooks, deconstructedBooks, handleDeconstructBook, onJumpToFusionWithBooks, onNotify });
   return (
     <div className="p-6 max-w-[1480px] mx-auto space-y-5">
       {/* Header */}

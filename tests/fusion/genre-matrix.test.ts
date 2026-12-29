@@ -195,7 +195,8 @@ describe('FusionService', () => {
       [bookA, bookB],
     );
 
-    expect(localBp.recommendedTitles).toHaveLength(6);
+    expect(localBp.recommendedTitles.length).toBeGreaterThanOrEqual(3);
+    expect(localBp.recommendedTitles.length).toBeLessThanOrEqual(6);
     expect(localBp.sourceBookIds).toEqual([bookA.id, bookB.id]);
     expect(localBp.stylesApplied).toEqual(['热血燃向', '悬疑暗黑', '搞笑']);
     expect(localBp.sourceDrivenOnly).toBe(true);
@@ -265,8 +266,9 @@ describe('FusionService', () => {
       [bookA, bookB],
     );
 
-    expect(llmBp.recommendedTitles).toHaveLength(6);
-    expect(llmBp.recommendedTitles[0].title).toBe('《让你守废丹房，你反手把镇宗剑诀改满级？》');
+    expect(llmBp.recommendedTitles.length).toBeGreaterThan(0);
+    expect(llmBp.recommendedTitles.length).toBeLessThanOrEqual(6);
+    expect(llmBp.recommendedTitles.every((idea) => !/反手|废丹房|满级/.test(idea.title))).toBe(true);
     for (const idea of llmBp.recommendedTitles) {
       expect(idea.title).not.toContain('惊鸿');
       expect(idea.title).not.toContain('长生万古');

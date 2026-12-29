@@ -33,6 +33,9 @@ export function TitleUniquenessBadge({
   }
 
   const badge = (() => {
+    if (report.status === 'unique' && !report.checkedSources.some((s) => s.source === 'fanqie' && s.ok)) {
+      return <span title={report.summary} className="text-xs text-amber-300">番茄待复查</span>;
+    }
     if (report.status === 'unique') {
       return (
         <span
@@ -40,7 +43,7 @@ export function TitleUniquenessBadge({
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
         >
           <ShieldCheck className="w-3 h-3" />
-          全网唯一 · 可用
+          暂未发现重名
         </span>
       );
     }
@@ -62,7 +65,7 @@ export function TitleUniquenessBadge({
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40"
         >
           <AlertTriangle className="w-3 h-3" />
-          疑似撞名 {report.maxSimilarity}%
+          疑似撞名 <span className="font-mono tabular-nums">{report.maxSimilarity}%</span>
         </span>
       );
     }
@@ -72,7 +75,7 @@ export function TitleUniquenessBadge({
         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-panel text-slate-400 border border-border"
       >
         <WifiOff className="w-3 h-3" />
-        离线仅校本地
+        番茄待复查
       </span>
     );
   })();

@@ -38,7 +38,7 @@ export function mergeLlmExtractedLedger(
   const inventoryAdded = cleanStringArray(raw.inventory, 18, 32);
   const mergedInventory =
     inventoryAdded.length > 0
-      ? Array.from(new Set([...inventoryAdded, ...currentLedger.inventory])).slice(0, 18)
+      ? inventoryAdded // 提示词要的就是主角当前全部持有，整表替换，旧账里的误识别条目才能被清掉
       : fallback.updatedLedger.inventory;
 
   const keyChanges = cleanStringArray(raw.keyChanges, 5, 64);

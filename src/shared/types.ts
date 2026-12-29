@@ -15,3 +15,4 @@ export * from './schema/comfyui';
 export * from './schema/drama';
 export * from './schema/workspace';
 export * from './schema/writerSkill';
+export * from './schema/projectChat';

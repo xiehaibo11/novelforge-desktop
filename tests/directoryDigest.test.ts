@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildDirectoryDeconstructFields,
   buildFullBookDirectoryDigest,
   extractChaptersFromPlainText,
   isFullBookUnlocked,
@@ -216,5 +217,21 @@ describe('directoryDigest full-book unlock & structural extraction', () => {
     expect(merged[11]?.volumeName).toBe(fullBp.goldenThreeChapters[11]?.volumeName);
     expect(merged[11]?.referenceHint).toBe(fullBp.goldenThreeChapters[11]?.referenceHint);
     expect(merged[119]?.chapterNo).toBe(120);
+  });
+});
+
+describe('buildDirectoryDeconstructFields', () => {
+  it('真实目录带章节资产，离线快照目录不进拆书资产', () => {
+    const book = { title: '《测试书》', sampleText: '简介' };
+    const live = buildDirectoryDeconstructFields({ book, directory: makeDirectory(300, 300) });
+    expect(live.sourceChapterCount).toBe(300);
+    expect(live.sourceChapters).toHaveLength(300);
+    const offline = buildDirectoryDeconstructFields({
+      book,
+      directory: { ...makeDirectory(300, 300), source: 'offline-snapshot' },
+    });
+    expect(offline.sourceChapterCount).toBeUndefined();
+    expect(offline.sourceChapters).toBeUndefined();
+    expect(buildDirectoryDeconstructFields({ book, directory: null }).sampleText).toContain('简介');
   });
 });

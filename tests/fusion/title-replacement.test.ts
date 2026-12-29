@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeconstructedBook, TitleIdea, TitleUniquenessReport } from '@shared/types';
-import type { IpcHandlerDeps } from '../../src/main/ipc/deps';
-import { createFindVerifiedUniqueReplacement } from '../../src/main/ipc/titleReplacement';
+import {
+  createFindVerifiedUniqueReplacement,
+  type TitleReplacementPorts,
+} from '../../src/main/services/fusion/titleReplacement';
 
 function candidate(title: string): TitleIdea {
   return { id: title, title, angle: '角度', hookScore: 80, reason: '理由' };
@@ -15,7 +17,7 @@ function report(title: string, status: TitleUniquenessReport['status']): TitleUn
     maxSimilarity: status === 'unique' ? 0 : 100,
     exactMatches: [],
     similarMatches: [],
-    checkedSources: [],
+    checkedSources: [{ source: 'fanqie', label: '番茄', ok: true, hitCount: 0 }],
     checkedAt: '2026-01-01T00:00:00.000Z',
     summary: status,
   };
@@ -45,7 +47,7 @@ describe('findVerifiedUniqueReplacement (C3/C8)', () => {
     const find = createFindVerifiedUniqueReplacement({
       fusion,
       titleCheck,
-    } as unknown as Pick<IpcHandlerDeps, 'fusion' | 'titleCheck'>);
+    } as unknown as TitleReplacementPorts);
 
     await expect(find(opts)).resolves.toBeNull();
     expect(titleCheck.checkTitlesBatch).toHaveBeenCalledTimes(3);
@@ -65,7 +67,7 @@ describe('findVerifiedUniqueReplacement (C3/C8)', () => {
     const find = createFindVerifiedUniqueReplacement({
       fusion,
       titleCheck,
-    } as unknown as Pick<IpcHandlerDeps, 'fusion' | 'titleCheck'>);
+    } as unknown as TitleReplacementPorts);
 
     const result = await find(opts);
     expect(result?.idea.title).toBe('乙');

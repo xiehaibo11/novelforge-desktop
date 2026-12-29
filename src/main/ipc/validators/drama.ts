@@ -1,8 +1,24 @@
 // IPC 入参校验：短剧分镜、渲染与合成请求。
 
-import type { DramaComposeRequest, DramaOneClickRequest, DramaRenderShotRequest, DramaStoryboardRequest } from '../../../shared/types';
+import type {
+  DramaComposeRequest,
+  DramaEpisode,
+  DramaOneClickRequest,
+  DramaRenderShotRequest,
+  DramaStoryboardRequest,
+} from '../../../shared/types';
 import { DRAMA_ASPECTS, DRAMA_ENGINES, DRAMA_STYLES } from '../allowlists';
 import { isFiniteNumber, isOneOf, isRecord } from '../guards';
+
+export function isDramaEpisodePayload(raw: unknown): raw is DramaEpisode {
+  return (
+    isRecord(raw) &&
+    typeof raw.id === 'string' &&
+    raw.id.trim().length > 0 &&
+    typeof raw.title === 'string' &&
+    Array.isArray(raw.shots)
+  );
+}
 
 export function parseDramaStoryboardRequest(raw: unknown): DramaStoryboardRequest | null {
   if (!isRecord(raw)) return null;

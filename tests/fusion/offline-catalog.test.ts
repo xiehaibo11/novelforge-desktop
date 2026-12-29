@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isOfflineSampleCatalog, isRealDirectorySource } from '@shared/directoryDigest';
 import type { DeconstructedBook } from '@shared/types';
-import { stripOfflineCatalog } from '../../src/main/ipc/channels/fusion';
+import { stripOfflineCatalog } from '../../src/main/services/fusion/offlineCatalog';
 import { buildOfflineSnapshotDirectory } from '../../src/main/services/fanqie/directory';
 
 function makeBook(overrides: Partial<DeconstructedBook>): DeconstructedBook {

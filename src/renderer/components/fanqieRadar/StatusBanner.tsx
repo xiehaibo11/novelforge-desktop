@@ -254,7 +254,7 @@ export function StatusBanner({
               ) : (
                 <Sparkles className="w-3 h-3" />
               )}
-              按当前热榜趋势一键建新书
+              拆解榜首对标书去融书
             </button>
           </div>
 

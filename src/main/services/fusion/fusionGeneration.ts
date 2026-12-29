@@ -6,11 +6,14 @@ import type {
 } from '../../../shared/types';
 import { FUSION_GENRE_OPTIONS } from '../../../shared/constants';
 import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
-import { buildLocalFusion, parseLlmChapterBeats, parseLlmTitleIdeas } from './localFusion';
-import { filterAndDiversifyTitles } from './titleIdeas';
+import { buildLocalFusion, parseLlmChapterBeats } from './localFusion';
+import { buildPlotTitles } from './titleIdeas';
 import { extractSourceTitleForbiddenTerms } from './titleTokens';
-import { normalizeBookTitle } from '../titleCheckService';
+import { SHORT_BOOK_TITLE_RULES } from '../../../shared/bookTitle';
 import { isRecord, toStringArray } from './utils';
+import { buildWriterSkillBlock } from '../writer/skillBlock';
+import { deriveStylesFromBlueprint } from '../storage/blueprintDna';
+import { CHAPTER_TITLE_RULES } from '../../../shared/chapterTitle';
 
 /** 参考书目录里的非正文章节（感言、请假、公告等）不代表剧情 */
 const NON_STORY_CHAPTER = /感言|请假|公告|上架|单章|番外|完本|求票/;
@@ -60,11 +63,6 @@ export async function generateFusionFlow(
 
   const localBaseline = buildLocalFusion(req, sources);
   const forbiddenTitleTerms = extractSourceTitleForbiddenTerms(sources.map((s) => s.title));
-  const sourceFullNormTitles = sources
-    .map((s) => normalizeBookTitle(s.title))
-    .filter((t) => t.length > 0);
-  const avoidTitleNorms = new Set<string>(sourceFullNormTitles);
-
   try {
     // 去名化送入 LLM：把原书名与拆书基因分离，避免模型顺手把原书名照搬进新书名
     const stripBookTitles = (raw: string): string =>
@@ -115,8 +113,8 @@ export async function generateFusionFlow(
 
     const forbiddenBanner =
       forbiddenTitleTerms.length > 0
-        ? `【书名防撞禁词黑名单（死命令）】新书名中绝对禁止出现任何参考书原名或以下专属特征词：${forbiddenTitleTerms.slice(0, 14).join('、')}。必须使用全新的职业/场景/意象壳子原创起名！`
-        : '【书名原创铁律】必须原创 6 个高辨识度书名，绝不与全网已有热门小说重名或碰瓷。';
+        ? `【书名防撞禁词黑名单（死命令）】新书名中绝对禁止出现任何参考书原名或以下专属特征词：${forbiddenTitleTerms.slice(0, 14).join('、')}。`
+        : '【书名原创铁律】避开已有作品的书名和专有名词。';
 
     const effectiveSourceDriven = Boolean(localBaseline.sourceDrivenOnly);
 
@@ -126,11 +124,12 @@ export async function generateFusionFlow(
         {
           role: 'system',
           content:
-            '你是番茄/起点全题材爆款融书策划与资深网文主编，擅长“拆书去名化”——只融合多本参考书的底层爽点机制与人设反差，重新起出 100% 原创、8–16 字、强画面感、零原书名泄漏的爆款书名与全新故事蓝图。严禁照搬参考书原书名中的任何专属词，严禁使用“A与B的XX变奏”等机械文艺拼接腔，严禁 6 条候选书名重复同一个核心词，只返回严格 JSON 对象。',
+            '你是中文网文主编，提取参考作品的叙事方法，先完成原创故事，再从新故事里取简洁、好记的书名。只返回严格 JSON 对象。',
         },
         {
           role: 'user',
           content: [
+            buildWriterSkillBlock({ styles: deriveStylesFromBlueprint(localBaseline) }, 'outline', 1),
             effectiveSourceDriven
               ? '创作基准：完全以本次勾选的拆书基因主导自由原创，彻底清空旧项目题材与人名记忆，严禁带入旧书设定。'
               : `参考项目名称：${req.projectTitle}\n核心梗概：${req.premise}`,
@@ -141,9 +140,9 @@ export async function generateFusionFlow(
             `待融合拆书基因（已去原书名）：\n${sourceSummary}`,
             ...(fullBookScaleNote ? [fullBookScaleNote] : []),
             forbiddenBanner,
-            // 不再给固定句式模板：模板会让每本书都起出同一批「让你……没让你……」「别人……我靠……」式书名，和所选拆书无关
-            `书名生成硬要求：先定下本蓝图的 logline、金手指与世界规则，再从中提炼核心意象起 6 条原创书名；核心意象必须呼应参考样本章节目录体现的核心卖点（力量体系、核心道具、主场景），不得另起一套与参考书无关的题材。6 条句式结构各不相同，不套固定模板，同一种句式（如“让你……没让你……”“别人……我靠……”）最多 1 条；每条 8-16 字，彼此不得重复核心词，绝对不可包含黑名单禁词！`,
-            `请返回严格 JSON 对象，字段：recommendedTitles(6条原创差异化数组:{title,angle,hookScore,reason}), logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字生动去AI味第一章开篇正文)。`,
+            `goldenThreeChapters 每章 title 只写正文标题。以下长度仅限章名，与书名无关。${CHAPTER_TITLE_RULES}`,
+            SHORT_BOOK_TITLE_RULES,
+            `请按顺序返回 JSON 字段：logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字原创开篇), recommendedTitles(短书名字符串数组，无需打分、宣传语或解释)。`,
           ].join('\n\n'),
         },
       ],
@@ -159,33 +158,7 @@ export async function generateFusionFlow(
       };
     }
 
-    const rawLlmTitles = parseLlmTitleIdeas(parsed.recommendedTitles) ?? [];
-    const cleanLlmTitles = filterAndDiversifyTitles(rawLlmTitles, {
-      avoidNormalized: avoidTitleNorms,
-      forbiddenSourceTokens: forbiddenTitleTerms,
-      sourceFullNormTitles,
-      count: 6,
-    });
-    // 若 LLM 返回的某些书名仍夹带原书名特征词或彼此雷同而被剔除，从已校验通过的本地原创池补齐到 6 条
-    let parsedTitles = cleanLlmTitles;
-    if (parsedTitles.length < 6) {
-      const mergedAvoid = new Set<string>([
-        ...avoidTitleNorms,
-        ...parsedTitles.map((t) => normalizeBookTitle(t.title)),
-      ]);
-      const backfill = filterAndDiversifyTitles(localBaseline.recommendedTitles, {
-        avoidNormalized: mergedAvoid,
-        forbiddenSourceTokens: forbiddenTitleTerms,
-        sourceFullNormTitles,
-        count: 6 - parsedTitles.length,
-      });
-      parsedTitles = [...parsedTitles, ...backfill];
-    }
-    if (parsedTitles.length === 0) {
-      parsedTitles = localBaseline.recommendedTitles;
-    }
-
-    return {
+    const blueprint: FusionBlueprint = {
       id: `fusion-llm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
       mode: 'llm',
@@ -200,7 +173,7 @@ export async function generateFusionFlow(
       totalPlannedChapters: localBaseline.goldenThreeChapters.length,
       sourceBookTitles: localBaseline.sourceBookTitles,
       fusionMatrix: localBaseline.fusionMatrix,
-      recommendedTitles: parsedTitles,
+      recommendedTitles: [],
       logline:
         typeof parsed.logline === 'string' && parsed.logline.trim().length > 0
           ? parsed.logline.trim()
@@ -229,6 +202,29 @@ export async function generateFusionFlow(
         typeof parsed.openingSample === 'string' && parsed.openingSample.trim().length >= 80
           ? parsed.openingSample.trim()
           : localBaseline.openingSample,
+    };
+    // 模型未提供的字段可能含本地模板，不能作为这本新书起名的依据。
+    const story = {
+      logline: typeof parsed.logline === 'string' ? parsed.logline : '',
+      worldRule: typeof parsed.worldRule === 'string' ? parsed.worldRule : '',
+      goldenFinger: typeof parsed.goldenFinger === 'string' ? parsed.goldenFinger : '',
+      goldenThreeChapters: Array.isArray(parsed.goldenThreeChapters)
+        ? parsed.goldenThreeChapters.filter(isRecord).slice(0, 3).map((ch, i) => ({
+            chapterNo: i + 1, title: typeof ch.title === 'string' ? ch.title : '',
+            hook: typeof ch.hook === 'string' ? ch.hook : '', conflict: typeof ch.conflict === 'string' ? ch.conflict : '',
+            payoff: typeof ch.payoff === 'string' ? ch.payoff : '', memeLine: '',
+          })) : [],
+    };
+    if (!story.logline.trim() && !story.goldenFinger.trim() && !story.worldRule.trim() && !story.goldenThreeChapters.length) {
+      return { ...localBaseline, warning: '未返回故事设定，已改用本地蓝图及其书名。' };
+    }
+    const complete = story.logline.trim() && story.worldRule.trim() && story.goldenFinger.trim() &&
+      story.goldenThreeChapters.length === 3 &&
+      story.goldenThreeChapters.every((ch) => ch.title.trim() && ch.hook.trim() && ch.conflict.trim() && ch.payoff.trim());
+    return {
+      ...blueprint,
+      ...(!complete ? { titleBasis: story } : {}),
+      recommendedTitles: buildPlotTitles(story, { sources: blueprint.sourceBookTitles, proposals: parsed.recommendedTitles }),
     };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '大模型请求失败';

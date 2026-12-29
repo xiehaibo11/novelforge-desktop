@@ -17,8 +17,8 @@
   --nf-ink-100: 15 23 42;     /* #0f172a 标题主墨色 */
   --nf-ink-200: 30 41 59;     /* #1e293b 正文主墨色 */
   --nf-ink-300: 51 65 85;     /* #334155 次级正文 */
-  --nf-ink-400: 100 116 139;  /* #64748b 辅助说明 */
-  --nf-ink-500: 148 163 184;  /* #94a3b8 占位提示 */
+  --nf-ink-400: 74 88 109;    /* #4a586d 辅助说明 */
+  --nf-ink-500: 96 110 133;   /* #606e85 占位提示与小字（底色上对比度 ≥ 4.5，下同） */
   --nf-ink-600: 203 213 225;  /* #cbd5e1 浅色交互灰 */
 }
 
@@ -28,13 +28,13 @@
   --nf-surface: 255 253 248;  /* #fffdf8 象牙纸张卡片 */
   --nf-panel: 248 242 231;    /* #f8f2e7 浅暖砂内嵌区 */
   --nf-border: 228 216 197;   /* #e4d8c5 温润浅咖边框 */
-  --nf-accent: 217 119 6;     /* #d97706 琥珀暖橙 */
+  --nf-accent: 180 83 9;      /* #b45309 琥珀暖橙（白字按钮对比度 5.0） */
   --nf-cyber: 15 118 110;     /* #0f766e 温雅黛青 */
   --nf-ink-100: 41 32 24;     /* #292018 暖褐深墨 */
   --nf-ink-200: 62 49 38;     /* #3e3126 暖褐正文 */
   --nf-ink-300: 87 72 58;     /* #57483a 次级墨色 */
-  --nf-ink-400: 125 109 92;   /* #7d6d5c 辅助说明 */
-  --nf-ink-500: 168 152 134;  /* #a89886 占位提示 */
+  --nf-ink-400: 103 88 74;    /* #67584a 辅助说明 */
+  --nf-ink-500: 119 103 89;   /* #776759 占位提示 */
   --nf-ink-600: 214 202 184;  /* #d6cab8 暖灰开关底 */
 }
 
@@ -49,8 +49,8 @@
   --nf-ink-100: 15 39 30;     /* #0f271e 深松墨色 */
   --nf-ink-200: 29 58 47;     /* #1d3a2f 松绿正文 */
   --nf-ink-300: 54 84 72;     /* #365448 次级文本 */
-  --nf-ink-400: 93 125 112;   /* #5d7d70 辅助说明 */
-  --nf-ink-500: 138 168 156;  /* #8aa89c 占位提示 */
+  --nf-ink-400: 70 98 86;     /* #466256 辅助说明 */
+  --nf-ink-500: 87 113 100;   /* #577164 占位提示 */
   --nf-ink-600: 187 214 198;  /* #bbd6c6 浅绿灰 */
 }
 
@@ -65,8 +65,8 @@
   --nf-ink-100: 42 21 34;     /* #2a1522 深绛紫墨 */
   --nf-ink-200: 66 37 54;     /* #422536 正文墨色 */
   --nf-ink-300: 96 63 82;     /* #603f52 次级正文 */
-  --nf-ink-400: 138 103 122;  /* #8a677a 辅助说明 */
-  --nf-ink-500: 180 146 164;  /* #b492a4 占位提示 */
+  --nf-ink-400: 115 81 100;   /* #735164 辅助说明 */
+  --nf-ink-500: 134 99 118;   /* #866376 占位提示 */
   --nf-ink-600: 229 199 212;  /* #e5c7d4 浅粉灰 */
 }
 
@@ -82,7 +82,7 @@
   --nf-ink-200: 226 232 240;
   --nf-ink-300: 203 213 225;
   --nf-ink-400: 158 173 196;
-  --nf-ink-500: 118 134 160;
+  --nf-ink-500: 140 156 189;
   --nf-ink-600: 82 98 128;
 }
 
@@ -142,10 +142,25 @@
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
 }
 
+/* 彩色小字常压在同色浅底上，原色对比度不足 3：只压深文字，不动按钮与边框的品牌色 */
+:root[data-theme-mode='light'] .text-accent {
+  color: color-mix(in srgb, rgb(var(--nf-accent)) 72%, black);
+}
+
+:root[data-theme-mode='light'] .text-cyber,
+:root[data-theme-mode='light'] .text-cyber\/90 {
+  color: color-mix(in srgb, rgb(var(--nf-cyber)) 78%, black);
+}
+
+/* 暗色主题的青色按钮底色很亮，白字看不清，改用深色字 */
+:root[data-theme-mode='dark'] .bg-cyber.text-white {
+  color: rgb(var(--nf-canvas));
+}
+
 :root[data-theme-mode='light'] .text-orange-100,
 :root[data-theme-mode='light'] .text-orange-200,
 :root[data-theme-mode='light'] .text-orange-300 {
-  color: rgb(var(--nf-accent)) !important;
+  color: color-mix(in srgb, rgb(var(--nf-accent)) 72%, black) !important;
 }
 
 :root[data-theme-mode='light'] .text-sky-200,
@@ -158,11 +173,14 @@
 :root[data-theme-mode='light'] .text-emerald-100,
 :root[data-theme-mode='light'] .text-emerald-200,
 :root[data-theme-mode='light'] .text-emerald-300,
+:root[data-theme-mode='light'] .text-emerald-300\/90,
 :root[data-theme-mode='light'] .text-emerald-400 {
   color: #047857 !important;
 }
 
+:root[data-theme-mode='light'] .text-amber-100,
 :root[data-theme-mode='light'] .text-amber-200,
+:root[data-theme-mode='light'] .text-amber-200\/90,
 :root[data-theme-mode='light'] .text-amber-300,
 :root[data-theme-mode='light'] .text-amber-300\/90,
 :root[data-theme-mode='light'] .text-amber-400 {

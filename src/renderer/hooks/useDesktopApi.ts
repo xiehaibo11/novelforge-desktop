@@ -32,7 +32,6 @@ const FALLBACK_DESKTOP_API: DesktopApi = {
   resetProjectMemory: () => notElectronResult(),
   generateNextChapterOutline: () => notElectronResult(),
   scanBookAiHealth: () => notElectronResult(),
-  generateTitles: () => notElectronResult(),
   checkTitlesUniqueness: () => notElectronResult(),
   replaceDuplicateTitle: () => notElectronResult(),
   fetchFanqieRanking: () => notElectronResult(),
@@ -84,6 +83,14 @@ const FALLBACK_DESKTOP_API: DesktopApi = {
   openVideoOutputDir: () => notElectronResult(),
   importComfyWorkflowJson: () => notElectronResult(),
   launchLocalComfyUi: () => notElectronResult(),
+  loadProjectChatSession: () => notElectronResult(),
+  clearProjectChatSession: () => notElectronResult(),
+  updateProjectChatPrefs: () => notElectronResult(),
+  sendProjectChatMessage: () => notElectronResult(),
+  abortProjectChatMessage: () => notElectronResult(),
+  onProjectChatStream: () => () => undefined,
+  applyProjectProposal: () => notElectronResult(),
+  extractCustomSkillFromNotes: () => notElectronResult(),
 };
 
 export function getDesktopApi(): DesktopApi {

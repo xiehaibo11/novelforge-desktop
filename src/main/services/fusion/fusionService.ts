@@ -4,12 +4,10 @@ import type {
   FusionBlueprint,
   FusionRequest,
   LlmConfig,
-  TitleGenerateRequest,
   TitleIdea,
 } from '../../../shared/types';
-import { extractDynamicTitleContext } from './titleContext';
-import { buildDynamicTitlesFromContext } from './titleIdeas';
-import { generateTitlesFlow } from './titleGeneration';
+import type { TitlePlot } from './titleGenreCandidates';
+import { buildPlotTitles } from './titleIdeas';
 import { deconstructBookFlow } from './bookDeconstruction';
 import { generateFusionFlow } from './fusionGeneration';
 
@@ -23,6 +21,7 @@ export class FusionService {
   public generateReplacementCandidates(
     opts: {
       premise: string;
+      blueprint?: FusionBlueprint;
       styles: readonly string[];
       sources: readonly DeconstructedBook[];
       avoidTitles: readonly string[];
@@ -30,21 +29,15 @@ export class FusionService {
       count?: number;
     },
   ): TitleIdea[] {
-    const keywords = Array.from(
-      new Set(opts.sources.flatMap((s) => [s.category, ...s.tags])),
-    );
-    const ctx = extractDynamicTitleContext(
-      opts.premise,
-      keywords,
-      opts.styles,
-      opts.sources,
-      opts.avoidTitles,
-    );
-    return buildDynamicTitlesFromContext(ctx, opts.count ?? 8, opts.salt ?? 1);
-  }
-
-  public async generateTitles(req: TitleGenerateRequest): Promise<TitleIdea[]> {
-    return generateTitlesFlow(() => this.getLlmConfig(), req);
+    const plot: TitlePlot = opts.blueprint?.titleBasis ?? opts.blueprint ?? {
+      logline: opts.premise || opts.sources.map((s) => s.coreHook).join('。'),
+      goldenFinger: opts.premise ? '' : opts.sources.map((s) => s.goldenFingerPattern).join('。'),
+      worldRule: '', goldenThreeChapters: [],
+    };
+    return buildPlotTitles(plot, {
+      sources: [...(opts.blueprint?.sourceBookTitles ?? []), ...opts.sources.map((s) => s.title)],
+      avoid: opts.avoidTitles, count: opts.count ?? 6,
+    });
   }
 
   public async deconstructBook(req: DeconstructRequest): Promise<DeconstructedBook> {

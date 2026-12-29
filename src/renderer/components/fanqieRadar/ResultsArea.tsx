@@ -16,7 +16,7 @@ export interface ResultsAreaProps {
   readonly handleLoadNextPage: () => void;
   readonly plannedBatchApiCount: number;
   readonly handleRunBatchFetch: (forceRefresh: boolean) => Promise<void>;
-  readonly handleDeconstructBook: (book: FanqieBook) => Promise<void>;
+  readonly handleDeconstructBook: (book: FanqieBook) => Promise<unknown>;
   readonly deconstructedIdSet: Set<string>;
   readonly visibleBooks: FanqieBook[];
   readonly busy: boolean;

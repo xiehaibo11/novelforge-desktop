@@ -94,10 +94,13 @@ export function useFusionGeneration({
           (t) => t.uniqueness?.status === 'unique',
         ).length;
         const chTotal = res.data.goldenThreeChapters.length;
+        const titleStatus = res.data.recommendedTitles.length
+          ? `${uniqueCount}/${res.data.recommendedTitles.length} 个书名未见重名`
+          : '暂无合适短名，可自行拟名';
         onNotify(
           res.data.fullBookReference
-            ? `整书全章创作蓝图已生成（共 ${chTotal} 章分卷细纲 · ${uniqueCount}/${res.data.recommendedTitles.length} 个全网唯一书名），可一键立项进入写作工坊！`
-            : `融书蓝图已生成（${chTotal} 章细纲 · ${uniqueCount}/${res.data.recommendedTitles.length} 个全网唯一），点击下方「一键立项」即可直接进入 4000 字/章写作！`,
+            ? `整书全章创作蓝图已生成（共 ${chTotal} 章分卷细纲 · ${titleStatus}），可一键立项进入写作工坊！`
+            : `融书蓝图已生成（${chTotal} 章细纲 · ${titleStatus}），点击下方「一键立项」即可直接进入 4000 字/章写作！`,
           'success',
         );
         window.setTimeout(() => {

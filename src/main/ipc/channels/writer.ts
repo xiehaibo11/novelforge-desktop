@@ -2,6 +2,7 @@
 
 import { IPC_CHANNELS } from '../../../shared/ipc';
 import type { ChapterAiSummary, ChapterGenerateResponse, ChapterReviewReport, ChapterReviseResponse, ExtractLedgerResponse, NextChapterOutlineResponse, PlanSceneBeatsResponse, WorkspaceState, WriterProgressEvent } from '../../../shared/types';
+import { buildGeneratedChapterPatch } from '../../services/writer/generatedChapterPatch';
 import type { IpcHandlerDeps } from '../deps';
 import { isStringArray } from '../guards';
 import { registerChannel } from '../registerChannel';
@@ -29,29 +30,9 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
       });
       // 主进程兜底自动落盘：严格按发起任务时的 originProjectId 写入，避免中途切换项目导致串写
       try {
-        await storage.updateChapter(originProjectId, req.chapter.id, (prevCh) => {
-          const nextContent =
-            req.mode === 'continue' && req.chapter.content.trim().length > 0
-              ? `${req.chapter.content.trimEnd()}\n\n${result.text}`
-              : result.text;
-          const nextBeats =
-            result.generatedSceneBeats && result.generatedSceneBeats.length > 0
-              ? result.generatedSceneBeats
-              : req.sceneBeats && req.sceneBeats.length > 0
-                ? req.sceneBeats
-                : prevCh.sceneBeats;
-          return {
-            title: req.chapter.title.trim() || prevCh.title,
-            outlineHook: req.chapter.outlineHook,
-            outlineConflict: req.chapter.outlineConflict,
-            outlinePayoff: req.chapter.outlinePayoff,
-            memeLine: req.chapter.memeLine,
-            content: nextContent,
-            status: prevCh.status === 'outline' ? ('draft' as const) : prevCh.status,
-            ...(nextBeats && nextBeats.length > 0 ? { sceneBeats: nextBeats } : {}),
-            updatedAt: new Date().toISOString(),
-          };
-        });
+        await storage.updateChapter(originProjectId, req.chapter.id, (prevCh) =>
+          buildGeneratedChapterPatch(req, result, prevCh),
+        );
       } catch {
         // Best-effort main-process durability net
       }

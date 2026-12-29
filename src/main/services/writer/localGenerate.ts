@@ -8,6 +8,22 @@ import { pickAlly, pickAntagonist, pickProtagonist, stripQuotes } from './charac
 import { sanitizeProseConcept } from './fusionDna';
 import { countChars } from './textUtils';
 
+/** 细纲里写给作者看的指令（「300字内切入…」「承接上章…」）不能当正文抄进章节 */
+const AUTHOR_INSTRUCTION = /\d+\s*字内|承接上章/;
+
+/** 把梗概整理成可放进开篇的叙述：去掉「XX文」这类题材说明，「主角」换成人名，只取完整句子 */
+function toOpeningNarration(premise: string, protagName: string): string {
+  const sentences = (sanitizeProseConcept(premise).match(/[^。！？]+[。！？]/g) ?? [])
+    .filter((s) => !/文(?=[，：。])|题材|[男女]频/.test(s))
+    .map((s) => s.replace(/主角/g, protagName));
+  let text = '';
+  for (const s of sentences) {
+    if (text.length + s.length > 110) break;
+    text += s;
+  }
+  return text;
+}
+
 export function buildLocalExpandText(req: ChapterGenerateRequest, targetWords: number): string {
   const protag = pickProtagonist(req.characters);
   const antag = pickAntagonist(req.characters);
@@ -16,8 +32,9 @@ export function buildLocalExpandText(req: ChapterGenerateRequest, targetWords: n
 
   const cleanGf = sanitizeProseConcept(project.goldenFinger).slice(0, 32);
   const goldenFingerText = cleanGf.length >= 2 ? cleanGf : '暗中蓄势已久的底牌';
+  const outlineHook = chapter.outlineHook.trim();
   const hook =
-    chapter.outlineHook.trim() ||
+    (AUTHOR_INSTRUCTION.test(outlineHook) ? '' : outlineHook) ||
     `${protag.name}刚一踏进现场，四周原本嘈杂的议论声便像被无形之手掐断了一样骤然落下。`;
   const conflict =
     chapter.outlineConflict.trim() ||
@@ -36,12 +53,12 @@ export function buildLocalExpandText(req: ChapterGenerateRequest, targetWords: n
   const allyName = ally?.name ?? '旁侧的知情者';
 
   // 第 1 幕：若为全书第 1 章，先用 2 段自然交代身份处境与世界前提，再切入现场压迫
-  const cleanPremise = sanitizeProseConcept(project.premise).slice(0, 110);
+  const openingNarration = toOpeningNarration(project.premise, protag.name);
   const openingPremiseParas: string[] =
     chapter.chapterNo === 1
       ? [
-          `来到这方弱肉强食的世道已有数月，${protag.name}比谁都清楚这里的铁律——${cleanPremise || '地位与资源向来只向掌握规则的上位者倾斜，底层之人连喘口气的余地都得靠自己争'}。没有显赫家世撑腰，旁人早就把他划进了随时可以舍弃的弃子名单。`,
-          `也正因如此，当今天这场早有预谋的刁难终于落到头上时，${protag.name}反而比任何人都冷静。账要一笔笔算，局也要一步步破——从踏进眼前这处是非之地起，他就没打算按别人的剧本低头认命。`,
+          `${protag.name}比谁都清楚眼下的处境。${openingNarration || '地位与资源向来只向掌握规则的人倾斜，没有靠山的人连喘口气的余地都得自己争。'}旁人早就把${protag.name}划进了随时可以舍弃的名单。`,
+          `也正因如此，当今天这场早有预谋的刁难终于落到头上时，${protag.name}反而比任何人都冷静。账要一笔笔算，局也要一步步破——从踏进眼前这处是非之地起，就没打算按别人的剧本低头认命。`,
         ]
       : [];
 
@@ -251,9 +268,8 @@ export function buildLocalNextOutline(req: NextChapterOutlineRequest): ChapterIt
   return {
     id: `ch-next-${Date.now()}-${nextNo}-${Math.random().toString(36).slice(2, 5)}`,
     chapterNo: nextNo,
-    title: openFs
-      ? `第${nextNo}章：暗流再起，「${openFs.title.slice(0, 14)}」露端倪`
-      : `第${nextNo}章：风波未平，反手再掀更大底牌`,
+    // 伏笔标题常是「前卷收网引线（源自第3章）」这类内部标签，不能拿来当章节名
+    title: `第${nextNo}章：风波未平，${protag.name}再掀底牌`,
     outlineHook: `紧接第${last?.chapterNo ?? nextNo - 1}章「${prevPayoff.slice(0, 36)}」引发的连锁震动，新一方强势人物登门试探，局面骤然升级。`,
     outlineConflict: `${antag.name}联合更高层级势力设下双重陷阱，企图在规则内彻底锁死${protag.name}的退路并夺回筹码。`,
     outlinePayoff: `${protag.name}顺势激活「${goldenFinger}」进阶用法，将计就计当场反客为主，不仅化险为夷还顺手撬动${openFs ? `「${openFs.title}」的关键线索` : '下一阶段核心资源'}。`,

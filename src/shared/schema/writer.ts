@@ -237,8 +237,17 @@ export interface NextChapterOutlineRequest {
   readonly useLlm: boolean;
 }
 
+/** AI 规划细纲时，用大白话给新手作者讲「为什么这样安排」 */
+export interface ChapterOutlineRationale {
+  readonly title: string;
+  readonly hook: string;
+  readonly conflict: string;
+  readonly payoff: string;
+}
+
 export interface NextChapterOutlineResponse {
   readonly chapter: ChapterItem;
+  readonly rationale?: ChapterOutlineRationale;
   readonly modeUsed: 'local' | 'llm';
   readonly warning?: string;
 }

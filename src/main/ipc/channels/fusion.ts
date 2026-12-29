@@ -1,26 +1,15 @@
 // IPC 通道：融书推荐、拆书、蓝图与融书生成。
 
-import {
-  buildFullBookDirectoryDigest,
-  isOfflineSampleCatalog,
-  isRealDirectorySource,
-} from '../../../shared/directoryDigest';
 import { IPC_CHANNELS } from '../../../shared/ipc';
-import type { DeconstructedBook, FusionBlueprint, FusionRecommendResponse, TitleIdea } from '../../../shared/types';
+import type { DeconstructedBook, FusionBlueprint, FusionRecommendResponse } from '../../../shared/types';
+import { enrichBookFromDirectory } from '../../services/fusion/directoryEnrichment';
+import { matchSourceBooksInOrder } from '../../services/fusion/sourceBookMatching';
+import { createFindVerifiedUniqueReplacement } from '../../services/fusion/titleReplacement';
+import { verifyFusionBlueprintTitles } from '../../services/fusion/verifiedTitles';
 import type { IpcHandlerDeps } from '../deps';
 import { registerChannel } from '../registerChannel';
 import { toSafeResult, validationError } from '../safeResult';
-import { createFindVerifiedUniqueReplacement } from '../titleReplacement';
 import { parseDeconstructRequest, parseFusionRecommendRequest, parseFusionRequest } from '../validators/fusion';
-
-/** 离线伪目录不能当作真实章节索引参与融书，剥离后按缺目录处理。 */
-export function stripOfflineCatalog(book: DeconstructedBook): DeconstructedBook {
-  if (!isOfflineSampleCatalog(book.sourceChapters)) {
-    return book;
-  }
-  const { sourceChapters: _chapters, sourceVolumes: _volumes, sourceChapterCount: _count, ...rest } = book;
-  return rest;
-}
 
 export function registerFusionChannels(deps: IpcHandlerDeps): void {
   const { storage, fanqie, fusion, titleCheck } = deps;
@@ -47,35 +36,10 @@ export function registerFusionChannels(deps: IpcHandlerDeps): void {
     }
     return toSafeResult(async () => {
       let enrichedReq = req;
-      const canAutoFetchDir =
-        (!req.book.sourceChapters || req.book.sourceChapters.length === 0) &&
-        (/^\d{5,}$/.test(req.book.bookId.trim()) || req.book.bookId.startsWith('fq-snap-'));
-      if (canAutoFetchDir) {
-        try {
-          const dir = await fanqie.fetchBookDirectory(req.book.bookId, false);
-          if (dir.chapters.length > 0 && isRealDirectorySource(dir.source)) {
-            const digest = buildFullBookDirectoryDigest({
-              book: { title: req.book.title, sampleText: req.book.sampleText },
-              directory: dir,
-            });
-            enrichedReq = {
-              ...req,
-              book: {
-                ...req.book,
-                sampleText: digest || req.book.sampleText,
-                sourceChapterCount: dir.totalChapters,
-                sourceVolumes: [...dir.volumes],
-                sourceChapters: dir.chapters.slice(0, 2000).map((ch) => ({
-                  order: ch.order,
-                  title: ch.title,
-                  volumeName: ch.volumeName,
-                })),
-              },
-            };
-          }
-        } catch {
-          // 目录自动拉取失败不阻塞拆书主流程
-        }
+      // 目录自动拉取失败不阻塞拆书主流程
+      const enrichedBook = await enrichBookFromDirectory(fanqie, req.book, { withDigest: true });
+      if (enrichedBook) {
+        enrichedReq = { ...req, book: enrichedBook };
       }
       const book = await fusion.deconstructBook(enrichedReq);
       await storage.addDeconstructedBook(book);
@@ -126,21 +90,7 @@ export function registerFusionChannels(deps: IpcHandlerDeps): void {
     if (req.sourceIds.length === 0) {
       return validationError('请先至少勾选一本参考拆书样本后再执行融书');
     }
-    // 严格按用户勾选顺序匹配参考书，绝不混入未勾选的旧拆书或默认样本
-    const byId = new Map<string, DeconstructedBook>();
-    for (const item of allBooks) {
-      byId.set(item.id, item);
-      byId.set(item.bookId, item);
-    }
-    const seen = new Set<string>();
-    const matched: DeconstructedBook[] = [];
-    for (const id of req.sourceIds) {
-      const found = byId.get(id);
-      if (found && !seen.has(found.id)) {
-        seen.add(found.id);
-        matched.push(stripOfflineCatalog(found));
-      }
-    }
+    const matched = matchSourceBooksInOrder(allBooks, req.sourceIds);
 
     if (matched.length === 0) {
       return validationError('未匹配到已选拆书样本，请重新勾选参考书目后再生成融书蓝图');
@@ -159,27 +109,13 @@ export function registerFusionChannels(deps: IpcHandlerDeps): void {
             )
           : 0;
         const primaryRef = matched[refIdx];
-        const missingCatalog =
-          primaryRef &&
-          (!primaryRef.sourceChapters || primaryRef.sourceChapters.length === 0) &&
-          (/^\d{5,}$/.test(primaryRef.bookId.trim()) || primaryRef.bookId.startsWith('fq-snap-'));
-        if (missingCatalog) {
+        const enrichedRef = primaryRef
+          ? await enrichBookFromDirectory(fanqie, primaryRef, { withDigest: false })
+          : null;
+        if (enrichedRef) {
+          matched[refIdx] = enrichedRef;
           try {
-            const dir = await fanqie.fetchBookDirectory(primaryRef.bookId, false);
-            if (dir.chapters.length > 0 && isRealDirectorySource(dir.source)) {
-              const enrichedRef: DeconstructedBook = {
-                ...primaryRef,
-                sourceChapterCount: dir.totalChapters,
-                sourceVolumes: [...dir.volumes],
-                sourceChapters: dir.chapters.slice(0, 2000).map((ch) => ({
-                  order: ch.order,
-                  title: ch.title,
-                  volumeName: ch.volumeName,
-                })),
-              };
-              matched[refIdx] = enrichedRef;
-              await storage.addDeconstructedBook(enrichedRef);
-            }
+            await storage.addDeconstructedBook(enrichedRef);
           } catch {
             // 离线或接口受限时按默认多卷长篇架构继续生成
           }
@@ -187,53 +123,10 @@ export function registerFusionChannels(deps: IpcHandlerDeps): void {
       }
 
       const blueprint = await fusion.generateFusion(req, matched);
-      // 拆书融书完成后自动执行全网书名查重，遇到重名自动替换并复检，绝不推荐全网重名书名
-      const initialReports = await titleCheck.checkTitlesBatch(
-        blueprint.recommendedTitles.map((t) => t.title),
-        false,
+      const verifiedBlueprint = await verifyFusionBlueprintTitles(
+        { storage, titleCheck, findVerifiedUniqueReplacement },
+        { blueprint, styles: req.styles, sources: matched },
       );
-      const localEntries = await storage.getKnownLocalTitles(Boolean(blueprint.sourceDrivenOnly));
-      const avoidTitles = new Set<string>([
-        ...matched.map((b) => b.title),
-        ...blueprint.recommendedTitles.map((t) => t.title),
-        ...localEntries.map((e) => e.title),
-      ]);
-      const verifiedTitles: TitleIdea[] = [];
-      for (let i = 0; i < blueprint.recommendedTitles.length; i += 1) {
-        const idea = blueprint.recommendedTitles[i];
-        const report = initialReports[i];
-        const hasLocalLeakOrHighOverlap =
-          report?.status === 'similar' &&
-          report.similarMatches.some((m) => m.source === 'local' || m.similarity >= 80);
-        if (report && (report.status === 'duplicate' || hasLocalLeakOrHighOverlap)) {
-          const replaced = await findVerifiedUniqueReplacement({
-            conflictTitle: idea.title,
-            // 纯拆书模式不带旧项目梗概，但要用蓝图自己的 logline，否则换出来的书名和这本新书无关
-            premise: blueprint.sourceDrivenOnly ? blueprint.logline : req.premise,
-            styles: req.styles,
-            sources: matched,
-            avoidTitles: Array.from(avoidTitles),
-          });
-          // 找不到全网唯一候选时丢弃该书名，绝不把重名书名写入蓝图
-          if (replaced) {
-            avoidTitles.add(replaced.idea.title);
-            verifiedTitles.push({
-              ...replaced.idea,
-              id: idea.id,
-              uniqueness: replaced.report,
-            });
-          }
-        } else {
-          verifiedTitles.push({
-            ...idea,
-            ...(report ? { uniqueness: report } : {}),
-          });
-        }
-      }
-      const verifiedBlueprint: FusionBlueprint = {
-        ...blueprint,
-        recommendedTitles: verifiedTitles,
-      };
       await storage.addFusionBlueprint(verifiedBlueprint);
       return verifiedBlueprint;
     }, 'FUSION_GENERATE_ERROR');

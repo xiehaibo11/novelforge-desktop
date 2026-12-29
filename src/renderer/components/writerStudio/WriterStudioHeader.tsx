@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react';
 import { BookOpen, Download, GitMerge, Loader2, Maximize2, Minimize2, Trash2 } from 'lucide-react';
 import type { WriterStudioAll } from './writerStudioTypes';
+import { SigningProgressChip } from './SigningProgressChip';
 
-export type WriterStudioHeaderProps = Pick<WriterStudioAll, 'chapters' | 'fusionHistory' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'setShowLaunchModal' | 'setLaunchModalInitialMode' | 'savingChapter' | 'generatingMode' | 'exportingType' | 'confirmingResetMemory' | 'resettingMemory' | 'hasResidualMemory' | 'totalBookWords' | 'openForeshadowCount' | 'handleImportFromBlueprint' | 'handleExportBook' | 'handleTriggerResetMemory'>;
+export type WriterStudioHeaderProps = Pick<WriterStudioAll, 'api' | 'project' | 'onOpenCreatorPortal' | 'chapters' | 'fusionHistory' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'setShowLaunchModal' | 'setLaunchModalInitialMode' | 'savingChapter' | 'generatingMode' | 'exportingType' | 'confirmingResetMemory' | 'resettingMemory' | 'hasResidualMemory' | 'totalBookWords' | 'openForeshadowCount' | 'handleImportFromBlueprint' | 'handleExportBook' | 'handleTriggerResetMemory'>;
 
-export function WriterStudioHeader({ chapters, fusionHistory, onLaunchFromBlueprint, onResetProjectMemory, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, setShowLaunchModal, setLaunchModalInitialMode, savingChapter, generatingMode, exportingType, confirmingResetMemory, resettingMemory, hasResidualMemory, totalBookWords, openForeshadowCount, handleImportFromBlueprint, handleExportBook, handleTriggerResetMemory }: WriterStudioHeaderProps): ReactElement {
+export function WriterStudioHeader({ api, project, onOpenCreatorPortal, chapters, fusionHistory, onLaunchFromBlueprint, onResetProjectMemory, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, setShowLaunchModal, setLaunchModalInitialMode, savingChapter, generatingMode, exportingType, confirmingResetMemory, resettingMemory, hasResidualMemory, totalBookWords, openForeshadowCount, handleImportFromBlueprint, handleExportBook, handleTriggerResetMemory }: WriterStudioHeaderProps): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
       <div className="min-w-0">
@@ -20,6 +21,7 @@ export function WriterStudioHeader({ chapters, fusionHistory, onLaunchFromBluepr
               待回收伏笔 {openForeshadowCount}
             </span>
           )}
+          <SigningProgressChip api={api} projectId={project.id} chapters={chapters} totalBookWords={totalBookWords} onOpenCreatorPortal={onOpenCreatorPortal} />
         </div>
         <p className="text-[11px] text-slate-400 mt-0.5 truncate">
           单章默认按 <span className="font-mono text-accent font-semibold">4000 字</span> 四幕接力引擎成稿；自动融合拆书/融书基因、角色圣经与待回收伏笔。

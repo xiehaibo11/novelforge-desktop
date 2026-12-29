@@ -27,7 +27,7 @@ describe('Multi-Provider LlmClient (Gemini / Anthropic / CLI Membership)', () =>
     expect(resolveFasterAgyFallbackModel('gemini-4-neon-high')).toBe('gemini-4-neon-low');
     expect(resolveFasterAgyFallbackModel('gemini-4-neon-xhigh')).toBe('gemini-4-neon-low');
     expect(resolveFasterAgyFallbackModel('gemini-4-carbon-medium')).toBe('gemini-4-carbon-low');
-    expect(resolveFasterAgyFallbackModel('auto')).toBe('gemini-4-neon-low');
+    expect(resolveFasterAgyFallbackModel('auto')).toBeNull();
     expect(resolveFasterAgyFallbackModel('gemini-4-neon-low')).toBeNull();
   });
 });

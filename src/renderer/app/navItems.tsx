@@ -19,8 +19,8 @@ export function buildNavItems(
   return [
     {
       id: 'project',
-      label: '项目与标题',
-      desc: '设定与爆款书名',
+      label: '作品设定',
+      desc: '脑洞、金手指与题材调性',
       icon: <Sparkles className="w-4 h-4" />,
     },
     {

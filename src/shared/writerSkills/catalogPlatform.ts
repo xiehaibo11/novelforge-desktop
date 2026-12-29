@@ -1,4 +1,5 @@
-// 番茄作家课堂「平台宝典」技能：由子代理通读原文后用自己的话归纳，来源见各模块 sources；可直接手工修改
+// 番茄作家课堂「平台宝典」技能：按主题提炼，来源见作家课堂目录
+import { sourcesFor } from './courses';
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
@@ -14,17 +15,14 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
       '完结前把结局与番外一并写完：申请完结后无法撤销，正文也不能再改或新增章节（2026）。',
       '完本签约字数门槛按品类定，多为15万或30万字，并非自选；未完结不能申请（2026）。',
       '完本签约审核通过后需在7天内签约，同一本书仅3次申请机会（2026）。',
-      '完结本身不带来额外推流，流量随书的质量实时浮动，别指望完结拉流量（2026）。',
+      '完本签约可分批交稿，每日交稿字数不限，每天限新建一本。申请前确认故事包含结尾（2026）。',
     ],
     checklist: [
       '结局与番外是否都已写完，再申请完结？',
       '字数是否达到所属品类的完本门槛？',
       '书名和封面是否都已换成非默认的？',
     ],
-    sources: [
-      { title: '平台规则｜完本模式怎么签？几句口令记心间', link: 'https://fanqienovel.com/writer/zone/article/7712697924261511230' },
-      { title: '作品完结｜作品顺利收官！请查收你的保姆级作品完结攻略', link: 'https://fanqienovel.com/writer/zone/article/7626729022952570942' },
-    ],
+    sources: sourcesFor('fq-wanben-jieju'),
   },
   {
     id: 'fq-tuijian-jizhi',
@@ -38,25 +36,21 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
       '签约后总字数满8万、封面书名合规，且连续3日每日4000字以上不断更，即可申请推荐评估（2026）。',
       '推荐期间不要断更：当天没有任何更新即算断更，恢复更新后次日才重新推荐（2026）。',
       '评估未通过先按反馈修改内容再申请；连载最多3次，完结作品只能申请1次（2026）。',
-      '开始推荐后尽量持续更新至10万字，才有机会从小流量池进入大流量池（2023）。',
+      '已签约、封面合规且尚未进入验证期的作品，满15万字时平台也可自动发起评估。评估通过后进入7天验证期（2026）。',
     ],
     checklist: [
       '总字数是否已达8万字且封面书名合规？',
       '近3天是否每天都更新了4000字以上？',
       '这次修改是否针对了评估反馈的问题？',
     ],
-    sources: [
-      { title: '平台规则｜推荐验证期规则全指南：你关心的问题都在这里！', link: 'https://fanqienovel.com/writer/zone/article/7659317147297923134' },
-      { title: '稿酬福利｜获得稿费前，你会经历哪些环节', link: 'https://fanqienovel.com/writer/zone/article/7399504381202137150' },
-      { title: '作品运营｜从签约到完结，产品功能助你打造爆款', link: 'https://fanqienovel.com/writer/zone/article/7278607038022697022' },
-    ],
+    sources: sourcesFor('fq-tuijian-jizhi'),
   },
   {
     id: 'fq-neirong-hongxian',
     title: '内容红线与审核打回',
     tab: '平台宝典',
     genres: [],
-    stages: ['chapter', 'review'],
+    stages: ['outline', 'chapter', 'review', 'polish'],
     defaultOn: true,
     mandatory: true,
     summary: '自检是否触碰审核红线、抄袭与分段问题',
@@ -70,11 +64,7 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
       '是否有整段照搬他人或旧稿的内容？',
       '每章是否都已分段并正常使用标点？',
     ],
-    sources: [
-      { title: '签约流程｜番茄签约最全流程详解', link: 'https://fanqienovel.com/writer/zone/article/7198471813561581605' },
-      { title: '稿酬福利｜获得稿费前，你会经历哪些环节', link: 'https://fanqienovel.com/writer/zone/article/7399504381202137150' },
-      { title: '新人指引｜嗨！极具潜力的你有份新人宝典待查收哦', link: 'https://fanqienovel.com/writer/zone/article/7170705662714839070' },
-    ],
+    sources: sourcesFor('fq-neirong-hongxian'),
   },
   {
     id: 'fq-qianyue-liucheng',
@@ -85,7 +75,7 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
     defaultOn: false,
     summary: '签约申请、三关审核与合同的查阅要点',
     rules: [
-      '实名后单书字数达2万、5万、8万时各有一次签约申请机会；仅签约作品有推荐、打赏与稿费（2026）。',
+      '连载签约模式下，实名后单书字数达2万、5万、8万时各有一次签约申请机会；仅签约作品有推荐、打赏与稿费（2026）。',
       '签约分安全审核、签约评估、合同审核三关，评估通过后21天内须签约（2026；完本模式为7天）。',
       '签约手机号与银行卡的实名人须与账号一致；合同签署后不可修改，无正当理由不能单方解约（2026）。',
     ],
@@ -94,11 +84,7 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
       '合同里的手机号和银行卡实名人是否与账号一致？',
       '评估通过后是否已在时限内完成签约？',
     ],
-    sources: [
-      { title: '平台规则｜一文搞定签约常见问题，自此签约不迷路！', link: 'https://fanqienovel.com/writer/zone/article/7645150408599404606' },
-      { title: '签约流程｜番茄签约最全流程详解', link: 'https://fanqienovel.com/writer/zone/article/7198471813561581605' },
-      { title: '平台规则｜完本模式怎么签？几句口令记心间', link: 'https://fanqienovel.com/writer/zone/article/7712697924261511230' },
-    ],
+    sources: sourcesFor('fq-qianyue-liucheng'),
   },
   {
     id: 'fq-quanzhi-fuli',
@@ -118,10 +104,7 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
       '当月听读分成是否达到500元？',
       '最后几章是否已在月底前完成打卡？',
     ],
-    sources: [
-      { title: '稿酬福利｜平台稿费&福利内容大揭秘', link: 'https://fanqienovel.com/writer/zone/article/7632280421778079806' },
-      { title: '稿酬福利｜获得稿费前，你会经历哪些环节', link: 'https://fanqienovel.com/writer/zone/article/7399504381202137150' },
-    ],
+    sources: sourcesFor('fq-quanzhi-fuli'),
   },
   {
     id: 'fq-shuming-yunying',
@@ -141,35 +124,27 @@ export const PLATFORM_SKILLS: readonly WriterSkillModule[] = [
       '作品标签是否与内容相符？',
       '多书名实验结束后是否已在72小时内确认？',
     ],
-    sources: [
-      { title: '作品标签｜速进！作品标签最全讲解来啦！', link: 'https://fanqienovel.com/writer/zone/article/7617805652965982232' },
-      { title: '多书名实验丨「多书名实验」是什么？一站式教学，帮你轻松搞懂！', link: 'https://fanqienovel.com/writer/zone/article/7604697758464753688' },
-      { title: '社区推广｜安利作品有新招！番茄小说图文发帖功能上线！', link: 'https://fanqienovel.com/writer/zone/article/7603218998569746456' },
-    ],
+    sources: sourcesFor('fq-shuming-yunying'),
   },
   {
     id: 'fq-duanguishi-xingshi',
-    title: '短故事写法与签约',
+    title: '短故事结构与试读',
     tab: '平台宝典',
     genres: ['短故事'],
     stages: ['outline', 'chapter'],
     defaultOn: false,
-    summary: '短故事篇幅、签约门槛与试读节点的现行规则',
+    summary: '短故事的开头、转折与收尾。签约条件请核对当前后台。',
     rules: [
-      '短故事篇幅6000至8万字，1至3万字最佳，一篇写完，开头即抛出强冲突或钩子。',
+      '开头抛出具体冲突或钩子，篇幅集中在一次关键抉择。',
       '常用第一人称，中段用反转与情绪拉扯推进，结尾化解主要矛盾并回扣主题。',
-      '发布满6000字且审核合规即开放签约，正文至少3段，试读节点避开前30%段落与最后一段。',
-      '编辑器暂不支持分章节发布，建议用草稿箱存稿，完结后一次性发布。',
+      '试读段交代主角的困境，让读者知道继续阅读能看到什么。',
     ],
     checklist: [
-      '全文篇幅是否在6000字到8万字之间？',
-      '发布满6000字且审核合规后，是否已申请签约？',
-      '试读节点是否避开了前30%段落和最后一段？',
+      '全文篇幅是否符合当前投稿入口要求？',
+      '是否核对过当前签约入口的要求？',
+      '试读节点是否保留悬念并符合后台限制？',
       '开头是否已经抛出强冲突或悬念钩子？',
     ],
-    sources: [
-      { title: '创作类型｜你不知道的硬知识，原来在番茄还可以写这些！', link: 'https://fanqienovel.com/writer/zone/article/7213288199261519929' },
-      { title: '短故事发文签约保姆级教程', link: 'https://fanqienovel.com/writer/zone/article/7409917439607062553' },
-    ],
+    sources: sourcesFor('fq-duanguishi-xingshi'),
   },
 ];

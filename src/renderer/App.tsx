@@ -121,6 +121,7 @@ export function App(): ReactElement {
   const navItems = buildNavItems(workspace, writerBgStatus, videoBgStatus);
   const actions: TabActions = {
     handleProjectUpdated,
+    applyNewWorkspaceSnapshot,
     handleApplyProjectTitle,
     handleCreateProject,
     handleBookDeconstructed,

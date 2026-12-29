@@ -11,7 +11,7 @@ export const BLUEPRINT_GENRE_STYLE_MAP: Readonly<Record<FusionGenreFocus, readon
   'coder-isekai': ['穿书热更', '玩梗吐槽', '反差爽文'],
   xuanhuan: ['玄幻升级', '杀伐果断', '底牌反杀'],
   urban: ['都市脑洞', '打脸爽文', '快节奏'],
-  suspense: ['规则怪谈', '智斗破局', '强悬念'],
+  suspense: ['悬疑', '智斗破局', '强悬念'],
   history: ['权谋争霸', '信息差破局', '群像博弈'],
   scifi: ['规则异变', '数据化进化', '高能反转'],
   romance: ['双强拉扯', '反套路甜爽', '高能对白'],
@@ -19,6 +19,17 @@ export const BLUEPRINT_GENRE_STYLE_MAP: Readonly<Record<FusionGenreFocus, readon
 
 export function deriveStylesFromBlueprint(blueprint: FusionBlueprint): string[] {
   const bucket = new Set<string>();
+  // 题材独立于五个自选标签，不能因名额已满而丢失，也不把所有悬疑书指定成规则怪谈。
+  const genre = blueprint.genreApplied;
+  const labels: Partial<Record<FusionGenreFocus, string>> = {
+    'coder-isekai': '穿书', xuanhuan: '玄幻', urban: '都市', suspense: '悬疑',
+    history: '历史', scifi: '科幻', romance: '言情',
+  };
+  const genreLabel = genre && labels[genre];
+  const finish = (): string[] => {
+    const tags = Array.from(bucket).slice(0, 5);
+    return genreLabel && !tags.some((tag) => tag.includes(genreLabel)) ? [...tags, genreLabel] : tags;
+  };
   if (Array.isArray(blueprint.stylesApplied)) {
     for (const tag of blueprint.stylesApplied) {
       const cleaned = tag.trim();
@@ -26,7 +37,7 @@ export function deriveStylesFromBlueprint(blueprint: FusionBlueprint): string[] 
         bucket.add(cleaned);
       }
       if (bucket.size >= 5) {
-        return Array.from(bucket).slice(0, 5);
+        return finish();
       }
     }
   }
@@ -36,17 +47,7 @@ export function deriveStylesFromBlueprint(blueprint: FusionBlueprint): string[] 
   for (const tag of genreStyles) {
     bucket.add(tag);
   }
-  const topAngle = blueprint.recommendedTitles[0]?.angle?.trim() ?? '';
-  for (const piece of topAngle.split(/[+＋/、\s]+/)) {
-    const cleaned = piece.trim();
-    if (cleaned.length >= 2 && cleaned.length <= 10) {
-      bucket.add(cleaned);
-    }
-    if (bucket.size >= 5) {
-      break;
-    }
-  }
-  return Array.from(bucket).slice(0, 5);
+  return finish();
 }
 
 export function stripBlueprintSpecLabels(text: string): string {

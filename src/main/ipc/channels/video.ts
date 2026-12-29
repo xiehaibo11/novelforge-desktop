@@ -9,7 +9,7 @@ import type { ComfyUiConfig, ComfyUiHealthStatus, DramaEpisode, VideoPipelinePro
 import type { IpcHandlerDeps } from '../deps';
 import { registerChannel } from '../registerChannel';
 import { toSafeResult, validationError } from '../safeResult';
-import { parseDramaComposeRequest, parseDramaOneClickRequest, parseDramaRenderShotRequest, parseDramaStoryboardRequest } from '../validators/drama';
+import { isDramaEpisodePayload, parseDramaComposeRequest, parseDramaOneClickRequest, parseDramaRenderShotRequest, parseDramaStoryboardRequest } from '../validators/drama';
 import { parseComfyUiConfig } from '../validators/settings';
 
 export function registerVideoChannels(deps: IpcHandlerDeps): void {
@@ -66,12 +66,15 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
       if (rawProjectId !== undefined && typeof rawProjectId !== 'string') {
         return validationError('项目 ID 格式无效');
       }
+      if (!rawEpisodes.every(isDramaEpisodePayload)) {
+        return validationError('短剧分集列表包含无效分集结构');
+      }
       const targetProjectId =
         typeof rawProjectId === 'string' && rawProjectId.trim().length > 0
           ? rawProjectId.trim()
           : undefined;
       return toSafeResult(
-        () => storage.saveDramaEpisodes(rawEpisodes as DramaEpisode[], targetProjectId),
+        () => storage.saveDramaEpisodes(rawEpisodes, targetProjectId),
         'VIDEO_SAVE_EPISODES_ERROR',
       );
     },
@@ -125,24 +128,23 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
 
   registerChannel<string>(
     IPC_CHANNELS.VIDEO_OPEN_OUTPUT_DIR,
-    async (_event, rawDirPath) => {
-      const rootDir = path.resolve(videoDrama.getVideoStudioRootDir());
-      await fs.mkdir(rootDir, { recursive: true });
-      let targetDir = rootDir;
-      if (typeof rawDirPath === 'string' && rawDirPath.trim().length > 0) {
-        const resolved = path.resolve(rawDirPath.trim());
-        if (resolved === rootDir || resolved.startsWith(`${rootDir}${path.sep}`)) {
-          targetDir = resolved;
+    async (_event, rawDirPath) =>
+      toSafeResult(async () => {
+        const rootDir = path.resolve(videoDrama.getVideoStudioRootDir());
+        await fs.mkdir(rootDir, { recursive: true });
+        let targetDir = rootDir;
+        if (typeof rawDirPath === 'string' && rawDirPath.trim().length > 0) {
+          const resolved = path.resolve(rawDirPath.trim());
+          if (resolved === rootDir || resolved.startsWith(`${rootDir}${path.sep}`)) {
+            targetDir = resolved;
+          }
         }
-      }
-      return toSafeResult(async () => {
         const err = await shell.openPath(targetDir);
         if (err) {
           throw new Error(`无法打开短剧输出目录：${err}`);
         }
         return targetDir;
-      }, 'VIDEO_OPEN_DIR_ERROR');
-    },
+      }, 'VIDEO_OPEN_DIR_ERROR'),
   );
 
   registerChannel<{ fileName: string; content: string } | null>(

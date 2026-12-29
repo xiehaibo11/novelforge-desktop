@@ -89,9 +89,11 @@ export function useTitleUniquenessChecks({
               );
             } else if (simCount > 0) {
               onNotify(
-                `全网查重完成：${uniqCount} 个全网唯一，${simCount} 个高度相似可按需微调`,
+                `全网查重完成：${uniqCount} 个未见重名，${simCount} 个高度相似可按需微调`,
                 'info',
               );
+            } else if (uniqCount < res.data.length) {
+              onNotify(`有 ${res.data.length - uniqCount} 个书名待番茄复查`, 'info');
             } else {
               onNotify(`全网查重通过：全部 ${uniqCount} 个候选书名均未发现重名！`, 'success');
             }

@@ -1,8 +1,15 @@
 // IPC 入参校验：应用设置与 ComfyUI 配置。
 
-import type { AppSettings, AppearanceConfig, ComfyUiConfig, PublishApiConfig } from '../../../shared/types';
+import type {
+  AppSettings,
+  AppearanceConfig,
+  ComfyUiConfig,
+  PublishApiConfig,
+  SkillSettingsConfig,
+} from '../../../shared/types';
 import { ACCENT_COLORS, APP_THEMES, COMFY_PRESETS, DRAMA_ASPECTS, DRAMA_STYLES, LLM_PRESETS } from '../allowlists';
 import { isFiniteNumber, isOneOf, isRecord } from '../guards';
+import { parseSkillSettingsConfig } from './projectChat';
 import { parsePublishApiConfig } from './publish';
 
 export function parseAppSettings(raw: unknown): AppSettings | null {
@@ -76,6 +83,15 @@ export function parseAppSettings(raw: unknown): AppSettings | null {
     comfyui = parsedComfy;
   }
 
+  let skills: SkillSettingsConfig | undefined;
+  if (raw.skills !== undefined) {
+    const parsedSkills = parseSkillSettingsConfig(raw.skills);
+    if (!parsedSkills) {
+      return null;
+    }
+    skills = parsedSkills;
+  }
+
   return {
     llm: {
       providerPreset: llm.providerPreset,
@@ -100,6 +116,7 @@ export function parseAppSettings(raw: unknown): AppSettings | null {
     ...(appearance ? { appearance } : {}),
     ...(publishing ? { publishing } : {}),
     ...(comfyui ? { comfyui } : {}),
+    ...(skills ? { skills } : {}),
   };
 }
 

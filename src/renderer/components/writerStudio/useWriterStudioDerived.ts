@@ -19,18 +19,14 @@ export function useWriterStudioDerived(ctx: WriterStudioViewProps & WriterStudio
         draftContent !== activeChapter.content),
   );
 
-  const totalBookWords = useMemo(
-    () =>
-      chapters.reduce((sum, ch) => {
-        if (activeChapter && ch.id === activeChapter.id) {
-          return sum + countWords(draftContent);
-        }
-        return sum + countWords(ch.content);
-      }, 0),
-    [activeChapter, chapters, draftContent],
+  // 其余章节的字数只在章节列表变化时重算；打字时只数当前章，不随全书变长而变慢
+  const otherChaptersWords = useMemo(
+    () => chapters.reduce((sum, ch) => (ch.id === activeChapter?.id ? sum : sum + countWords(ch.content)), 0),
+    [activeChapter?.id, chapters],
   );
 
   const currentChapterWords = countWords(draftContent);
+  const totalBookWords = otherChaptersWords + (activeChapter ? currentChapterWords : 0);
   const targetPct = Math.min(100, Math.round((currentChapterWords / targetChapterWords) * 100));
   const chapterGoalReached = currentChapterWords >= Math.round(targetChapterWords * 0.9);
   const chapterBloated =

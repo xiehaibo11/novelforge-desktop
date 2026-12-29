@@ -9,7 +9,7 @@ export interface BookResultCardProps {
   readonly deconstructingIds: string[];
   readonly setActiveDirectoryBook: SetState<FanqieBook | null>;
   readonly setCompanionSeedBook: SetState<FanqieBook | null>;
-  readonly handleDeconstructBook: (book: FanqieBook) => Promise<void>;
+  readonly handleDeconstructBook: (book: FanqieBook) => Promise<unknown>;
   readonly deconstructedIdSet: Set<string>;
   readonly onJumpToFusion: () => void;
   readonly selectedBookIdSet: Set<string>;

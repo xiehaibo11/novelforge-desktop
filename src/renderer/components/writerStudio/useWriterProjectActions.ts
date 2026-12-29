@@ -1,13 +1,40 @@
+import { useState } from 'react';
 import type { LaunchFromBlueprintRequest } from '@shared/types';
 import type { WriterStudioShared, ChapterListActions, ProjectActions } from './writerStudioTypes';
+import { buildNextOutlineRequest } from './writerStudioHelpers';
 
 export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListActions): ProjectActions {
+  const [savingWriterSkills, setSavingWriterSkills] = useState<boolean>(false);
   const {
-    api, project, chapters, characters, foreshadows, onLaunchFromBlueprint, onResetProjectMemory, onSelectChapterId,
+    api, project, chapters, characters, foreshadows, onLaunchFromBlueprint, onResetProjectMemory, onSelectChapterId, onProjectUpdated,
     onNotify, isMountedRef, projectIdRef, useLlm, setShowLaunchModal, setLaunchingBp, setGeneratingNextOutline, activeChapter,
     premiseDraft, ledgerDraft, generatingMode, confirmingResetMemory, setConfirmingResetMemory, setResettingMemory, isDirty, buildUpdatedActiveChapter,
     persistChapterList, handleImportFromBlueprint,
   } = ctx;
+
+  async function handleSaveWriterSkills(
+    nextIds: string[] | undefined,
+    doneMessage: string,
+  ): Promise<void> {
+    const originId = project.id;
+    setSavingWriterSkills(true);
+    try {
+      const res = await api.updateProject({ writerSkillIds: nextIds ?? null }, originId);
+      if (!isMountedRef.current || projectIdRef.current !== originId) return;
+      if (res.ok) {
+        onProjectUpdated?.(res.data);
+        onNotify(doneMessage, 'success');
+      } else {
+        onNotify(`保存技能选择失败：${res.error.message}`, 'error');
+      }
+    } finally {
+      if (isMountedRef.current) setSavingWriterSkills(false);
+    }
+  }
+
+  function handleOpenExternalUrl(url: string): void {
+    void api.openExternalUrl(url);
+  }
   async function handleTriggerResetMemory(forceDirect = false): Promise<void> {
     if (!onResetProjectMemory) return;
     if (!forceDirect && chapters.length > 0 && !confirmingResetMemory) {
@@ -42,28 +69,18 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
         ? chapters.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
         : [...chapters];
       const nextNo = baseList.length + 1;
-      const res = await api.generateNextChapterOutline({
-        nextChapterNo: nextNo,
-        project: {
-          title: project.title,
-          premise: premiseDraft.trim() || project.premise,
-          goldenFinger: project.goldenFinger,
-          styles: project.styles,
-          writerSkillIds: project.writerSkillIds,
-        },
-        recentChapters: baseList.slice(-2).map((ch) => ({
-          chapterNo: ch.chapterNo,
-          title: ch.title,
-          outlineHook: ch.outlineHook,
-          outlineConflict: ch.outlineConflict,
-          outlinePayoff: ch.outlinePayoff,
-          content: ch.content.slice(-1000),
-        })),
-        characters,
-        openForeshadows: foreshadows.filter((f) => f.status === 'open'),
-        storyLedger: ledgerDraft,
-        useLlm,
-      });
+      const res = await api.generateNextChapterOutline(
+        buildNextOutlineRequest({
+          chapterNo: nextNo,
+          priorChapters: baseList,
+          project,
+          premise: premiseDraft,
+          characters,
+          foreshadows,
+          storyLedger: ledgerDraft,
+          useLlm,
+        }),
+      );
       if (!isMountedRef.current) return;
       if (res.ok) {
         const created = res.data.chapter;
@@ -116,6 +133,9 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
 
 
   return {
+    savingWriterSkills,
+    handleSaveWriterSkills,
+    handleOpenExternalUrl,
     handleTriggerResetMemory,
     handleGenerateNextOutline,
     handleConfirmBlueprintLaunch,

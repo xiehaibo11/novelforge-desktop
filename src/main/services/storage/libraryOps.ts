@@ -25,6 +25,7 @@ export async function saveSettings(ctx: StorageContext, settings: AppSettings): 
       ...settings,
       publishing: settings.publishing ?? diskSettings.publishing,
       comfyui: settings.comfyui ?? diskSettings.comfyui,
+      skills: settings.skills ?? diskSettings.skills,
     },
     ctx.secretCipher,
   );

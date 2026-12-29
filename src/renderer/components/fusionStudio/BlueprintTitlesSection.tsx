@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { isShortBookTitle, bookTitleBody, orderTitleIdeas } from '@shared/bookTitle';
 import { TitleUniquenessBadge } from '../TitleUniquenessBadge';
 import type { TitleReplacementState } from './useTitleReplacement';
 import type { TitleUniquenessState } from './useTitleUniquenessChecks';
@@ -26,7 +27,7 @@ export function BlueprintTitlesSection({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5 text-accent" />
-            推荐融书书名（全网查重防重复）
+            剧情短书名 · 优先 3–6 字
           </h3>
           {(() => {
             const reports = activeBlueprint.recommendedTitles
@@ -38,7 +39,7 @@ export function BlueprintTitlesSection({
             const dup = reports.filter((r) => r.status === 'duplicate').length;
             return (
               <span className="text-[11px] font-mono tabular-nums text-slate-400">
-                <span className="text-emerald-300 font-semibold">{uniq} 唯一</span>
+                <span className="text-emerald-300 font-semibold">{uniq} 未见重名</span>
                 {sim > 0 && (
                   <span className="text-amber-300 font-semibold ml-1.5">{sim} 相似</span>
                 )}
@@ -53,12 +54,12 @@ export function BlueprintTitlesSection({
         <div className="flex flex-wrap items-center gap-1.5">
           {activeBlueprint.recommendedTitles.some((idea) => {
             const rep = getReportForIdea(idea);
-            return rep && (rep.status === 'duplicate' || rep.status === 'similar');
+            return !isShortBookTitle(idea.title) || rep?.status === 'duplicate' || rep?.status === 'similar';
           }) && (
             <button
               type="button"
               onClick={() => void handleBatchReplaceConflicts()}
-              disabled={batchReplacing || checkingTitles}
+              disabled={batchReplacing || checkingTitles || replacingTitleId !== null}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 transition-colors disabled:opacity-50"
             >
               {batchReplacing ? (
@@ -66,7 +67,7 @@ export function BlueprintTitlesSection({
               ) : (
                 <RefreshCw className="w-3 h-3" />
               )}
-              一键替换冲突书名
+              {batchReplacing ? '重拟并查重中…' : '重拟长名和冲突书名'}
             </button>
           )}
 
@@ -78,7 +79,7 @@ export function BlueprintTitlesSection({
                 true,
               )
             }
-            disabled={checkingTitles}
+            disabled={checkingTitles || batchReplacing || !activeBlueprint.recommendedTitles.length}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-panel hover:bg-canvas text-cyber border border-cyber/35 transition-colors disabled:opacity-50"
           >
             {checkingTitles ? (
@@ -157,7 +158,10 @@ export function BlueprintTitlesSection({
       </div>
 
       <div className="space-y-2">
-        {activeBlueprint.recommendedTitles.map((idea) => {
+        {activeBlueprint.recommendedTitles.length === 0 && (
+          <p className="text-xs text-slate-400">暂无贴合剧情的可用短名，可在上方输入自己的书名查重。</p>
+        )}
+        {orderTitleIdeas(activeBlueprint.recommendedTitles, getReportForIdea).map((idea) => {
           const stripQuotes = (s: string): string => s.replace(/^《|》$/g, '').trim();
           const isCurrent = stripQuotes(idea.title) === stripQuotes(project.title);
           const report = getReportForIdea(idea);
@@ -185,7 +189,7 @@ export function BlueprintTitlesSection({
                     {idea.angle}
                   </span>
                   <span className="text-xs font-mono tabular-nums text-accent font-semibold">
-                    {idea.hookScore} 分
+                    {isShortBookTitle(idea.title) ? Array.from(bookTitleBody(idea.title)).length + ' 字' : '旧版候选'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400">{idea.reason}</p>
@@ -196,25 +200,23 @@ export function BlueprintTitlesSection({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {(isDuplicate || isSimilar) && (
-                  <button
-                    type="button"
-                    onClick={() => void handleReplaceConflictingTitle(idea)}
-                    disabled={isReplacing || batchReplacing}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
-                      isDuplicate
-                        ? 'bg-rose-500 hover:bg-rose-600 text-white'
-                        : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40'
-                    }`}
-                  >
-                    {isReplacing ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    )}
-                    {isReplacing ? '换名并查重…' : '换唯一新名'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void handleReplaceConflictingTitle(idea)}
+                  disabled={replacingTitleId !== null || batchReplacing || checkingTitles}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    isDuplicate
+                      ? 'bg-rose-500 hover:bg-rose-600 text-white'
+                      : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40'
+                  }`}
+                >
+                  {isReplacing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  )}
+                  {isReplacing ? '换名并查重…' : '按剧情换短名'}
+                </button>
 
                 {!isDuplicate && !isSimilar && (
                   <button
@@ -222,7 +224,7 @@ export function BlueprintTitlesSection({
                     onClick={() =>
                       void handleApplyRecommendedTitle(idea.id, idea.title)
                     }
-                    disabled={isCurrent || applyingTitleId === idea.id}
+                    disabled={isCurrent || applyingTitleId === idea.id || batchReplacing || isReplacing}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
                       isCurrent
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-default'

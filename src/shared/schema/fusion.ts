@@ -115,6 +115,13 @@ export interface FusionBlueprint {
   sourceBookTitles: string[];
   fusionMatrix?: FusionMatrixRow[];
   recommendedTitles: TitleIdea[];
+  /** 模型只交付部分设定时，记录可用于重拟书名的原始剧情，隔离后补的本地模板。 */
+  titleBasis?: {
+    logline: string;
+    worldRule: string;
+    goldenFinger: string;
+    goldenThreeChapters: ChapterBeat[];
+  };
   logline: string;
   worldRule: string;
   goldenFinger: string;

@@ -1,4 +1,5 @@
-// 番茄作家课堂「品类指南」技能：由子代理通读原文后用自己的话归纳，来源见各模块 sources；可直接手工修改
+// 番茄作家课堂「品类指南」技能：按主题提炼，来源见作家课堂目录
+import { sourcesFor } from './courses';
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
@@ -21,11 +22,7 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '前三章是否已经给出人物、矛盾和爽点？',
       '设定的触发条件是否在正文中交代清楚？',
     ],
-    sources: [
-      { title: '短故事改编风向标｜11月番茄短故事改编风向来袭！', link: 'https://fanqienovel.com/writer/zone/article/7712377602773614654' },
-      { title: 'IP改编｜一篇读懂IP改编，让你搞懂常识少走弯路！', link: 'https://fanqienovel.com/writer/zone/article/7613968305774133310' },
-      { title: '改编风向标｜什么样的作品更易被改编？', link: 'https://fanqienovel.com/writer/zone/article/7606553382794313790' },
-    ],
+    sources: sourcesFor('fq-duanju-adapt'),
   },
   {
     id: 'fq-laixin-kaipian',
@@ -47,11 +44,7 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '憋屈铺垫之后，爽点是否在下一章及时兑现？',
       '设定里是否有能形成信息差的具体点？',
     ],
-    sources: [
-      { title: '拉新攻略｜拉新向写作全攻略！从噱头到世界观一次性讲透！', link: 'https://fanqienovel.com/writer/zone/article/7617777647736586264' },
-      { title: '拉新攻略｜爆款新书怎么写？吃透这四点，直接抓住读者！', link: 'https://fanqienovel.com/writer/zone/article/7619170181129961534' },
-      { title: '拉新攻略｜开篇写对，拉新翻倍！专业编审团队教你做精修投放', link: 'https://fanqienovel.com/writer/zone/article/7621870475156668441' },
-    ],
+    sources: sourcesFor('fq-laixin-kaipian'),
   },
   {
     id: 'fq-short-blurb',
@@ -73,19 +66,13 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '导语承诺的看点，正文是否真的展开了？',
       '正文高潮是否兑现了书名许下的卖点？',
     ],
-    sources: [
-      { title: '短故事进阶指南：用亮眼导语，为好故事开场', link: 'https://fanqienovel.com/writer/zone/article/7707187325033267262' },
-      { title: '踩坑VS破局：这篇短故事避坑指南，真的有用！', link: 'https://fanqienovel.com/writer/zone/article/7699378104610865214' },
-      { title: '纠结短故事的书名、导语、封面？快来这里！我们帮你一站式解决', link: 'https://fanqienovel.com/writer/zone/article/7647356793537970238' },
-      { title: '品类拆解｜资深编辑教你快速掌握宫斗宅斗文写作方式', link: 'https://fanqienovel.com/writer/zone/article/7175166815314640956' },
-      { title: '第十五期短故事作家课堂—脑洞文写作避坑指南', link: 'https://fanqienovel.com/writer/zone/article/7624047712786202686' },
-    ],
+    sources: sourcesFor('fq-short-blurb'),
   },
   {
     id: 'fq-short-male-wit',
     title: '短故事·男频智斗',
     tab: '品类指南',
-    genres: ['都市', '历史', '短故事'],
+    genres: ['短故事', '男频', '智斗'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '男频短篇靠高智商主角和清醒反击制造爽感。',
@@ -100,16 +87,13 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '对手是否因自身利益冲突而自我暴露？',
       '结局的报应是否和前文铺垫对得上？',
     ],
-    sources: [
-      { title: '第二十五期短故事作家课堂—请收下这份热门男频类短故事创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7652285832664973374' },
-      { title: '5月改编风向标｜5月番茄短故事改编风向来啦！', link: 'https://fanqienovel.com/writer/zone/article/7644388408453759038' },
-    ],
+    sources: sourcesFor('fq-short-male-wit'),
   },
   {
     id: 'fq-short-overseas',
     title: '短故事·海外西方',
     tab: '品类指南',
-    genres: ['短故事'],
+    genres: ['短故事', '海外', '西方'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '西方背景短篇的开局节奏、常用梗与设定禁区。',
@@ -124,9 +108,7 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '设定是否全部贴合西方背景，没有东方元素混入？',
       '主角的反击是否比前期受压更有力？',
     ],
-    sources: [
-      { title: '被拒稿？海外短故事收稿到底要什么类型？请看这里！', link: 'https://fanqienovel.com/writer/zone/article/7649585888753631294' },
-    ],
+    sources: sourcesFor('fq-short-overseas'),
   },
   {
     id: 'fq-scifi-techtree',
@@ -147,11 +129,7 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '末世设定是否有一处明确区别于常见套路？',
       '书名是否点明了题材和最强吸引点？',
     ],
-    sources: [
-      { title: '品类拆解｜从科幻网文的科技树升级体系说起', link: 'https://fanqienovel.com/writer/zone/article/7180298334702141499' },
-      { title: '品类拆解｜新手友好的末世文写作技巧分享', link: 'https://fanqienovel.com/writer/zone/article/7181730354435194935' },
-      { title: '品类拆解｜科幻作品创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7025887140504403998' },
-    ],
+    sources: sourcesFor('fq-scifi-techtree'),
   },
   {
     id: 'fq-history-rules',
@@ -172,8 +150,6 @@ export const GENRE2_SKILLS: readonly WriterSkillModule[] = [
       '主角的作用是否仍在历史框架内合理？',
       '忠烈人物与反派的刻画是否符合基本价值判断？',
     ],
-    sources: [
-      { title: '品类拆解｜历史创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7025886867564265479' },
-    ],
+    sources: sourcesFor('fq-history-rules'),
   },
 ];

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { IPC_CHANNELS } from '../shared/ipc';
 import type { DesktopApi } from '../shared/ipc';
 import type {
+  ApplyProjectProposalRequest,
   AppSettings,
   ChapterGenerateRequest,
   ChapterItem,
@@ -20,6 +21,7 @@ import type {
   DramaRenderShotRequest,
   DramaStoryboardRequest,
   ExportFileRequest,
+  ExtractCustomSkillRequest,
   ExtractLedgerRequest,
   FanqieBatchRequest,
   FanqieFetchRequest,
@@ -31,13 +33,16 @@ import type {
   OpenCreatorPortalRequest,
   OpenReaderRequest,
   PlanSceneBeatsRequest,
+  ProjectChatPrefsPatch,
+  ProjectChatSendRequest,
+  ProjectChatStreamEvent,
+  ProjectCreationMode,
   ProjectPatch,
   PublishApiConfig,
   PublishBundleExportRequest,
   PublishChapterRequest,
   ReaderBounds,
   StoryLedger,
-  TitleGenerateRequest,
   TitleReplaceRequest,
   VideoPipelineProgressEvent,
   WriterProgressEvent,
@@ -88,8 +93,6 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_GENERATE_NEXT_OUTLINE, req),
   scanBookAiHealth: (customCliches?: string[]) =>
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_SCAN_BOOK_AI, customCliches),
-  generateTitles: (req: TitleGenerateRequest) =>
-    ipcRenderer.invoke(IPC_CHANNELS.TITLE_GENERATE, req),
   checkTitlesUniqueness: (titles: string[], forceRefresh?: boolean) =>
     ipcRenderer.invoke(IPC_CHANNELS.TITLE_CHECK_UNIQUENESS, titles, forceRefresh),
   replaceDuplicateTitle: (req: TitleReplaceRequest) =>
@@ -188,6 +191,32 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.VIDEO_OPEN_OUTPUT_DIR, dirPath),
   importComfyWorkflowJson: () => ipcRenderer.invoke(IPC_CHANNELS.VIDEO_IMPORT_WORKFLOW_JSON),
   launchLocalComfyUi: () => ipcRenderer.invoke(IPC_CHANNELS.VIDEO_LAUNCH_LOCAL_COMFY),
+  loadProjectChatSession: (projectId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CHAT_LOAD, projectId),
+  clearProjectChatSession: (projectId: string, creationMode?: ProjectCreationMode) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CHAT_CLEAR, projectId, creationMode),
+  updateProjectChatPrefs: (projectId: string, patch: ProjectChatPrefsPatch) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CHAT_UPDATE_PREFS, projectId, patch),
+  sendProjectChatMessage: (req: ProjectChatSendRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CHAT_SEND, req),
+  abortProjectChatMessage: (requestId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CHAT_ABORT, requestId),
+  onProjectChatStream: (listener: (event: ProjectChatStreamEvent) => void) => {
+    const wrapped = (
+      _ipcEvent: Electron.IpcRendererEvent,
+      payload: ProjectChatStreamEvent,
+    ): void => {
+      listener(payload);
+    };
+    ipcRenderer.on(IPC_CHANNELS.PROJECT_CHAT_STREAM, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.PROJECT_CHAT_STREAM, wrapped);
+    };
+  },
+  applyProjectProposal: (req: ApplyProjectProposalRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CHAT_APPLY_PROPOSAL, req),
+  extractCustomSkillFromNotes: (req: ExtractCustomSkillRequest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SKILLS_EXTRACT_CUSTOM, req),
 };
 
 contextBridge.exposeInMainWorld('desktopApi', desktopApi);

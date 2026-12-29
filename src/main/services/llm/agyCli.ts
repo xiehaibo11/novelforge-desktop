@@ -82,9 +82,6 @@ export function hasGoogleCloudProjectEnv(): boolean {
 
 export function resolveFasterAgyFallbackModel(model: string): string | null {
   const trimmed = model.trim();
-  if (!trimmed || trimmed === 'auto' || trimmed === 'default') {
-    return 'gemini-4-neon-low';
-  }
   if (/-(?:xhigh|high|medium)$/i.test(trimmed)) {
     return trimmed.replace(/-(?:xhigh|high|medium)$/i, '-low');
   }
@@ -102,14 +99,33 @@ export function isAgyTimeoutSignal(
   return /print\s+timeout|timed?\s*out/i.test(combinedErr);
 }
 
+/** 本次运行中已确认被官方下架的型号：后续调用直接用官方默认型号，不再每次白等一轮 CLI 启动 */
+const retiredModels = new Set<string>();
+
+function isInvalidModelSignal(
+  result: ExecResult,
+  parsed: ReturnType<typeof parseAgyJsonResponse>,
+): boolean {
+  const pattern = /invalid model selection/i;
+  return (
+    (parsed.ok && parsed.status === 'ERROR' && pattern.test(parsed.error ?? '')) ||
+    (result.code !== 0 && pattern.test(`${result.stderr}\n${result.stdout}`))
+  );
+}
+
+function hasExplicitModel(model: string): boolean {
+  return model.length > 0 && model !== 'auto' && model !== 'default';
+}
+
 export async function callAgyCli(
   binary: string,
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<string> {
-  const initialModel = config.model.trim();
-  const timeoutMs = resolveEffectiveTimeoutMs(config.timeoutMs, maxTokens, true, initialModel);
+  const configuredModel = config.model.trim();
+  const timeoutMs = resolveEffectiveTimeoutMs(config.timeoutMs, maxTokens, true, configuredModel);
   const systemText = messages
     .filter((m) => m.role === 'system' && m.content.trim().length > 0)
     .map((m) => m.content.trim())
@@ -125,6 +141,7 @@ export async function callAgyCli(
   const executeAgy = async (
     requestedModel: string,
     attemptTimeoutMs: number,
+    effort = 'low',
   ): Promise<ExecResult> => {
     const attemptTimeoutSec = Math.max(20, Math.ceil(attemptTimeoutMs / 1000));
     const args: string[] = [
@@ -134,65 +151,53 @@ export async function callAgyCli(
       '--print-timeout',
       `${attemptTimeoutSec}s`,
     ];
-    const hasExplicitModel =
-      requestedModel.length > 0 && requestedModel !== 'auto' && requestedModel !== 'default';
-    if (hasExplicitModel) {
+    if (hasExplicitModel(requestedModel)) {
       args.push('--model', requestedModel);
       // 仅当模型 ID 未自带档位后缀时才传 --effort low，避免 agy 报错 conflicts with --effort=low
       if (!/-(?:none|low|medium|high|xhigh|max)$/i.test(requestedModel)) {
         args.push('--effort', 'low');
       }
     } else {
-      args.push('--effort', 'low');
+      args.push('--effort', effort);
     }
     args.push(`--print=${combinedPrompt}`);
 
     return runCliProcess(binary, args, {
       timeoutMs: attemptTimeoutMs + 12000,
       stripEnvKeys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI'],
+      signal: options?.signal,
     });
   };
 
-  const fasterFallbackModel = resolveFasterAgyFallbackModel(initialModel);
-  const isHighTierModel = /-(?:xhigh|high)$/i.test(initialModel);
-  // 若用户选了 -high/-xhigh 深度思考档位，首轮限时最多 135 秒，超时立即无缝切至同系极速 -low 档位重试，避免白等且不掉回本地模板
-  const firstAttemptTimeoutMs =
-    isHighTierModel && fasterFallbackModel ? Math.min(timeoutMs, 135000) : timeoutMs;
+  // 用户选的思考档位（-high 等）：型号被下架改用官方默认型号时，档位保持不变
+  const tier = /-(low|medium|high|xhigh)$/i.exec(configuredModel)?.[1]?.toLowerCase() ?? 'low';
+  let model = retiredModels.has(configuredModel) ? 'auto' : configuredModel;
+  // 若用户选了 -high/-xhigh 深度思考档位，首轮限时最多 135 秒，超时立即切至极速 -low 档位重试，避免白等且不掉回本地模板
+  const firstAttemptTimeoutMs = /high$/.test(tier) ? Math.min(timeoutMs, 135000) : timeoutMs;
 
-  let result = await executeAgy(initialModel, firstAttemptTimeoutMs);
+  let result = await executeAgy(model, firstAttemptTimeoutMs, tier);
   let parsed = parseAgyJsonResponse(result.stdout);
 
-  if (
-    isAgyTimeoutSignal(result, parsed) &&
-    fasterFallbackModel &&
-    fasterFallbackModel !== initialModel
-  ) {
-    const retryTimeoutMs = Math.max(150000, timeoutMs);
-    result = await executeAgy(fasterFallbackModel, retryTimeoutMs);
+  if (hasExplicitModel(model) && isInvalidModelSignal(result, parsed)) {
+    // 官方会不定期下架整个型号系列；不写死替代型号，交给 agy 用它当前的默认型号
+    retiredModels.add(model);
+    model = 'auto';
+    result = await executeAgy(model, firstAttemptTimeoutMs, tier);
+    parsed = parseAgyJsonResponse(result.stdout);
+  }
+
+  if (isAgyTimeoutSignal(result, parsed) && tier !== 'low') {
+    result = await executeAgy(
+      resolveFasterAgyFallbackModel(model) ?? 'auto',
+      Math.max(150000, timeoutMs),
+    );
     parsed = parseAgyJsonResponse(result.stdout);
   }
 
   if (isAgyTimeoutSignal(result, parsed)) {
     throw new Error(
-      `Google / Antigravity 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}），建议在「主题与接口设置」将模型切换为更快的 gemini-4-neon-low 或 gemini-4-carbon-low`,
+      `Google / Antigravity 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}），建议在「主题与接口设置」将模型切换为 auto 或 -low 结尾的极速档位`,
     );
-  }
-
-  if (
-    initialModel.length > 0 &&
-    initialModel !== 'auto' &&
-    initialModel !== 'default' &&
-    ((parsed.ok && parsed.status === 'ERROR' && /invalid model selection/i.test(parsed.error ?? '')) ||
-      (result.code !== 0 && /invalid model selection/i.test(`${result.stderr}\n${result.stdout}`)))
-  ) {
-    // 兼容旧配置中残留的旧版 gemini-2.5/3.x 模型名：自动回退到极速默认模型重试一次
-    result = await executeAgy('gemini-4-neon-low', Math.max(150000, timeoutMs));
-    parsed = parseAgyJsonResponse(result.stdout);
-    if (isAgyTimeoutSignal(result, parsed)) {
-      throw new Error(
-        `Google / Antigravity 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}），建议切换为 gemini-4-neon-low`,
-      );
-    }
   }
 
   if (parsed.ok) {

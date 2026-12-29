@@ -4,6 +4,7 @@ import { createEmptyStoryLedger } from '../writerQualityHelpers';
 import type { StorageContext } from './types';
 import { buildStarterAssets } from './defaults';
 import { assetsFileName, normalizeProject } from './normalizers';
+import { projectChatFileName } from './projectChatOps';
 import { filePath, writeEnvelope } from './envelope';
 import { loadOrSeedProjectRegistry } from './loaders';
 import { assembleWorkspaceState, resolveProjectFromRegistry } from './workspace';
@@ -102,6 +103,7 @@ export async function deleteProject(ctx: StorageContext, projectId: string): Pro
       projects: remaining,
     }),
     fs.rm(filePath(ctx, assetsFileName(projectId)), { force: true }).catch(() => undefined),
+    fs.rm(filePath(ctx, projectChatFileName(projectId)), { force: true }).catch(() => undefined),
   ]);
   return assembleWorkspaceState(ctx);
 }

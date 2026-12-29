@@ -18,7 +18,7 @@ export function LaunchNovelFooter({ launching, checkingTitle, titleCheckError, t
     <div className="px-5 py-3.5 border-t border-border bg-panel/70 flex flex-wrap items-center justify-between gap-3">
       {titleCheckError ? (
         <span className="text-[11px] text-rose-300 flex-1 min-w-[240px]">
-          {titleCheckError}。可在融书台点「换唯一新名」，或在上方改一个书名再试。
+          {titleCheckError}。可在融书台点「按剧情换短名」，或在上方改一个书名再试。
         </span>
       ) : titleCheckNote ? (
         <span className="text-[11px] text-amber-300 flex-1 min-w-[240px]">

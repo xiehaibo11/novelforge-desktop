@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { Loader2, Save } from 'lucide-react';
+import { useMountedRef } from '@renderer/hooks/useMountedRef';
 import {
   DEFAULT_FANQIE_CATEGORY_URL,
   DEFAULT_FANQIE_RANKING_URL,
@@ -21,11 +22,13 @@ import { AppearanceSection } from './settings/AppearanceSection';
 import { DataStorageSection } from './settings/DataStorageSection';
 import { FanqieSection } from './settings/FanqieSection';
 import { LlmSection } from './settings/LlmSection';
+import { SkillsSection } from './settings/SkillsSection';
 import { isCliPreset } from './settings/settingsHelpers';
 import { useDataDirActions } from './settings/useDataDirActions';
 import { useCliAuth } from './settings/useCliAuth';
 import { useConnectionTest, useSettingsSave } from './settings/useSettingsActions';
 import { useSettingsDraft } from './settings/useSettingsDraft';
+import { useSkillSettingsActions } from './settings/useSkillSettingsActions';
 
 export interface SettingsViewProps {
   api: DesktopApi;
@@ -44,10 +47,18 @@ export function SettingsView({
   onQuickAppearanceChange,
   onNotify,
 }: SettingsViewProps): ReactElement {
-  const isMountedRef = useRef<boolean>(true);
+  const isMountedRef = useMountedRef();
   const { cliAuthMap, cliAuthLoading, cliLoggingIn, refreshCliAuth, handleCliLogin, handleCliLogout } =
     useCliAuth(api, isMountedRef, onNotify);
   const { draft, setDraft, isDirty } = useSettingsDraft(settings);
+  const skillCtrl = useSkillSettingsActions({
+    api,
+    isMountedRef,
+    draft,
+    setDraft,
+    onSettingsSaved,
+    onNotify,
+  });
   const [showApiKey, setShowApiKey] = useState<boolean>(false);
   const { testing, testResult, setTestResult, handleTestConnection } = useConnectionTest(
     api,
@@ -173,7 +184,10 @@ export function SettingsView({
         handleSaveSettings={handleSaveSettings}
       />
 
-      {/* Section 2: Fanqie API Scraping Config */}
+      {/* Section 2: Creator Skills & Custom Skill Rules */}
+      <SkillsSection ctrl={skillCtrl} onNotify={onNotify} />
+
+      {/* Section 3: Fanqie API Scraping Config */}
       <FanqieSection
         draft={draft}
         setDraft={setDraft}

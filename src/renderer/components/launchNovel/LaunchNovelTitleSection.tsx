@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { BookOpen, Check } from 'lucide-react';
 import type { FusionBlueprint, TitleUniquenessReport } from '@shared/types';
+import { bookTitleBody, orderTitleIdeas } from '@shared/bookTitle';
 import { TitleUniquenessBadge } from '../TitleUniquenessBadge';
 
 export interface LaunchNovelTitleSectionProps {
@@ -19,7 +20,7 @@ export function LaunchNovelTitleSection({ blueprint, chosenTitle, setChosenTitle
           className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"
         >
           <BookOpen className="w-3.5 h-3.5 text-accent" />
-          1. 选定新书书名（已优先选中全网唯一书名，可点选或直接修改）
+          1. 选定新书书名（可点选或直接修改，立项前重新查重）
         </label>
       </div>
 
@@ -34,7 +35,7 @@ export function LaunchNovelTitleSection({ blueprint, chosenTitle, setChosenTitle
 
       {blueprint.recommendedTitles.length > 0 && (
         <div className="grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto pr-1">
-          {blueprint.recommendedTitles.map((idea) => {
+          {orderTitleIdeas(blueprint.recommendedTitles, (t) => titleReports?.[t.title.trim()] ?? t.uniqueness).map((idea) => {
             const selected = chosenTitle.trim() === idea.title.trim();
             return (
               <button
@@ -66,7 +67,7 @@ export function LaunchNovelTitleSection({ blueprint, chosenTitle, setChosenTitle
                     report={titleReports?.[idea.title.trim()] ?? idea.uniqueness}
                   />
                   <span className="text-[11px] font-mono text-accent font-semibold">
-                    {idea.hookScore}分
+                    {Array.from(bookTitleBody(idea.title)).length} 字
                   </span>
                 </div>
               </button>

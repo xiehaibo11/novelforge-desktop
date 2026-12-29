@@ -1,5 +1,5 @@
 // 项目默认值：应用名称、风格标签、示例草稿、默认项目与预设选题。
-import type { NovelProject, TitleIdea } from '../types';
+import type { NovelProject } from '../types';
 
 export const APP_DISPLAY_NAME = '穿书热更工坊';
 export const APP_ENGLISH_NAME = 'NovelForge Desktop';
@@ -45,41 +45,3 @@ export const DEFAULT_PROJECT: NovelProject = {
   draftText: DEFAULT_SAMPLE_DRAFT,
   updatedAt: '2026-12-15T00:00:00.000Z',
 };
-
-export const PRESET_TITLE_IDEAS: TitleIdea[] = [
-  {
-    id: 'preset-1',
-    title: '《穿进自己写的屎山网文，我反手给天道提了PR》',
-    angle: '硬核程序员梗 + 番茄反差爆款',
-    hookScore: 96,
-    reason: '“屎山网文”+“给天道提PR”自带强视觉笑点，精准戳中程序员与爽文双受众。',
-  },
-  {
-    id: 'preset-2',
-    title: '《让你写网文，没让你拿代码重构修仙界！》',
-    angle: '番茄高点击经典句式',
-    hookScore: 94,
-    reason: '“让你XX，没让你XX”句式在番茄男频脑洞榜点击率极高，幽默感与爽点一眼可见。',
-  },
-  {
-    id: 'preset-3',
-    title: '《什么？我写的草稿没加注释，现在满世界都是Bug？》',
-    angle: '强吐槽对话流',
-    hookScore: 92,
-    reason: '自问自答式吐槽标题，强对话玩梗气质，天然筛选爱看轻喜剧的读者。',
-  },
-  {
-    id: 'preset-4',
-    title: '《天道报错404？别慌，我连源码都穿进来了》',
-    angle: '极客爽文 + 降维打击',
-    hookScore: 91,
-    reason: '404报错梗大众都懂，后半句“源码在手”直接给足主角无敌爽感预期。',
-  },
-  {
-    id: 'preset-5',
-    title: '《穿书后，我靠给魔尊修Bug成了幕后大佬》',
-    angle: '迪化反差 + 幕后流',
-    hookScore: 89,
-    reason: '反派魔尊遇上程序员主角，极易制造高频搞笑对话和跨频道脑补爽点。',
-  },
-];

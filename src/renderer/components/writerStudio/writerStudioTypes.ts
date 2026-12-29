@@ -1,7 +1,8 @@
 import type { RefObject, Dispatch, SetStateAction } from 'react';
-import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, StoryLedger, WriterFusionDna, WriterProgressEvent } from '@shared/types';
+import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, SkillSettingsConfig, StoryLedger, WriterFusionDna, WriterProgressEvent } from '@shared/types';
 import type { DesktopApi } from '@shared/ipc';
 import type { BibleTab } from './constants';
+import type { OutlineFields, OutlineProposal, OutlineReviewState } from './useOutlineReview';
 
 export interface WriterStudioViewProps {
   api: DesktopApi;
@@ -30,6 +31,10 @@ export interface WriterStudioViewProps {
   onSendChapterToDeAi: (chapter: ChapterItem) => void;
   onJumpToVideoDrama?: (chapterId: string) => void;
   onJumpToPublish?: () => void;
+  /** 打开发布中心里内嵌的官方作家后台（签约体检后去申请签约） */
+  onOpenCreatorPortal?: () => void;
+  skillSettings?: SkillSettingsConfig;
+  onJumpToSkillSettings?: () => void;
   onGeneratingStateChange?: (info: { active: boolean; label: string } | null) => void;
   onNotify: (message: string, level?: 'success' | 'info' | 'error') => void;
 }
@@ -200,7 +205,7 @@ export interface ChapterListActions {
 export interface LedgerActions {
   readonly handleLedgerDraftChange: (next: StoryLedger) => void;
   readonly autoSyncCastAndLedger: (savedChapter: ChapterItem, originProjectId: string) => Promise<void>;
-  readonly handleExtractLedger: () => Promise<void>;
+  readonly handleExtractLedger: () => Promise<ChapterItem[] | null>;
 }
 
 export interface QualityActions {
@@ -211,9 +216,17 @@ export interface QualityActions {
 
 export interface GenerateActions {
   readonly handleGenerate: (action: 'expand' | 'fill' | 'continue', chapterOverride?: ChapterItem, targetWordsOverride?: number, ledgerOverride?: StoryLedger) => Promise<void>;
+  readonly handleWriteNextChapter: () => Promise<void>;
+  readonly outlineReview: OutlineReviewState | null;
+  readonly requestOutlineProposal: () => Promise<OutlineProposal>;
+  readonly closeOutlineReview: () => void;
+  readonly handleConfirmOutline: (fields: OutlineFields, startWriting: boolean) => Promise<void>;
 }
 
 export interface ProjectActions {
+  readonly savingWriterSkills: boolean;
+  readonly handleSaveWriterSkills: (nextIds: string[] | undefined, doneMessage: string) => Promise<void>;
+  readonly handleOpenExternalUrl: (url: string) => void;
   readonly handleTriggerResetMemory: (forceDirect?: boolean) => Promise<void>;
   readonly handleGenerateNextOutline: () => Promise<void>;
   readonly handleConfirmBlueprintLaunch: (req: LaunchFromBlueprintRequest, autoStartWrite: boolean) => Promise<void>;

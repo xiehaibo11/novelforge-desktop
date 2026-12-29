@@ -109,6 +109,7 @@ export function toPersistedSettings(ctx: StorageContext, settings: AppSettings, 
       authToken: auth.slot.plain,
       ...(auth.slot.encrypted ? { authTokenEncrypted: auth.slot.encrypted } : {}),
     },
+    ...(settings.skills ? { skills: settings.skills } : {}),
   };
   return {
     persisted,

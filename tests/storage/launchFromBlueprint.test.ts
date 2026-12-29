@@ -49,6 +49,26 @@ describe('launchFromBlueprint 样稿与覆盖保护', () => {
     return dir;
   }
 
+  it('旧蓝图查看时显示剧情短名，原记录保持不变，立项仍尊重作者手填名', async () => {
+    const dir = await newDir();
+    const storage = new StorageService(dir);
+    const bp = makeBlueprint('historical');
+    bp.logline = '海边的守塔人独自守护灯塔。';
+    bp.recommendedTitles[0].id = 'title-llm-123-1';
+    bp.recommendedTitles[0].title = '开局继承破灯塔，反手逆袭成首富';
+    await storage.addFusionBlueprint(bp);
+    const historyFile = path.join(dir, 'fusion-history.json');
+    const initial = await fs.readFile(historyFile, 'utf8');
+    const view = await storage.loadWorkspace();
+    expect(view.fusionHistory[0].recommendedTitles[0].title).toBe('《守灯人》');
+    expect(await fs.readFile(historyFile, 'utf8')).toBe(initial);
+    const created = await storage.launchFromBlueprint({
+      blueprintId: bp.id, mode: 'new-project', chosenTitle: '十月来信',
+    });
+    expect(created.project.title).toBe('《十月来信》');
+    expect(await fs.readFile(historyFile, 'utf8')).toBe(initial);
+  });
+
   it('U1：新开书第 1 章只保留细纲，不填入融书样稿，文风样稿仍保留在 storyLedger', async () => {
     const storage = new StorageService(await newDir());
     await storage.addFusionBlueprint(makeBlueprint('bp-u1'));

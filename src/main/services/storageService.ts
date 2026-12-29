@@ -10,11 +10,14 @@ import type {
   FusionBlueprint,
   LaunchFromBlueprintRequest,
   NovelProject,
+  ProjectChatSession,
+  ProjectCreationMode,
   ProjectPatch,
   StoryLedger,
   WorkspaceState,
 } from '../../shared/types';
 import type { SecretCipher, StorageContext } from './storage/types';
+import { loadFusionHistory } from './storage/loaders';
 import { loadWorkspace } from './storage/workspace';
 import {
   createProject,
@@ -50,6 +53,13 @@ import {
   saveSettings,
 } from './storage/libraryOps';
 import { launchFromBlueprint } from './storage/launchFromBlueprint';
+import {
+  clearProjectChatSession,
+  loadProjectChatSession,
+  saveProjectChatSession,
+  updateProjectChatPrefs,
+  type ProjectChatPrefsPatch,
+} from './storage/projectChatOps';
 
 export type { SecretCipher } from './storage/types';
 export { writeJsonAtomic } from './storage/envelope';
@@ -170,6 +180,10 @@ export class StorageService {
     return this.enqueue(() => clearDeconstructedBooks(this.ctx));
   }
 
+  public async getFusionBlueprint(id: string): Promise<FusionBlueprint | undefined> {
+    return this.enqueue(async () => (await loadFusionHistory(this.ctx)).find((bp) => bp.id === id));
+  }
+
   public async addFusionBlueprint(blueprint: FusionBlueprint): Promise<FusionBlueprint[]> {
     return this.enqueue(() => addFusionBlueprint(this.ctx, blueprint));
   }
@@ -202,5 +216,27 @@ export class StorageService {
 
   public async launchFromBlueprint(req: LaunchFromBlueprintRequest): Promise<WorkspaceState> {
     return this.enqueue(() => launchFromBlueprint(this.ctx, req));
+  }
+
+  public async loadProjectChatSession(projectId: string): Promise<ProjectChatSession> {
+    return this.enqueue(() => loadProjectChatSession(this.ctx, projectId));
+  }
+
+  public async saveProjectChatSession(session: ProjectChatSession): Promise<ProjectChatSession> {
+    return this.enqueue(() => saveProjectChatSession(this.ctx, session));
+  }
+
+  public async clearProjectChatSession(
+    projectId: string,
+    creationMode?: ProjectCreationMode,
+  ): Promise<ProjectChatSession> {
+    return this.enqueue(() => clearProjectChatSession(this.ctx, projectId, creationMode));
+  }
+
+  public async updateProjectChatPrefs(
+    projectId: string,
+    patch: ProjectChatPrefsPatch,
+  ): Promise<ProjectChatSession> {
+    return this.enqueue(() => updateProjectChatPrefs(this.ctx, projectId, patch));
   }
 }

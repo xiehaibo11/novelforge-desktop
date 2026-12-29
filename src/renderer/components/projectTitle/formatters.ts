@@ -1,18 +1,9 @@
-import type { NovelProject, TitleIdea } from '@shared/types';
+import type { NovelProject } from '@shared/types';
 import { PLATFORM_OPTIONS } from './constants';
 
-export function formatProjectMarkdown(project: NovelProject, titleIdeas: TitleIdea[]): string {
+export function formatProjectMarkdown(project: NovelProject): string {
   const platformLabel =
     PLATFORM_OPTIONS.find((item) => item.value === project.targetPlatform)?.label ?? project.targetPlatform;
-  const candidateLines =
-    titleIdeas.length > 0
-      ? titleIdeas
-          .map(
-            (idea, index) =>
-              `${index + 1}. **${idea.title}**（吸睛度 ${idea.hookScore}/100 · ${idea.angle}）\n   - 推荐理由：${idea.reason}`
-          )
-          .join('\n')
-      : '暂无候选书名';
 
   return [
     `# ${project.title}`,
@@ -28,9 +19,6 @@ export function formatProjectMarkdown(project: NovelProject, titleIdeas: TitleId
     '',
     '## 核心金手指',
     project.goldenFinger,
-    '',
-    '## 爆款候选书名',
-    candidateLines,
     '',
   ].join('\n');
 }

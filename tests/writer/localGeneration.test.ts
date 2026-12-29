@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROJECT, DEFAULT_SETTINGS } from '@shared/constants';
 import { DeAiService } from '../../src/main/services/deAiService';
 import { WriterService } from '../../src/main/services/writerService';
-import { createUnconfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHADOWS } from './fixtures';
+import { createConfiguredLlm, createUnconfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHADOWS } from './fixtures';
 
 describe('WriterService 本地创作与续写', () => {
   const tempDirs: string[] = [];
@@ -14,6 +14,24 @@ describe('WriterService 本地创作与续写', () => {
     for (const dir of tempDirs.splice(0)) {
       await fs.rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it('本地开篇不把写作指令、题材说明或半截梗概抄进正文', async () => {
+    const deAi = new DeAiService(async () => createUnconfiguredLlm());
+    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const { text } = await writer.generateChapterText({
+      mode: 'expand',
+      chapter: { ...SAMPLE_CHAPTER, outlineHook: '300字内切入主角迫在眉睫的困境与身份反差' },
+      project: {
+        ...DEFAULT_PROJECT,
+        premise: `都市甜宠文，女主是护士。主角当场提出自己的条件。${'这一句很长'.repeat(30)}。`,
+      },
+      characters: SAMPLE_CHARACTERS,
+      openForeshadows: [],
+      useLlm: false,
+    });
+    expect(text).toContain('林默当场提出自己的条件。');
+    expect(text).not.toMatch(/300字内|甜宠文|这一句很长/);
   });
 
   it('expands a chapter outline locally weaving character cards and open foreshadows, and supports all 4 continuation directions', async () => {
@@ -79,6 +97,34 @@ describe('WriterService 本地创作与续写', () => {
     expect(nextOutline.chapter.chapterNo).toBe(4);
     expect(nextOutline.chapter.title).toContain('第4章');
     expect(nextOutline.chapter.outlineHook.length).toBeGreaterThan(10);
+  });
+
+  it('LLM 续推细纲：纠正序号并带回「为什么这样安排」', async () => {
+    const deAi = new DeAiService(async () => createConfiguredLlm());
+    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const reply = {
+      title: '第五章 四篆上门抄家',
+      outlineHook: '钩子',
+      outlineConflict: '冲突',
+      outlinePayoff: '爽点',
+      memeLine: '金句',
+      why: { title: '点出上门抄家的看点', hook: '接住上一章炸坊的余波', conflict: '对手升级', payoff: '反敲一笔' },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }), { status: 200 })),
+    );
+    const res = await writer.generateNextChapterOutline({
+      nextChapterNo: 4,
+      project: DEFAULT_PROJECT,
+      recentChapters: [SAMPLE_CHAPTER],
+      characters: SAMPLE_CHARACTERS,
+      openForeshadows: SAMPLE_FORESHADOWS,
+      useLlm: true,
+    });
+    expect(res.modeUsed).toBe('llm');
+    expect(res.chapter.title).toBe('第4章：四篆上门抄家');
+    expect(res.rationale?.hook).toBe('接住上一章炸坊的余波');
   });
 
   it('injects deconstructed/fused book DNA and custom instruction into fusion-auto continuation', async () => {

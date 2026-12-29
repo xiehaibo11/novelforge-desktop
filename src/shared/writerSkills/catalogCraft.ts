@@ -1,4 +1,5 @@
-// 番茄作家课堂「写作技巧」技能：由子代理通读原文后用自己的话归纳，来源见各模块 sources；可直接手工修改
+// 番茄作家课堂「写作技巧」技能：按主题提炼，来源见作家课堂目录
+import { sourcesFor } from './courses';
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
@@ -7,8 +8,8 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
     title: '改文自检与修改边界',
     tab: '写作技巧',
     genres: [],
-    stages: ['outline', 'review'],
-    defaultOn: false,
+    stages: ['review'],
+    defaultOn: true,
     summary: '改文前先看数据定位问题章节，只动局部，别让改动拆垮后文。',
     rules: [
       '先看章节读完率与追读曲线定位问题，再决定从哪一章开始改。',
@@ -21,11 +22,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '改动处的人物行为是否仍符合他之前的人设？',
       '改完的章节是否仍有可读的内容和章末钩子？',
     ],
-    sources: [
-      { title: '高效改文｜作品越改越乱？学会自检，稳住节奏与大纲！', link: 'https://fanqienovel.com/writer/zone/article/7626657964257968153' },
-      { title: '高效改文｜单章到底怎么改？节奏快慢如何调？一次讲透！', link: 'https://fanqienovel.com/writer/zone/article/7626644363652644889' },
-      { title: '编辑说 | 崩文、差评、视角混乱！编辑教你如何解决！', link: 'https://fanqienovel.com/writer/zone/article/7579836380545564734' },
-    ],
+    sources: sourcesFor('fq-revision-check'),
   },
   {
     id: 'fq-transition-pacing',
@@ -33,7 +30,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
     tab: '写作技巧',
     genres: [],
     stages: ['outline', 'chapter', 'review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '过渡章埋新期待，高潮与日常交替，卡文先复盘大纲',
     rules: [
       '过渡段落埋下一段的悬念、对手动向或信息差，不只写主角从A走到B。',
@@ -47,13 +44,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '最近几章有没有可以删掉的与主线无关的段落？',
       '卡文时是否已经复盘过大纲与细纲？',
     ],
-    sources: [
-      { title: '高效改文｜写好过渡章，优化剧情冲突，学会高效改文！', link: 'https://fanqienovel.com/writer/zone/article/7633339641977897022' },
-      { title: '稳定更新｜拒绝流水账！从情节到节奏，多维度丰富小说内容', link: 'https://fanqienovel.com/writer/zone/article/7625862983972831257' },
-      { title: '稳定更新｜告别卡文！四步突破十万字大关', link: 'https://fanqienovel.com/writer/zone/article/7441438066205523993' },
-      { title: '稳定更新｜如何把握百万长篇', link: 'https://fanqienovel.com/writer/zone/article/7449229727572688920' },
-      { title: '高效改文｜单章到底怎么改？节奏快慢如何调？一次讲透！', link: 'https://fanqienovel.com/writer/zone/article/7626644363652644889' },
-    ],
+    sources: sourcesFor('fq-transition-pacing'),
   },
   {
     id: 'fq-hook-craft',
@@ -61,10 +52,10 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
     tab: '写作技巧',
     genres: [],
     stages: ['outline', 'chapter'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '每章结尾留悬念，前面埋的伏笔要在后文按时揭开。',
     rules: [
-      '每章结尾留一个让人想翻页的钩子，可以是反转、未说完的话或即将到来的危机。',
+      '非终章可用反转、未说完的话或即将到来的危机收尾，终章兑现承诺。',
       '开头几页就抛出冲突或反差，背景设定放到后面慢慢补充。',
       '伏笔每隔几万字揭开一个，揭开的同时再埋下新的，形成循环。',
       '节奏放缓的段落用章末钩子兜住读者，不要靠注水拖时间。',
@@ -74,11 +65,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '前面埋下的伏笔是否已有回收安排？',
       '开头几页是否已经抛出了冲突或反差？',
     ],
-    sources: [
-      { title: '剧情设计｜如何稳定剧情，让读者追更不停？', link: 'https://fanqienovel.com/writer/zone/article/7605818896267870270' },
-      { title: '稳定更新｜如何稳住剧情节奏', link: 'https://fanqienovel.com/writer/zone/article/7448929829954535448' },
-      { title: '稳定更新｜如何把握百万长篇', link: 'https://fanqienovel.com/writer/zone/article/7449229727572688920' },
-    ],
+    sources: sourcesFor('fq-hook-craft'),
   },
   {
     id: 'fq-timeline-design',
@@ -86,7 +73,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
     tab: '写作技巧',
     genres: [],
     stages: ['outline'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '时间线决定故事展开方式，选对结构能让情节更丰满。',
     rules: [
       '动笔前先确定时间线形式，如顺叙、从中段切入、读档回溯、循环或多线并行。',
@@ -99,10 +86,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '每次循环或回溯后，是否产生了可见的新结果？',
       '读者能否分清当前正处在哪条时间线？',
     ],
-    sources: [
-      { title: '金番讲写作：五类时间线设定（下）', link: 'https://fanqienovel.com/writer/zone/article/7472313971396050968' },
-      { title: '金番讲写作：五类时间线设定（上）', link: 'https://fanqienovel.com/writer/zone/article/7472313044039630872' },
-    ],
+    sources: sourcesFor('fq-timeline-design'),
   },
   {
     id: 'fq-character-depth',
@@ -123,19 +107,13 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '配角是否有一个让读者记住的鲜明特征？',
       '人物的成长是否有足够的事件作为转折？',
     ],
-    sources: [
-      { title: '人物塑造｜人物立不住？4个技巧，让你笔下的人物自带“活人感”', link: 'https://fanqienovel.com/writer/zone/article/7612544314719076376' },
-      { title: '人物塑造｜从模型搭建到记忆点强化', link: 'https://fanqienovel.com/writer/zone/article/7496817783338958872' },
-      { title: '人物塑造｜用反差标签法打造鲜活角色团', link: 'https://fanqienovel.com/writer/zone/article/7506141476644978712' },
-      { title: '人物塑造｜论人气作品如何进行人物塑造', link: 'https://fanqienovel.com/writer/zone/article/7204034049722023991' },
-      { title: '大神答疑｜对写出来的内容不满意？五步让作品质感飙升！', link: 'https://fanqienovel.com/writer/zone/article/7573573268783775768' },
-    ],
+    sources: sourcesFor('fq-character-depth'),
   },
   {
     id: 'fq-cp-consistency',
     title: 'CP冲突与人设不崩',
     tab: '写作技巧',
-    genres: [],
+    genres: ['言情', '双强', '感情线', '甜宠', 'CP'],
     stages: ['outline', 'review'],
     defaultOn: false,
     summary: 'CP要有天然冲突加专属吸引，人设靠行为底层逻辑守住。',
@@ -150,17 +128,15 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '角色这次的行为是否违背了他的底层逻辑？',
       '配角的敌意是否只出现在对立的场合？',
     ],
-    sources: [
-      { title: '人物塑造｜CP塑造与避免人设崩塌的方法', link: 'https://fanqienovel.com/writer/zone/article/7502291494963773502' },
-    ],
+    sources: sourcesFor('fq-cp-consistency'),
   },
   {
     id: 'fq-emotion-immersion',
     title: '情绪传递与代入感',
     tab: '写作技巧',
     genres: [],
-    stages: ['chapter', 'review'],
-    defaultOn: false,
+    stages: ['chapter', 'review', 'polish'],
+    defaultOn: true,
     summary: '用动作和反应写情绪，靠开篇冲突与认同感拉住读者。',
     rules: [
       '写情绪时写角色的动作、神态和身体反应，少用愤怒、悲伤这类结论式词语。',
@@ -173,10 +149,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '情绪是否在事件之后向周围人递进了一步？',
       '转折词在这一段里是否用得过密？',
     ],
-    sources: [
-      { title: '代入感设计｜塑造代入感的六大核心技巧', link: 'https://fanqienovel.com/writer/zone/article/7514519759442935832' },
-      { title: '大神答疑｜传统玄幻遇冷？本篇答疑带你找到新出路！', link: 'https://fanqienovel.com/writer/zone/article/7566163064727289918' },
-    ],
+    sources: sourcesFor('fq-emotion-immersion'),
   },
   {
     id: 'fq-event-structure',
@@ -184,7 +157,7 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
     tab: '写作技巧',
     genres: [],
     stages: ['outline', 'chapter'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '每个副本或事件都要有前因、高潮和收获，打斗要为情绪服务。',
     rules: [
       '设计事件时先定高潮和结局，再倒推铺垫，并让下一事件的开头嵌进上一事件的中段。',
@@ -197,22 +170,20 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '这场打斗是否带来了情绪或剧情上的改变？',
       '高潮过后，是否留下了新的收获或钩子？',
     ],
-    sources: [
-      { title: '副本设计｜如何打造吸睛副本', link: 'https://fanqienovel.com/writer/zone/article/7517213257795387416' },
-      { title: '开书准备｜写在落笔前，如何构思一本男频网文小说', link: 'https://fanqienovel.com/writer/zone/article/7226296687315124284' },
-    ],
+    sources: sourcesFor('fq-event-structure'),
   },
   {
     id: 'fq-topic-title-packaging',
+    openingOnly: true,
     title: '选题书名与包装',
     tab: '写作技巧',
     genres: [],
-    stages: [],
-    defaultOn: false,
-    summary: '选题、书名与包装的通用思路，供作者查阅，不进提示词。',
+    stages: ['outline'],
+    defaultOn: true,
+    summary: '开书前核对题材、书名与核心看点，避免宣传与正文脱节。',
     rules: [
       '选题优先落在熟悉、读得最多的品类，老作者在擅长题材内换设定，别换题材。',
-      '书名控制在十五字以内，与内容强相关，可借人物、题材、悬念或爽点来起，不做纯噱头。',
+      '书名围绕人物、悬念或关键冲突组织，不虚构噱头，长度按当前任务要求。',
       '借鉴热门作品时学它的写法本质，多读几本同类作品，避免照着某一本的主线改写。',
     ],
     checklist: [
@@ -220,9 +191,6 @@ export const CRAFT_SKILLS: readonly WriterSkillModule[] = [
       '选题是否落在自己读得最多的品类里？',
       '借鉴的是写法本质，还是某一本书的主线？',
     ],
-    sources: [
-      { title: '作品包装｜还不会起书名吗？这几招让你的作品脱颖而出！', link: 'https://fanqienovel.com/writer/zone/article/7186865162572267580' },
-      { title: '编辑说 | 编辑拆解：如何选对题材、超越前作、安全创新！', link: 'https://fanqienovel.com/writer/zone/article/7581682904632147992' },
-    ],
+    sources: sourcesFor('fq-topic-title-packaging'),
   },
 ];

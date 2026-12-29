@@ -201,7 +201,7 @@ export function LlmConfigPanel({
                     /-(?:high|xhigh)$/i.test(draft.llm.model.trim()) && (
                       <div className="mt-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
                         <span className="flex-1 min-w-[200px]">
-                          当前选用的是深度思考档位（{draft.llm.model.trim()}），写单章 4000 字时每幕可能思考超 90 秒。推荐切至极速写作档位 <code className="font-mono text-amber-100">gemini-4-neon-low</code>（约 30–45 秒/幕）。
+                          当前选用的是深度思考档位（{draft.llm.model.trim()}），写单章 4000 字时每幕可能思考超 90 秒。推荐切至极速写作档位 <code className="font-mono text-amber-100">auto</code>（自动使用 Google 当前默认型号）。
                         </span>
                         <button
                           type="button"
@@ -210,14 +210,14 @@ export function LlmConfigPanel({
                               ...prev,
                               llm: {
                                 ...prev.llm,
-                                model: 'gemini-4-neon-low',
+                                model: 'auto',
                                 timeoutMs: Math.max(prev.llm.timeoutMs, 180000),
                               },
                             }))
                           }
                           className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] shrink-0 transition-colors"
                         >
-                          一键切至 gemini-4-neon-low
+                          一键切至 auto 极速档
                         </button>
                       </div>
                     )}

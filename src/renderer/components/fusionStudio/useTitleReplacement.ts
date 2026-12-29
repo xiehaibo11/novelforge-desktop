@@ -8,9 +8,8 @@ import type {
   TitleIdea,
   TitleUniquenessReport,
 } from '@shared/types';
-import { titleDeepVerdict } from '@shared/titleVerdict';
-import type { FusionConfigState } from './useFusionConfig';
-import type { FusionSelectionState } from './useFusionSelection';
+import { isShortBookTitle } from '@shared/bookTitle';
+import { deepCheckTitle } from '@renderer/hooks/deepTitleCheck';
 
 export interface TitleReplacementState {
   readonly applyingTitleId: string | null;
@@ -30,8 +29,6 @@ interface UseTitleReplacementParams {
   readonly onBlueprintUpdated: (blueprint: FusionBlueprint) => void;
   readonly activeBlueprint: FusionBlueprint | null;
   readonly deconstructedBooks: DeconstructedBook[];
-  readonly config: FusionConfigState;
-  readonly selection: FusionSelectionState;
   readonly getReportForIdea: (idea: TitleIdea) => TitleUniquenessReport | undefined;
   readonly setTitleReports: Dispatch<SetStateAction<Record<string, TitleUniquenessReport>>>;
 }
@@ -45,13 +42,9 @@ export function useTitleReplacement({
   onBlueprintUpdated,
   activeBlueprint,
   deconstructedBooks,
-  config,
-  selection,
   getReportForIdea,
   setTitleReports,
 }: UseTitleReplacementParams): TitleReplacementState {
-  const { sourceDrivenOnly, fusionStyles } = config;
-  const { selectedIds } = selection;
   const [applyingTitleId, setApplyingTitleId] = useState<string | null>(null);
   const [replacingTitleId, setReplacingTitleId] = useState<string | null>(null);
   const [batchReplacing, setBatchReplacing] = useState<boolean>(false);
@@ -69,13 +62,12 @@ export function useTitleReplacement({
       const bpSourceIds =
         activeBlueprint.sourceBookIds && activeBlueprint.sourceBookIds.length > 0
           ? activeBlueprint.sourceBookIds
-          : selectedIds;
-      const bpStyles = activeBlueprint.stylesApplied ?? fusionStyles;
-      const bpSourceDriven = activeBlueprint.sourceDrivenOnly ?? sourceDrivenOnly;
+          : [];
+      const bpStyles = activeBlueprint.stylesApplied ?? [];
       const res = await api.replaceDuplicateTitle({
         conflictTitle: idea.title,
         sourceIds: bpSourceIds,
-        premise: bpSourceDriven ? activeBlueprint.logline : project.premise,
+        premise: activeBlueprint.logline,
         styles: bpStyles,
         avoidTitles: [
           ...deconstructedBooks.map((b) => b.title),
@@ -104,11 +96,11 @@ export function useTitleReplacement({
           ),
         });
         onNotify(
-          `已替换为全网查重通过的新书名：${nextIdea.title}`,
+          `已换成短书名：${nextIdea.title}`,
           res.data.report.status === 'unique' ? 'success' : 'info',
         );
       } else {
-        onNotify(`自动换名失败：${res.error.message}`, 'error');
+        onNotify(`换名失败：${res.error.message}`, 'error');
       }
     } catch (err: unknown) {
       if (!isMountedRef.current) {
@@ -128,7 +120,7 @@ export function useTitleReplacement({
     }
     const conflicts = activeBlueprint.recommendedTitles.filter((idea) => {
       const rep = getReportForIdea(idea);
-      return rep && (rep.status === 'duplicate' || rep.status === 'similar');
+      return !isShortBookTitle(idea.title) || rep?.status === 'duplicate' || rep?.status === 'similar';
     });
     if (conflicts.length === 0) {
       onNotify('当前所有推荐书名均无重名或高危撞名', 'info');
@@ -146,15 +138,14 @@ export function useTitleReplacement({
       const bpSourceIds =
         activeBlueprint.sourceBookIds && activeBlueprint.sourceBookIds.length > 0
           ? activeBlueprint.sourceBookIds
-          : selectedIds;
-      const bpStyles = activeBlueprint.stylesApplied ?? fusionStyles;
-      const bpSourceDriven = activeBlueprint.sourceDrivenOnly ?? sourceDrivenOnly;
+          : [];
+      const bpStyles = activeBlueprint.stylesApplied ?? [];
 
       for (const target of conflicts) {
         const res = await api.replaceDuplicateTitle({
           conflictTitle: target.title,
           sourceIds: bpSourceIds,
-          premise: bpSourceDriven ? activeBlueprint.logline : project.premise,
+          premise: activeBlueprint.logline,
           styles: bpStyles,
           avoidTitles: Array.from(avoidPool),
           blueprintId: activeBlueprint.id,
@@ -184,8 +175,12 @@ export function useTitleReplacement({
           ...activeBlueprint,
           recommendedTitles: currentTitles,
         });
-        onNotify(`已自动替换 ${replacedCount} 个冲突书名并通过全网复检`, 'success');
       }
+      onNotify(
+        replacedCount === conflicts.length ? `已按剧情重拟 ${replacedCount} 个短书名`
+          : `已替换 ${replacedCount} 个，其余未找到通过查重的短名，已保留原候选`,
+        replacedCount === conflicts.length ? 'success' : 'info',
+      );
     } finally {
       if (isMountedRef.current) {
         setBatchReplacing(false);
@@ -198,18 +193,12 @@ export function useTitleReplacement({
     setApplyingTitleId(id);
     try {
       // 书名不能与全网重复：应用前强制刷新深度查重，不用缓存结论
-      const res = await api.checkTitlesUniqueness([title], true);
+      const verdict = await deepCheckTitle(api, title);
       if (!isMountedRef.current) return;
-      if (!res.ok) {
-        onNotify(`深度查重失败：${res.error.message}，暂不能设为书名`, 'error');
-        return;
-      }
-      const report = res.data[0];
+      const { report, blocked } = verdict;
       if (report) {
         setTitleReports((prev) => ({ ...prev, [title.trim()]: report }));
       }
-      const verdict = report ? titleDeepVerdict(report) : null;
-      const blocked = verdict ? verdict.blocked : '深度查重没有返回结果';
       if (blocked) {
         onNotify(`《${title.replace(/^《|》$/g, '')}》未通过全网深度查重：${blocked}`, 'error');
         return;
@@ -219,7 +208,7 @@ export function useTitleReplacement({
         return;
       }
       await onApplyTitle(title);
-      if (verdict?.note) {
+      if (verdict.note) {
         onNotify(`${verdict.note}，已按番茄查重结果设为书名`, 'info');
       }
     } finally {

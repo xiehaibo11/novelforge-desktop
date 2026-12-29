@@ -10,6 +10,7 @@ export async function callClaudeCodeCli(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  options?: { readonly signal?: AbortSignal; readonly onStdoutChunk?: (chunk: string) => void },
 ): Promise<string> {
   const binary = await resolveCliBinary('claude');
   if (!binary) {
@@ -48,6 +49,8 @@ export async function callClaudeCodeCli(
     stdinText: promptText || '你好',
     timeoutMs,
     stripEnvKeys: ['ANTHROPIC_API_KEY'],
+    signal: options?.signal,
+    onStdoutChunk: options?.onStdoutChunk,
   });
 
   if (result.timedOut) {
@@ -72,6 +75,7 @@ export async function callOpenAiCodexCli(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<string> {
   const binary = await resolveCliBinary('codex');
   if (!binary) {
@@ -120,6 +124,7 @@ export async function callOpenAiCodexCli(
       stdinText: combinedPrompt,
       timeoutMs,
       stripEnvKeys: ['OPENAI_API_KEY'],
+      signal: options?.signal,
     });
 
     if (result.timedOut) {

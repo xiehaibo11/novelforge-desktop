@@ -114,8 +114,6 @@ export function FusionStudioView({
     onBlueprintUpdated,
     activeBlueprint,
     deconstructedBooks,
-    config,
-    selection,
     getReportForIdea: titleChecks.getReportForIdea,
     setTitleReports: titleChecks.setTitleReports,
   });

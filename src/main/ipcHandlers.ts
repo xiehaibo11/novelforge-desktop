@@ -12,6 +12,7 @@ import { registerReaderChannels } from './ipc/channels/reader';
 import { registerPublishChannels } from './ipc/channels/publish';
 import { registerCreatorChannels } from './ipc/channels/creator';
 import { registerVideoChannels } from './ipc/channels/video';
+import { registerProjectChatChannels } from './ipc/channels/projectChat';
 
 export type { IpcHandlerDeps } from './ipc/deps';
 export { toSafeResult } from './ipc/safeResult';
@@ -29,4 +30,5 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerPublishChannels(deps);
   registerCreatorChannels(deps);
   registerVideoChannels(deps);
+  registerProjectChatChannels(deps);
 }

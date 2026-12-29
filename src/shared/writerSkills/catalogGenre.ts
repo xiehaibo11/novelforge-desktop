@@ -1,4 +1,5 @@
-// 番茄作家课堂「品类指南」技能：由子代理通读原文后用自己的话归纳，来源见各模块 sources；可直接手工修改
+// 番茄作家课堂「品类指南」技能：按主题提炼，来源见作家课堂目录
+import { sourcesFor } from './courses';
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const GENRE_SKILLS: readonly WriterSkillModule[] = [
@@ -22,12 +23,7 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '境界体系是否清楚到读者能判断实力差距？',
       '长线目标是否在前期就已经立下？',
     ],
-    sources: [
-      { title: '改编风向标｜打脸、逆袭、甜宠要素全解析', link: 'https://fanqienovel.com/writer/zone/article/7632530327365238846' },
-      { title: '改编风向标｜短剧×漫剧爆款题材拆解！', link: 'https://fanqienovel.com/writer/zone/article/7615483130559856664' },
-      { title: '改编风向标｜经典框架下的微创新与元素融合', link: 'https://fanqienovel.com/writer/zone/article/7719813136974348313' },
-      { title: '品类拆解｜玄幻作品创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7025884517680283655' },
-    ],
+    sources: sourcesFor('fq-xuanhuan-shengji'),
   },
   {
     id: 'fq-xianxia-everyman',
@@ -48,11 +44,7 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '金手指是否只作辅助，没有替主角包办？',
       '对手的谋算是否合理，没有沦为降智？',
     ],
-    sources: [
-      { title: '品类拆解｜你在写一种很新的东西，仙侠文原来还能这么去创作！', link: 'https://fanqienovel.com/writer/zone/article/7164729557746974757' },
-      { title: '品类拆解｜为什么我感觉自己写的很好，但读者都在骂？', link: 'https://fanqienovel.com/writer/zone/article/7168090249560588295' },
-      { title: '品类拆解｜少年，看你骨骼清奇，不妨来了解一下仙侠', link: 'https://fanqienovel.com/writer/zone/article/7162453176090624031' },
-    ],
+    sources: sourcesFor('fq-xianxia-everyman'),
   },
   {
     id: 'fq-urban-comeback',
@@ -74,13 +66,7 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '主角的身份反差是否在开篇就已埋下？',
       '配角与反派是否都能牵出新的情节线？',
     ],
-    sources: [
-      { title: '改编风向标｜强设定开局×高密度爽点', link: 'https://fanqienovel.com/writer/zone/article/7685653208630312985' },
-      { title: '改编风向标｜设定创新与元素融合', link: 'https://fanqienovel.com/writer/zone/article/7650447294143152153' },
-      { title: '编辑说 | 一篇让你看懂番茄榜单新风向！', link: 'https://fanqienovel.com/writer/zone/article/7616327014571573272' },
-      { title: '品类拆解｜都市作品创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7025883617540702245' },
-      { title: '品类拆解｜新媒体小说创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7025885935753494535' },
-    ],
+    sources: sourcesFor('fq-urban-comeback'),
   },
   {
     id: 'fq-guyan-gongdou',
@@ -102,14 +88,7 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '两个爽点之间的正文是否超过三百字？',
       '金手指是否只起辅助作用，没有替主角包办？',
     ],
-    sources: [
-      { title: '开书准备｜如何写一本古言小说', link: 'https://fanqienovel.com/writer/zone/article/7451920356694048793' },
-      { title: '快来一键解锁热门古代女频短故事创作指南', link: 'https://fanqienovel.com/writer/zone/article/7660072238174978110' },
-      { title: '第十六期短故事作家课堂—解锁热门题材创作秘籍：宫斗宅斗', link: 'https://fanqienovel.com/writer/zone/article/7626949142169780248' },
-      { title: '品类拆解｜【训练营精品课程】浅谈宫斗宅斗创作经验', link: 'https://fanqienovel.com/writer/zone/article/7273042943110283326' },
-      { title: '品类拆解｜读者说我写的剧情太平淡没有爽点，怎么办？', link: 'https://fanqienovel.com/writer/zone/article/7177697186270937144' },
-      { title: '品类拆解｜古代言情作品创作宝典', link: 'https://fanqienovel.com/writer/zone/article/7025885641887973406' },
-    ],
+    sources: sourcesFor('fq-guyan-gongdou'),
   },
   {
     id: 'fq-niandai',
@@ -131,19 +110,13 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '时代细节是否真的影响了人物的行动？',
       '前期埋下的信物或伏笔是否有回收？',
     ],
-    sources: [
-      { title: '年代类短故事怎么写出爽感与共鸣？快来一起学习！', link: 'https://fanqienovel.com/writer/zone/article/7675934001135091774' },
-      { title: '改编风向标｜关系反套路×身份强反差', link: 'https://fanqienovel.com/writer/zone/article/7696401970927517720' },
-      { title: '改编风向标｜人设×叙事：爆款拆解', link: 'https://fanqienovel.com/writer/zone/article/7663067164164751384' },
-      { title: '第二十一期短故事作家课堂—拆解5大共性，带你走进年代文短故事', link: 'https://fanqienovel.com/writer/zone/article/7641896143734964286' },
-      { title: '超短故事高热风向：我成了外婆的虐渣系统，年代女性逆袭路', link: 'https://fanqienovel.com/writer/zone/article/7604746397652369432' },
-    ],
+    sources: sourcesFor('fq-niandai'),
   },
   {
     id: 'fq-xuanyi-jingsong',
     title: '悬疑惊悚的线索布置',
     tab: '品类指南',
-    genres: ['悬疑', '游戏'],
+    genres: ['惊悚', '恐怖', '规则怪谈', '灵异'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '惊悚与悬疑类如何布置线索、回收伏笔，让推理由主角完成。',
@@ -158,17 +131,13 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '前文埋下的线索，后期是否都有回收？',
       '主角的判断是否基于他已经掌握的证据？',
     ],
-    sources: [
-      { title: '长篇标签风向标：欢迎来到惊悚游戏', link: 'https://fanqienovel.com/writer/zone/article/7605527506208178238' },
-      { title: '微悬疑脑洞短故事怎么写出新意？快来从设定和情节入手', link: 'https://fanqienovel.com/writer/zone/article/7717512596005339160' },
-      { title: '近期短故事新媒体高热方向来了！爆款创作技巧全拆解', link: 'https://fanqienovel.com/writer/zone/article/7704613101416480830' },
-    ],
+    sources: sourcesFor('fq-xuanyi-jingsong'),
   },
   {
     id: 'fq-xianyan-tiantian',
     title: '现言甜宠的心动拉扯',
     tab: '品类指南',
-    genres: ['现言'],
+    genres: ['现言', '甜宠'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '现言甜宠如何让心动有过程，并让女主保有独立人格。',
@@ -183,16 +152,13 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '女主的选择是否体现她自己的判断和事业方向？',
       '这段甜点是否推动了两人关系的变化？',
     ],
-    sources: [
-      { title: '现言甜宠：如何打造短故事的“心动时刻”？', link: 'https://fanqienovel.com/writer/zone/article/7673335215351152702' },
-      { title: '改编风向标｜CP拉扯×人设反差', link: 'https://fanqienovel.com/writer/zone/article/7708711073439825945' },
-    ],
+    sources: sourcesFor('fq-xianyan-tiantian'),
   },
   {
     id: 'fq-zhuiqi-huozang',
     title: '追妻火葬场',
     tab: '品类指南',
-    genres: ['追妻', '现言', '古言'],
+    genres: ['追妻', '追夫', '火葬场'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '追妻与短篇言情的情绪链，女主抽身与男方追悔都有依据',
@@ -208,19 +174,13 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '反派的动机是否有文字依据，而非纯粹作恶？',
       '信息差的揭晓是否安排在中段之后？',
     ],
-    sources: [
-      { title: '从避坑到进阶：追妻（夫）类短故事的创作指南', link: 'https://fanqienovel.com/writer/zone/article/7681204539772387390' },
-      { title: '近期三大热门方向爆款拆解与创作指南Tips', link: 'https://fanqienovel.com/writer/zone/article/7697081389316833342' },
-      { title: '第二十期短故事作家课堂—解锁言情向爆款短故事创作共性和指南', link: 'https://fanqienovel.com/writer/zone/article/7638908973290111038' },
-      { title: '超短故事高热风向：女配凭弹幕破局，古言脑洞追妻文创作精讲', link: 'https://fanqienovel.com/writer/zone/article/7611463623545716760' },
-      { title: '3月改编风向标｜请查收！3月番茄短故事改编风向宝典', link: 'https://fanqienovel.com/writer/zone/article/7619152165428281406' },
-    ],
+    sources: sourcesFor('fq-zhuiqi-huozang'),
   },
   {
     id: 'fq-duanshi-shiqing',
     title: '短故事世情家庭写法',
     tab: '品类指南',
-    genres: ['短故事'],
+    genres: ['短故事', '世情', '家庭'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '世情家庭短故事如何把矛盾落到具体利益上，并给长辈留出动机。',
@@ -235,17 +195,13 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '每个家人的立场是否都有各自的理由？',
       '结尾是否由人物的选择与边界决定？',
     ],
-    sources: [
-      { title: '拆解世情短故事热门元素组合，帮你写出有质感的好故事！', link: 'https://fanqienovel.com/writer/zone/article/7683816556886753342' },
-      { title: '短故事改编风向标｜请收下这份9月番茄短故事改编风向宝典!', link: 'https://fanqienovel.com/writer/zone/article/7688608349599825982' },
-      { title: '短故事改编风向标｜8月番茄短故事改编风向宝典来袭！', link: 'https://fanqienovel.com/writer/zone/article/7678898394189791256' },
-    ],
+    sources: sourcesFor('fq-duanshi-shiqing'),
   },
   {
     id: 'fq-short-twist',
     title: '短故事悬疑反转',
     tab: '品类指南',
-    genres: ['短故事', '悬疑'],
+    genres: ['短故事', '悬疑', '推理', '惊悚'],
     stages: ['outline', 'chapter', 'review'],
     defaultOn: false,
     summary: '短篇悬疑靠前期铺垫与单一核心疑问撑起反转',
@@ -261,13 +217,6 @@ export const GENRE_SKILLS: readonly WriterSkillModule[] = [
       '中段是否已经给出一次新的危险或线索？',
       '高潮是否改变了人物的处境或关系？',
     ],
-    sources: [
-      { title: '近期短故事新媒体高热方向来了！爆款创作技巧全拆解', link: 'https://fanqienovel.com/writer/zone/article/7704613101416480830' },
-      { title: '近期三大热门方向爆款拆解与创作指南Tips', link: 'https://fanqienovel.com/writer/zone/article/7697081389316833342' },
-      { title: '短故事改编风向标｜叮！请收下这份7月番茄短故事改编风向宝典', link: 'https://fanqienovel.com/writer/zone/article/7667852365159989310' },
-      { title: '担心拿捏不好短故事的悬疑氛围？快进来学习！', link: 'https://fanqienovel.com/writer/zone/article/7657857649014227006' },
-      { title: '第十七期短故事作家课堂—从共性到技巧：进阶短故事的悬疑氛围', link: 'https://fanqienovel.com/writer/zone/article/7630658594882453528' },
-      { title: '超短故事高热风向：电费异常揭开隐情 男频悬疑爽文拆解', link: 'https://fanqienovel.com/writer/zone/article/7602110878309171225' },
-    ],
+    sources: sourcesFor('fq-short-twist'),
   },
 ];

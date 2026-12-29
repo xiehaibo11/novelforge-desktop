@@ -3,6 +3,7 @@
 import { IPC_CHANNELS } from '../../../shared/ipc';
 import type { AppSettings, CliProviderAuthStatus } from '../../../shared/types';
 import { getCliProviderAuthStatus, isCliAuthPreset, loginCliProvider, logoutCliProvider, testLlmConfig } from '../../services/llmClient';
+import { syncMainSkillSettings } from '../../services/writer/skillBlock';
 import { CLI_AUTH_PROVIDERS } from '../allowlists';
 import type { IpcHandlerDeps } from '../deps';
 import { isOneOf } from '../guards';
@@ -19,7 +20,11 @@ export function registerSettingsChannels(deps: IpcHandlerDeps): void {
       return validationError('应用设置格式无效，请检查数值范围与字段完整性');
     }
     return toSafeResult(
-      () => storage.saveSettings(settings),
+      async () => {
+        const saved = await storage.saveSettings(settings);
+        syncMainSkillSettings(saved.skills);
+        return saved;
+      },
       'SETTINGS_SAVE_ERROR',
       [
         settings.llm.apiKey,

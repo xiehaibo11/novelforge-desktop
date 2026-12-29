@@ -1,3 +1,4 @@
+import { withShortNames } from '../fusion/legacyTitles';
 import fs from 'node:fs/promises';
 import type { NovelProject, ProjectSummary, WorkspaceState } from '../../../shared/types';
 import type { ProjectRegistryData, StorageContext } from './types';
@@ -55,7 +56,7 @@ export async function assembleWorkspaceState(ctx: StorageContext): Promise<Works
     foreshadows: assets.foreshadows,
     storyLedger: assets.storyLedger,
     deconstructedBooks,
-    fusionHistory,
+    fusionHistory: fusionHistory.map(withShortNames),
     dramaEpisodes: assets.dramaEpisodes ?? [],
     settings,
     dataDir: ctx.dataDir,

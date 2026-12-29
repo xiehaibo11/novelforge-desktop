@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { FanqieBatchResponse, FanqieFetchResponse, TitleIdea, WorkspaceState } from '@shared/types';
+import type { FanqieBatchResponse, FanqieFetchResponse, WorkspaceState } from '@shared/types';
 import type { BackgroundStatus, NavTab, PublishSubTab } from './appTypes';
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -34,10 +34,6 @@ export interface AppSession {
   readonly setVideoInitialChapterId: Setter<string | null>;
   readonly workspaceResetVersion: number;
   readonly setWorkspaceResetVersion: Setter<number>;
-  readonly titleIdeas: TitleIdea[];
-  readonly setTitleIdeas: Setter<TitleIdea[]>;
-  readonly hasGeneratedTitles: boolean;
-  readonly setHasGeneratedTitles: Setter<boolean>;
   readonly fanqieResponse: FanqieFetchResponse | null;
   readonly setFanqieResponse: Setter<FanqieFetchResponse | null>;
   readonly fanqieBatchResponse: FanqieBatchResponse | null;
@@ -85,8 +81,6 @@ export function useAppSession(): AppSession {
 
   // Cross-tab session buffers so switching views feels fluid & instant
   const [workspaceResetVersion, setWorkspaceResetVersion] = useState<number>(0);
-  const [titleIdeas, setTitleIdeas] = useState<TitleIdea[]>([]);
-  const [hasGeneratedTitles, setHasGeneratedTitles] = useState<boolean>(false);
   const [fanqieResponse, setFanqieResponse] = useState<FanqieFetchResponse | null>(null);
   const [fanqieBatchResponse, setFanqieBatchResponse] = useState<FanqieBatchResponse | null>(null);
   const [deAiEditorText, setDeAiEditorText] = useState<string>('');
@@ -127,10 +121,6 @@ export function useAppSession(): AppSession {
     setVideoInitialChapterId,
     workspaceResetVersion,
     setWorkspaceResetVersion,
-    titleIdeas,
-    setTitleIdeas,
-    hasGeneratedTitles,
-    setHasGeneratedTitles,
     fanqieResponse,
     setFanqieResponse,
     fanqieBatchResponse,

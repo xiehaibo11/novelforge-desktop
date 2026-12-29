@@ -1,9 +1,9 @@
-import type { ChapterBeat, DeconstructedBook, FusionBlueprint, FusionRequest, TitleIdea } from '../../../shared/types';
+import type { ChapterBeat, DeconstructedBook, FusionBlueprint, FusionRequest } from '../../../shared/types';
 import { buildExtendedChapters } from './extendedChapters';
 import { buildFusionMatrix, describeDominantWeights, pickMappedSource, resolveGenreFocus } from './fusionMatrix';
 import { buildGenreBlueprintPack } from './genreBlueprint';
 import { extractDynamicTitleContext } from './titleContext';
-import { buildDynamicTitlesFromContext } from './titleIdeas';
+import { buildPlotTitles } from './titleIdeas';
 import { CODER_SIGNAL_REGEX, isStarterCoderProject } from './titleTokens';
 import { clamp, cleanBookName, isRecord } from './utils';
 
@@ -94,18 +94,12 @@ export function buildLocalFusion(
     titleCtx,
   );
 
-  const recommendedTitles = buildDynamicTitlesFromContext(
-    titleCtx,
-    6,
-    Math.floor(Date.now() / 1000) % 97,
-  );
-
   const dominantAxis = describeDominantWeights(weights);
   const firstSource = sources[0];
   const secondSource = sources[1];
   const displayProjectTitle = effectiveSourceDriven
-    ? cleanBookName(recommendedTitles[0]?.title ?? titleCtx.primaryMotif)
-    : cleanBookName(rawProjectTitle || recommendedTitles[0]?.title || titleCtx.primaryMotif);
+    ? cleanBookName(titleCtx.primaryMotif)
+    : cleanBookName(rawProjectTitle || titleCtx.primaryMotif);
 
   const logline =
     sources.length >= 2
@@ -152,7 +146,9 @@ export function buildLocalFusion(
     totalPlannedChapters: chapters.length,
     sourceBookTitles,
     fusionMatrix,
-    recommendedTitles,
+    recommendedTitles: buildPlotTitles({
+      logline, worldRule: pack.worldRule, goldenFinger: pack.goldenFinger, goldenThreeChapters: chapters,
+    }, { sources: sourceBookTitles }),
     logline,
     worldRule: pack.worldRule,
     goldenFinger: pack.goldenFinger,
@@ -162,36 +158,6 @@ export function buildLocalFusion(
     openingSample: pack.openingSample,
     ...(warning !== undefined ? { warning } : {}),
   };
-}
-
-export function parseLlmTitleIdeas(raw: unknown): TitleIdea[] | null {
-  const list = Array.isArray(raw)
-    ? raw
-    : isRecord(raw) && Array.isArray(raw.titles)
-      ? raw.titles
-      : null;
-  if (!list) {
-    return null;
-  }
-  const results: TitleIdea[] = [];
-  for (let i = 0; i < list.length; i += 1) {
-    const entry = list[i];
-    if (!isRecord(entry) || typeof entry.title !== 'string' || entry.title.trim().length === 0) {
-      continue;
-    }
-    const rawScore = typeof entry.hookScore === 'number' ? entry.hookScore : 90;
-    results.push({
-      id: `title-llm-${Date.now()}-${i + 1}`,
-      title: entry.title.trim(),
-      angle: typeof entry.angle === 'string' && entry.angle.trim().length > 0 ? entry.angle.trim() : 'LLM 爆款创意',
-      hookScore: clamp(rawScore, 60, 99),
-      reason:
-        typeof entry.reason === 'string' && entry.reason.trim().length > 0
-          ? entry.reason.trim()
-          : '结合核心脑洞与番茄高点击句式生成。',
-    });
-  }
-  return results.length > 0 ? results : null;
 }
 
 export function parseLlmChapterBeats(raw: unknown, fallback: ChapterBeat[]): ChapterBeat[] {

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { INITIAL_RENDER_COUNT, estimateUpdateCadence, buildDirectoryExportMarkdown } from './drawerHelpers';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type { DesktopApi } from '@shared/ipc';
-import { buildFullBookDirectoryDigest, isFullBookUnlocked, isRealDirectorySource } from '@shared/directoryDigest';
+import { buildDirectoryDeconstructFields, isFullBookUnlocked } from '@shared/directoryDigest';
 import type { DeconstructRequest, FanqieBook, FanqieBookDirectoryResponse, FanqieChapterMeta } from '@shared/types';
 
 export interface FanqieDirectoryOptions {
@@ -14,7 +14,7 @@ export interface FanqieDirectoryOptions {
     level?: 'success' | 'info' | 'error',
     action?: { label: string; onClick: () => void },
   ) => void;
-  onDeconstructBook: (book: FanqieBook | DeconstructRequest['book']) => Promise<void>;
+  onDeconstructBook: (book: FanqieBook | DeconstructRequest['book']) => Promise<unknown>;
   readerNotes: string;
   setNotesSyncedHint: Dispatch<SetStateAction<string | null>>;
 }
@@ -129,34 +129,11 @@ export function useFanqieDirectory({
   const allChaptersUnlocked = useMemo(() => isFullBookUnlocked(directory), [directory]);
 
   async function handleDeconstructWithDirectory(): Promise<void> {
-    // 离线快照目录是内置示例章纲，不得进入拆书资产
-    const realDirectory = directory && isRealDirectorySource(directory.source) ? directory : null;
-    const fullDigest = buildFullBookDirectoryDigest({
-      book,
-      directory: realDirectory,
-      userNotes: readerNotes,
-      updateCadence: realDirectory ? updateCadence : null,
-    });
-    const sourceChapters = realDirectory?.chapters.slice(0, 2000).map((ch) => ({
-      order: ch.order,
-      title: ch.title,
-      volumeName: ch.volumeName,
-    }));
-
-    await onDeconstructBook({
-      ...book,
-      ...(fullDigest ? { sampleText: fullDigest } : {}),
-      ...(realDirectory && realDirectory.totalChapters > 0
-        ? {
-            sourceChapterCount: realDirectory.totalChapters,
-            sourceVolumes: [...realDirectory.volumes],
-            sourceChapters,
-          }
-        : {}),
-    });
+    const fields = buildDirectoryDeconstructFields({ book, directory, userNotes: readerNotes, updateCadence });
+    await onDeconstructBook({ ...book, ...fields });
 
     if (isMountedRef.current) {
-      const totalCh = realDirectory?.totalChapters ?? 0;
+      const totalCh = fields.sourceChapterCount ?? 0;
       const hasNotes = readerNotes.trim().length > 0;
       setNotesSyncedHint(
         totalCh > 0

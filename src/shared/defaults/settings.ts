@@ -4,6 +4,7 @@ import { DEFAULT_COMFYUI_CONFIG } from './comfyui';
 import { DEFAULT_FANQIE_CATEGORY_URL, DEFAULT_FANQIE_RANKING_URL, DEFAULT_FANQIE_SEARCH_URL } from './fanqie';
 import { LLM_PROVIDER_PRESETS } from './llmProviders';
 import { DEFAULT_PUBLISH_CONFIG } from './publish';
+import { DEFAULT_SKILL_SETTINGS } from './skills';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   llm: {
@@ -28,4 +29,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   publishing: { ...DEFAULT_PUBLISH_CONFIG },
   comfyui: { ...DEFAULT_COMFYUI_CONFIG },
+  skills: {
+    customSkills: [...DEFAULT_SKILL_SETTINGS.customSkills],
+    disabledBuiltinIds: [...DEFAULT_SKILL_SETTINGS.disabledBuiltinIds],
+    autoLoadInChat: DEFAULT_SKILL_SETTINGS.autoLoadInChat,
+  },
 };

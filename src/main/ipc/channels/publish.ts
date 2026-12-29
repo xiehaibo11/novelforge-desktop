@@ -33,15 +33,21 @@ export function registerPublishChannels(deps: IpcHandlerDeps): void {
       if (!req) {
         return validationError('一键发布章节请求参数无效');
       }
-      const settings = await storage.getSettings();
-      return toSafeResult(
-        () => publish.publishChapters(req),
-        'PUBLISH_CHAPTERS_ERROR',
-        [
+      let secrets: string[] = [];
+      try {
+        const settings = await storage.getSettings();
+        secrets = [
           settings.publishing?.webhookToken ?? '',
           settings.publishing?.wpAppPassword ?? '',
           settings.publishing?.githubToken ?? '',
-        ],
+        ];
+      } catch {
+        // 读取脱敏辅助失败不抛出裸异常，交由 toSafeResult 内部收敛
+      }
+      return toSafeResult(
+        () => publish.publishChapters(req),
+        'PUBLISH_CHAPTERS_ERROR',
+        secrets,
       );
     },
   );

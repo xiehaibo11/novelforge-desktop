@@ -8,4 +8,5 @@ export * from './defaults/theme';
 export * from './defaults/creator';
 export * from './defaults/publish';
 export * from './defaults/comfyui';
+export * from './defaults/skills';
 export * from './defaults/settings';

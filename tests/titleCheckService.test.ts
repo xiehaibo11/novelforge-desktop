@@ -170,6 +170,22 @@ describe('TitleCheckService', () => {
     expect(cleanOriginal.status).toBe('unique');
   });
 
+  it('其他站可用但番茄失败时不能判为唯一，重查要能发现同名', async () => {
+    let attempts = 0;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('fanqiesdk')) {
+        attempts++;
+        return Response.json(attempts === 1 ? { code: 1 } :
+          { code: 0, data: { ret_data: [{ book_info: { title: '山河书' } }] } });
+      }
+      return Response.json({ data: { datas: { list: [] } }, g: [] });
+    });
+    const service = new TitleCheckService();
+    expect((await service.checkTitleUniqueness('山河书')).status).toBe('offline-unchecked');
+    expect((await service.checkTitleUniqueness('山河书')).status).toBe('duplicate');
+    expect(attempts).toBe(2);
+  });
+
   it('degrades transparently to offline-unchecked when all remote sources fail', async () => {
     vi.stubGlobal(
       'fetch',

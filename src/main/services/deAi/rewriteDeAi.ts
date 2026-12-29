@@ -7,7 +7,7 @@ import type {
   LlmConfig,
 } from '../../../shared/types';
 import { CHAPTER_MIN_CHARS } from '../../../shared/constants';
-import { WRITER_SKILL_MODULES } from '../../../shared/writerSkills';
+import { buildWriterSkillBlock } from '../writer/skillBlock';
 import { callLlmChat, isLlmConfigured } from '../llmClient';
 import { buildLineDiff } from './lineDiff';
 import {
@@ -24,12 +24,6 @@ import {
 const LLM_LENGTH_CAP: Record<DeAiIntensity, number> = { light: 1.3, medium: 1.5, hardcore: 1.8 };
 /** 字数下限系数：去 AI 味只修表达，不许把正文改短成删稿 */
 const LLM_LENGTH_FLOOR: Record<DeAiIntensity, number> = { light: 0.9, medium: 0.85, hardcore: 0.8 };
-
-/** 平台必选规范（内容红线、分段标点），与写作工坊共用一份数据；开篇类只管剧情结构，精修不用 */
-const PLATFORM_RULES = WRITER_SKILL_MODULES.filter((m) => m.mandatory && !m.openingOnly)
-  .flatMap((m) => m.rules)
-  .map((rule) => rule.replace(/[。；;.\s]+$/, ''))
-  .join('；');
 
 const countChars = (text: string): number => text.replace(/\s+/g, '').length;
 
@@ -109,6 +103,9 @@ export async function rewriteDeAiText(
         );
       }
 
+      const polishSkills = buildWriterSkillBlock(
+        { styles: options.styleTags, writerSkillIds: options.writerSkillIds }, 'polish', 0,
+      );
       const intensityGuide: Record<DeAiIntensity, string> = {
         // 字数只由下方「字数硬约束」规定，这里不再写 ±% 区间，免得和底线打架、白白触发重试
         light: '轻度润色：只清理明显 AI 套话和僵硬标签，尽量贴近原句结构。',
@@ -155,7 +152,7 @@ export async function rewriteDeAiText(
                     : '',
                   `风格标签：${options.styleTags.join('、') || '自然网文节奏'}`,
                   '反 AI 味硬禁词红线：严禁出现“不是……而是……”对称辩证句、成对破折号“——”插播、“薄唇/骨节分明/深邃的眼眸/微微蹙眉/带着一丝/仿佛过了一个世纪/这一刻他终于明白/命运的齿轮/总而言之/值得一提的是”；坚持 Show Don’t Tell，用具体动作、声音、物件细节和短句对话替代抽象情绪播报。',
-                  `番茄平台规范（必须遵守）：${PLATFORM_RULES}`,
+                  `番茄平台规范与本书润色技能\n${polishSkills}`,
                   `字数硬约束：原文本段 ${chunkChars} 字，改写后不得少于 ${minChunk} 字；全章不少于 ${minTotal} 字，宁可多写具体动作与感官细节，也不许删减情节把字数改少。`,
                   `已检出主要 AI 味问题：${beforeReport.topFlags.join('；') || '优化节奏与口语感'}`,
                   `待改写原文：\n${chunk}`,

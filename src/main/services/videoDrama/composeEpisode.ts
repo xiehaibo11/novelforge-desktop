@@ -20,11 +20,15 @@ export async function composeEpisode(
   projectId?: string,
 ): Promise<DramaEpisode> {
   // 独立合成（IPC）时自行登记为可取消任务；一键流程已由外层登记，不覆盖
-  const ownJob = externalSignal ? null : new AbortController();
-  if (ownJob) {
+  let ownJob: AbortController | null = null;
+  let signal: AbortSignal;
+  if (externalSignal) {
+    signal = externalSignal;
+  } else {
+    ownJob = new AbortController();
     ctx.activeJob.controller = ownJob;
+    signal = ownJob.signal;
   }
-  const signal = externalSignal ?? ownJob!.signal;
   try {
     return await composeEpisodeInner(ctx, req, onProgress, signal, projectId);
   } catch (err: unknown) {

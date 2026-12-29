@@ -55,11 +55,3 @@ export interface TitleReplaceResponse {
   readonly idea: TitleIdea;
   readonly report: TitleUniquenessReport;
 }
-
-export interface TitleGenerateRequest {
-  premise: string;
-  styles: string[];
-  keywords: string[];
-  count?: number;
-  useLlm?: boolean;
-}

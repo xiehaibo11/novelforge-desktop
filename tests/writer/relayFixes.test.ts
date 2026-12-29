@@ -47,6 +47,32 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     expect(Number(match?.[1])).toBeGreaterThanOrEqual(1200);
   });
 
+  it('A16: 第 2 章起首幕要求紧接上章结尾，不复述上章、不重新介绍主角', async () => {
+    const deAi = new DeAiService(async () => createConfiguredLlm());
+    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const prompts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { messages?: Array<{ role: string; content: string }> };
+        prompts.push(body.messages?.find((m) => m.role === 'user')?.content ?? '');
+        return jsonReply('场景展开。'.repeat(120));
+      }),
+    );
+    await writer.generateChapterText({
+      mode: 'expand',
+      chapter: { ...SAMPLE_CHAPTER, chapterNo: 2, content: '' },
+      project: DEFAULT_PROJECT,
+      characters: SAMPLE_CHARACTERS,
+      openForeshadows: SAMPLE_FORESHADOWS,
+      previousChapterSummary: '第1章 退婚\n上章结尾：他推开柴房门，红棺赫然在目。',
+      targetWords: 2500,
+      useLlm: true,
+    });
+    expect(prompts[0]).toContain('紧接上一章结尾');
+    expect(prompts[0]).toContain('红棺赫然在目');
+  });
+
   it('A11: 超长章精修下半章失败时保留上半章精修结果，只回退下半段并给出 warning', async () => {
     const deAi = new DeAiService(async () => createConfiguredLlm());
     const writer = new WriterService(async () => createConfiguredLlm(), deAi);

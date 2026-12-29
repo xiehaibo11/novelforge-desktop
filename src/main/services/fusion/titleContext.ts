@@ -1,5 +1,5 @@
 import type { DeconstructedBook } from '../../../shared/types';
-import { normalizeBookTitle } from '../titleCheckService';
+import { normalizeBookTitle } from '../titleCheck/normalize';
 import {
   CODER_SIGNAL_REGEX,
   TITLE_STOP_PHRASES,

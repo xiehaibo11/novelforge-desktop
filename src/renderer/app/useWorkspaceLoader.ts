@@ -1,5 +1,4 @@
 import { useCallback, useEffect } from 'react';
-import { DEFAULT_PROJECT, PRESET_TITLE_IDEAS } from '@shared/constants';
 import type { DesktopApi } from '@shared/ipc';
 import type { AppSession } from './useAppSession';
 
@@ -9,7 +8,7 @@ export interface WorkspaceLoaderController {
 
 export function useWorkspaceLoader(api: DesktopApi, session: AppSession): WorkspaceLoaderController {
   const { isMountedRef, setWorkspace, setLoadingWorkspace, setLoadError, setTitleDraft,
-    setTitleIdeas, setHasGeneratedTitles, setDeAiEditorText, setActiveChapterId,
+    setDeAiEditorText, setActiveChapterId,
     setLinkedDeAiChapterId, setPreferredTargetWords } = session;
   const loadWorkspaceData = useCallback(async (): Promise<void> => {
     setLoadingWorkspace(true);
@@ -23,19 +22,6 @@ export function useWorkspaceLoader(api: DesktopApi, session: AppSession): Worksp
         setWorkspace(res.data);
         setTitleDraft(res.data.project.title);
         setPreferredTargetWords(res.data.project.targetChapterWords ?? 4000);
-        const linkedBp = res.data.project.sourceBlueprintId
-          ? res.data.fusionHistory.find((bp) => bp.id === res.data.project.sourceBlueprintId)
-          : undefined;
-        if (linkedBp && linkedBp.recommendedTitles.length > 0) {
-          setTitleIdeas(linkedBp.recommendedTitles);
-          setHasGeneratedTitles(true);
-        } else if (res.data.project.id === DEFAULT_PROJECT.id) {
-          setTitleIdeas([...PRESET_TITLE_IDEAS]);
-          setHasGeneratedTitles(false);
-        } else {
-          setTitleIdeas([]);
-          setHasGeneratedTitles(false);
-        }
         setActiveChapterId((prev) =>
           prev && res.data.chapters.some((c) => c.id === prev)
             ? prev

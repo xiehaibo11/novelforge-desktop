@@ -5,6 +5,7 @@ import type { CreatorPortalService } from '../services/creatorPortalService';
 import type { DeAiService } from '../services/deAiService';
 import type { FanqieService } from '../services/fanqieService';
 import type { FusionService } from '../services/fusionService';
+import type { ProjectAgentService } from '../services/projectAgentService';
 import type { PublishService } from '../services/publishService';
 import type { ReaderViewService } from '../services/readerViewService';
 import type { StorageService } from '../services/storageService';
@@ -23,5 +24,6 @@ export interface IpcHandlerDeps {
   readonly publish: PublishService;
   readonly videoDrama: VideoDramaService;
   readonly titleCheck: TitleCheckService;
+  readonly projectAgent: ProjectAgentService;
   readonly getMainWindow: () => BrowserWindow | null;
 }

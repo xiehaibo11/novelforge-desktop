@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import type { DesktopApi } from '@shared/ipc';
 import type { NovelProject } from '@shared/types';
+import { deepCheckTitle } from '@renderer/hooks/deepTitleCheck';
 import type { AppNotify } from './appTypes';
 import type { AppSession } from './useAppSession';
 
@@ -83,7 +84,21 @@ export function useInlineTitleEdit(
       setTitleDraft(workspace.project.title);
       return;
     }
+    // 标题栏手改书名也要过全网深度查重，规则与立项一致
+    setSavingTitle(true);
+    const originProjectId = projectIdRef.current;
+    const { blocked, note } = await deepCheckTitle(api, trimmed);
+    if (!isMountedRef.current) return;
+    setSavingTitle(false);
+    // 查重期间已切书：这次改名作废，否则会把书名写到另一本书上
+    if (projectIdRef.current !== originProjectId) return;
+    if (blocked) {
+      notify(`「${trimmed}」未通过全网深度查重：${blocked}`, 'error');
+      setTitleDraft(workspace.project.title);
+      return;
+    }
     await handleApplyProjectTitle(trimmed);
+    if (note && isMountedRef.current) notify(note, 'info');
   }
   function handleInlineTitleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key === 'Enter') {

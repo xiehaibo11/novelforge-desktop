@@ -10,6 +10,7 @@ import { preferFastCliJsonConfig } from './deps';
 import { extractLocalChapterLedger } from './ledgerExtract';
 import { mergeLlmExtractedLedger } from './ledgerMerge';
 import { formatStoryLedgerContext } from './storyLedger';
+import { buildWriterSkillBlock } from './skillBlock';
 import { countChars } from './textUtils';
 
 /** 全书 AI 味体检：逐章调用去 AI 味检测器 */
@@ -81,6 +82,8 @@ export async function extractChapterLedger(
           role: 'user',
           content: [
             `书名：《${req.project.title.replace(/^《|》$/g, '').trim()}》`,
+            buildWriterSkillBlock(req.project, 'ledger', req.chapter.chapterNo),
+            '只记录正文有证据的事实，不能为满足创作建议而推演未来剧情。',
             `刚刚完成的章节：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
             `已有角色卡姓名：${req.characters.map((c) => `${c.name}(${c.role})`).join('、') || '暂无'}`,
             `当前待回收伏笔：\n${

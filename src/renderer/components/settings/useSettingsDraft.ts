@@ -28,13 +28,15 @@ export function useSettingsDraft(settings: AppSettings): SettingsDraftController
           accent: settings.appearance?.accent ?? 'theme-default',
         },
         ...(settings.publishing ? { publishing: { ...settings.publishing } } : {}),
+        ...(settings.comfyui ? { comfyui: { ...settings.comfyui } } : {}),
+        ...(settings.skills ? { skills: settings.skills } : {}),
       }));
     }
   }, [settings]);
 
   const isDirty =
-    JSON.stringify({ llm: draft.llm, fanqie: draft.fanqie }) !==
-    JSON.stringify({ llm: settings.llm, fanqie: settings.fanqie });
+    JSON.stringify({ llm: draft.llm, fanqie: draft.fanqie, skills: draft.skills }) !==
+    JSON.stringify({ llm: settings.llm, fanqie: settings.fanqie, skills: settings.skills });
 
   return { draft, setDraft, isDirty };
 }

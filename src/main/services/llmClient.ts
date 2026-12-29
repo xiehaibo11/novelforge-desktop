@@ -23,6 +23,12 @@ export {
   callLlmChat,
   testLlmConfig,
 } from './llm/chat';
+export type {
+  StreamLlmOptions,
+} from './llm/streamChat';
+export {
+  streamLlmChat,
+} from './llm/streamChat';
 export {
   getCliProviderAuthStatus,
 } from './llm/cliAuthStatus';

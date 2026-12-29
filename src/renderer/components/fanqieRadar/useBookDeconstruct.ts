@@ -17,7 +17,7 @@ export type DeconstructTarget = FanqieBook | {
 };
 
 export interface BookDeconstruct {
-  readonly handleDeconstructBook: (book: DeconstructTarget) => Promise<void>;
+  readonly handleDeconstructBook: (book: DeconstructTarget) => Promise<DeconstructedBook | null>;
   readonly handleImportTxtDeconstruct: () => Promise<void>;
 }
 
@@ -32,9 +32,9 @@ interface UseUseBookDeconstructParams {
 
 export function useBookDeconstruct({ state, api, onBookDeconstructed, onNotify, onJumpToFusion, onJumpToFusionWithBooks }: UseUseBookDeconstructParams): BookDeconstruct {
   const { isMountedRef, useLlmDeconstruct, deconstructingIds, setDeconstructingIds, setImportingTxt } = state;
-  async function handleDeconstructBook(book: DeconstructTarget): Promise<void> {
+  async function handleDeconstructBook(book: DeconstructTarget): Promise<DeconstructedBook | null> {
     if (deconstructingIds.includes(book.bookId)) {
-      return;
+      return null;
     }
     setDeconstructingIds((prev) => [...prev, book.bookId]);
     try {
@@ -60,7 +60,7 @@ export function useBookDeconstruct({ state, api, onBookDeconstructed, onNotify, 
         useLlm: useLlmDeconstruct,
       });
       if (!isMountedRef.current) {
-        return;
+        return null;
       }
       if (res.ok) {
         onBookDeconstructed(res.data);
@@ -68,15 +68,15 @@ export function useBookDeconstruct({ state, api, onBookDeconstructed, onNotify, 
           label: '去融书台 →',
           onClick: () => onJumpToFusionWithBooks([res.data.id]),
         });
-      } else {
-        onNotify(`拆书失败：${res.error.message}`, 'error');
+        return res.data;
       }
+      onNotify(`拆书失败：${res.error.message}`, 'error');
+      return null;
     } catch (err: unknown) {
-      if (!isMountedRef.current) {
-        return;
+      if (isMountedRef.current) {
+        onNotify(err instanceof Error ? err.message : '拆书分析异常', 'error');
       }
-      const message = err instanceof Error ? err.message : '拆书分析异常';
-      onNotify(message, 'error');
+      return null;
     } finally {
       if (isMountedRef.current) {
         setDeconstructingIds((prev) => prev.filter((id) => id !== book.bookId));

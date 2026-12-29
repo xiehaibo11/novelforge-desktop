@@ -69,7 +69,7 @@ export function BlueprintPreviewCard({
           </div>
           <p className="text-sm font-medium text-slate-200">尚未生成融书蓝图</p>
           <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-            勾选左侧拆书库作品并调整上方四维权重，点击「一键融书生成蓝图」，即可获得爆款书名候选、硬核设定、黄金三章细纲以及可直接去 AI 味的试写开篇。
+            勾选左侧拆书库作品并调整上方四维权重，点击「一键融书生成蓝图」，即可获得剧情短书名候选、硬核设定、黄金三章细纲以及可直接去 AI 味的试写开篇。
           </p>
         </div>
       ) : (

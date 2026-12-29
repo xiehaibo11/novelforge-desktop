@@ -79,7 +79,7 @@ export function GeneratorOptions({
         >
           {[4, 6, 8, 10, 12].map((n) => (
             <option key={n} value={n}>
-              {n} 镜（约 {n * 5} 秒）
+              {n} 镜（约 {n * 5}–{n * 10} 秒）
             </option>
           ))}
         </select>

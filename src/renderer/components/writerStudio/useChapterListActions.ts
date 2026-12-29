@@ -1,6 +1,7 @@
 import type { ChapterItem } from '@shared/types';
-import { compileBookTxt, compileBookMarkdown } from './writerStudioHelpers';
+import { compileBookTxt, compileBookMarkdown, createPlaceholderChapter } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions } from './writerStudioTypes';
+import { chapterTitleBody, formatChapterTitle } from '@shared/chapterTitle';
 
 export function useChapterListActions(ctx: WriterStudioShared): ChapterListActions {
   const {
@@ -95,18 +96,7 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       ? chaptersRef.current.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
       : [...chaptersRef.current];
     const nextNo = baseList.length + 1;
-    const created: ChapterItem = {
-      id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      chapterNo: nextNo,
-      title: `第${nextNo}章：新章节待拟标题`,
-      outlineHook: '',
-      outlineConflict: '',
-      outlinePayoff: '',
-      memeLine: '',
-      content: '',
-      status: 'outline',
-      updatedAt: new Date().toISOString(),
-    };
+    const created = createPlaceholderChapter(nextNo);
     const ok = await persistChapterList([...baseList, created], `已新建第 ${nextNo} 章`);
     if (ok) {
       onSelectChapterId(created.id);
@@ -139,19 +129,21 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       onNotify('请先在「拆书与融书台」生成至少一份融书蓝图', 'error');
       return;
     }
-    const existingTitles = new Set(chapters.map((c) => c.title.trim()));
+    const existingTitles = new Set(chapters.map((c) => chapterTitleBody(c.title)));
     const baseList = isDirty
       ? chapters.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
       : [...chapters];
     const additions: ChapterItem[] = [];
     for (const beat of latest.goldenThreeChapters) {
-      if (existingTitles.has(beat.title.trim())) {
+      if (existingTitles.has(chapterTitleBody(beat.title))) {
         continue;
       }
+      const chapterNo = baseList.length + additions.length + 1;
       additions.push({
         id: `ch-bp-${Date.now()}-${beat.chapterNo}-${Math.random().toString(36).slice(2, 5)}`,
-        chapterNo: baseList.length + additions.length + 1,
-        title: beat.title,
+        chapterNo,
+        // 序号以导入后的真实章节号为准，蓝图里的「第1章」导到第 5 章时不能还叫第 1 章
+        title: formatChapterTitle(chapterNo, beat.title),
         outlineHook: beat.hook,
         outlineConflict: beat.conflict,
         outlinePayoff: beat.payoff,

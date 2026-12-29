@@ -2,7 +2,10 @@ node_modules
 dist/
 dist-electron/
 release/
-.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/fanqie-writing/
 .DS_Store
 *.log
 *.tmp

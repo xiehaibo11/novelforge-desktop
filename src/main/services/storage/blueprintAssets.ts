@@ -1,5 +1,6 @@
 import type { ChapterItem, ForeshadowItem, FusionBlueprint } from '../../../shared/types';
 import { stripBlueprintSpecLabels } from './blueprintDna';
+import { formatChapterTitle } from '../../../shared/chapterTitle';
 
 export function extractForeshadowsFromBlueprint(blueprint: FusionBlueprint): ForeshadowItem[] {
   const items: ForeshadowItem[] = [];
@@ -50,8 +51,7 @@ export function buildChaptersFromBlueprint(blueprint: FusionBlueprint, now: stri
 
   return beats.map((beat, index) => {
     const chNo = index + 1;
-    const rawTitle = beat.title.trim();
-    const formattedTitle = rawTitle.startsWith('第') ? rawTitle : `第${chNo}章：${rawTitle}`;
+    const formattedTitle = formatChapterTitle(chNo, beat.title);
     return {
       id: `ch-bp-${Date.now()}-${chNo}-${Math.random().toString(36).slice(2, 5)}`,
       chapterNo: chNo,

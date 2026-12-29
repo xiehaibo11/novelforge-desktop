@@ -2,7 +2,7 @@
 
 import type { DeAiOptions } from '../../../shared/types';
 import { DEAI_GENRE_PROFILES, DEAI_INTENSITIES } from '../allowlists';
-import { isOneOf, isRecord, isStringArray } from '../guards';
+import { isOneOf, isRecord, isStringArray, pickWriterSkillIds } from '../guards';
 
 export function parseDeAiOptions(raw: unknown): DeAiOptions | null {
   if (!isRecord(raw)) {
@@ -26,6 +26,7 @@ export function parseDeAiOptions(raw: unknown): DeAiOptions | null {
     intensity: raw.intensity,
     preserveDialogue: raw.preserveDialogue,
     styleTags: [...raw.styleTags],
+    ...pickWriterSkillIds(raw),
   };
 
   if (raw.genreProfile !== undefined) {

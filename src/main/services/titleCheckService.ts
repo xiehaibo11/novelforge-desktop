@@ -8,7 +8,6 @@ import type {
   TitleConflictMatch,
   TitleSourceCheckDetail,
   TitleUniquenessReport,
-  TitleUniquenessStatus,
 } from '../../shared/types';
 import type {
   LocalTitleEntry,
@@ -21,6 +20,7 @@ import { normalizeBookTitle } from './titleCheck/normalize';
 import { checkFanqie, checkZongheng } from './titleCheck/remoteSources';
 import { checkBaike, checkWebIndex } from './titleCheck/webSources';
 import { checkLocalLibrary } from './titleCheck/localSource';
+import { decideTitleUniqueness } from './titleCheck/uniquenessVerdict';
 
 export { detectSourceTitleLeak } from './titleCheck/sourceLeak';
 export type { LocalTitleEntry, TitleCheckServiceOptions } from './titleCheck/types';
@@ -137,7 +137,7 @@ export class TitleCheckService {
         ...baikeRes.matches,
         ...webIdxRes.matches,
       ];
-      if (remoteDetails.some((d) => d.ok)) {
+      if (fanqieRes.detail.ok) {
         this.setCacheEntry(normalizedTitle, {
           details: remoteDetails,
           matches: remoteMatches,
@@ -155,26 +155,7 @@ export class TitleCheckService {
     const exactMatches = allMatches.filter((m) => m.matchType === 'exact');
     const similarMatches = allMatches.filter((m) => m.matchType === 'similar');
     const maxSimilarity = allMatches.length > 0 ? allMatches[0].similarity : 0;
-    const onlineOkCount = remoteDetails.filter((d) => d.ok).length;
-
-    let status: TitleUniquenessStatus;
-    let summary: string;
-
-    if (exactMatches.length > 0) {
-      status = 'duplicate';
-      const sources = Array.from(new Set(exactMatches.map((m) => m.sourceLabel))).join('、');
-      summary = `检测到同名冲突（命中：${sources}），不可直接使用，请更换全网唯一书名。`;
-    } else if (similarMatches.length > 0) {
-      status = 'similar';
-      const top = similarMatches[0];
-      summary = `存在高度近似书名《${top.matchedTitle}》（${top.sourceLabel} · 相似度 ${top.similarity}%），建议微调差异化。`;
-    } else if (onlineOkCount === 0) {
-      status = 'offline-unchecked';
-      summary = '当前网络离线，已通过本地书库与拆书库查重；联网后可复查全网平台。';
-    } else {
-      status = 'unique';
-      summary = `已通过 ${onlineOkCount}/4 个全网公开数据源与本地拆书库校验，未发现重名或高危撞名。`;
-    }
+    const { status, summary } = decideTitleUniqueness({ exactMatches, similarMatches, remoteDetails });
 
     return {
       title: rawTitle,

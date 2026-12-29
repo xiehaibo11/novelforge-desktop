@@ -1,4 +1,5 @@
-// 番茄作家课堂「新手专区」技能：由子代理通读原文后用自己的话归纳，来源见各模块 sources；可直接手工修改
+// 番茄作家课堂「新手专区」技能：按主题提炼，来源见作家课堂目录
+import { sourcesFor } from './courses';
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
@@ -18,7 +19,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '开篇几段内就让主角面对必须立刻应对的麻烦，背景靠行动带出。',
       '开头两三千字内安排有明确变化的事件，主事件要改变主角处境。',
       '每章结尾抛出新麻烦或反转，三章之内的难度与代价逐级升高。',
-      '开篇两万字是平台判断能否签约的字数：这一段要有完整故事线，主角出场并推动主线，不写无剧情的流水账与灌水描写。',
+      '开篇阶段先完成一条有起落的故事线，主角出场并推动主线，不写无剧情的流水账与灌水描写。',
     ],
     checklist: [
       '开篇三百字内，故事是否已经开始、主角是否已登场、背景是否交代清楚？',
@@ -26,15 +27,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '第一章结尾是否留下了让读者想点开下一章的悬念？',
       '开头两三千字内，主角的处境是否已经发生改变？',
     ],
-    sources: [
-      { title: '稿酬福利｜获得稿费前，你会经历哪些环节', link: 'https://fanqienovel.com/writer/zone/article/7399504381202137150' },
-      { title: '自查清单｜投稿前必看：缺钩子、流水账、切入慢，开篇这样救', link: 'https://fanqienovel.com/writer/zone/article/7709437590268543038' },
-      { title: '自查清单｜投稿前必看：开篇设定自然、场面立体的2个关键', link: 'https://fanqienovel.com/writer/zone/article/7711651779401760830' },
-      { title: '开书准备｜新手如何写一个好故事（上）', link: 'https://fanqienovel.com/writer/zone/article/7407742604059623448' },
-      { title: '写作避雷｜新手写作五大避雷针', link: 'https://fanqienovel.com/writer/zone/article/7511925003550457881' },
-      { title: '开篇设计｜两个开头示例让你少走弯路！', link: 'https://fanqienovel.com/writer/zone/article/7545081439683870745' },
-      { title: '开篇设计｜三步公式打造高黏性开头（下）', link: 'https://fanqienovel.com/writer/zone/article/7478306809401327640' },
-    ],
+    sources: sourcesFor('fq-opening-hook'),
   },
   {
     id: 'fq-chapter-hook',
@@ -45,7 +38,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
     defaultOn: true,
     summary: '章末留悬念，伏笔按时埋下、按时回收',
     rules: [
-      '每章结尾留小悬念，把本章事件的结果推迟到下一章开头。',
+      '本章先兑现阶段目标，再用尚未解决的问题引向下章。',
       '悬念先写动作与现象，原因分批揭开，不在同一章全部说破。',
       '伏笔藏在日常动作、闲聊或人物反常反应里，不单独停下来描写。',
       '伏笔埋下后三到五章内要有回应，揭开时顺带埋下新疑问。',
@@ -56,14 +49,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '近期埋下的伏笔是否在三到五章内有了回应？',
       '伏笔是否已登记，并标明预计回收的章节？',
     ],
-    sources: [
-      { title: '钩子设计｜从定义到实战，0-1解析钩子设置技巧（上）', link: 'https://fanqienovel.com/writer/zone/article/7488224385929576473' },
-      { title: '钩子设计｜从定义到实战，0-1解析钩子设置技巧（下）', link: 'https://fanqienovel.com/writer/zone/article/7488225861238276121' },
-      { title: '钩子设计｜好钩子就是九连环（上）', link: 'https://fanqienovel.com/writer/zone/article/7486450671865036825' },
-      { title: '钩子设计｜好钩子就是九连环（下）', link: 'https://fanqienovel.com/writer/zone/article/7486738667394842648' },
-      { title: '钩子设计｜拯救平淡剧情！五类钩子设置指南（上）', link: 'https://fanqienovel.com/writer/zone/article/7600383693126893593' },
-      { title: '钩子设计｜拯救平淡剧情！五类钩子设置指南（下）', link: 'https://fanqienovel.com/writer/zone/article/7494160067952902169' },
-    ],
+    sources: sourcesFor('fq-chapter-hook'),
   },
   {
     id: 'fq-outline-arc',
@@ -71,7 +57,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
     tab: '新手专区',
     genres: [],
     stages: ['outline', 'review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '先立主线句与卷纲，再拆阶段细纲，防止中途崩盘',
     rules: [
       '动笔前先写一句主线：谁在何种困境中，为了什么目标，对抗什么力量。',
@@ -85,14 +71,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '境界或等级的晋级条件是否写明，有无越级战胜的情况？',
       '本章的目标、冲突与结尾悬念是否都已落到纸面？',
     ],
-    sources: [
-      { title: '大纲设计｜打破“剧情散架”：让主线真正“立”起来', link: 'https://fanqienovel.com/writer/zone/article/7656736024898322457' },
-      { title: '大纲设计｜从“平”到“爽”：学会黄金节奏点，让故事张弛有度', link: 'https://fanqienovel.com/writer/zone/article/7656736513551515673' },
-      { title: '质感提升｜告别中期疲软：长篇防崩文自救指南', link: 'https://fanqienovel.com/writer/zone/article/7673406206286757950' },
-      { title: '稳定更新｜连载半年不断更的作者，是怎么做到的？', link: 'https://fanqienovel.com/writer/zone/article/7665658688345997337' },
-      { title: '开书准备｜新手如何写一个好故事（下）', link: 'https://fanqienovel.com/writer/zone/article/7673731761750163518' },
-      { title: '开书准备｜轻装写作技巧，心态才是关键！', link: 'https://fanqienovel.com/writer/zone/article/7524993113262145598' },
-    ],
+    sources: sourcesFor('fq-outline-arc'),
   },
   {
     id: 'fq-character-setting',
@@ -100,7 +79,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
     tab: '新手专区',
     genres: [],
     stages: ['outline', 'chapter', 'review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '人设靠抉择与关系立住，动机与设定前后一致',
     rules: [
       '重要角色写明身份、欲望、弱点与一句话标签，关键场面前对照人设。',
@@ -114,22 +93,16 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '主角的选择是否守住了他已确立的底线？',
       '文中的力量或规则与前文记录是否一致？',
     ],
-    sources: [
-      { title: '自查清单｜投稿前必查：人设崩塌、反派降智…这些坑你踩了吗？', link: 'https://fanqienovel.com/writer/zone/article/7713858885009817625' },
-      { title: '自查清单｜投稿前必查：人物有问题，多半出在动机、转变和对话上', link: 'https://fanqienovel.com/writer/zone/article/7713859726768881689' },
-      { title: '质感提升｜告别千人一面：带你写出有血有肉的人物', link: 'https://fanqienovel.com/writer/zone/article/7673467691482497086' },
-      { title: '人物塑造｜告别“纸片人”，让主角真正“立”起来', link: 'https://fanqienovel.com/writer/zone/article/7650457763662790681' },
-      { title: '自查清单｜投稿前必看：设定崩了怎么圆？', link: 'https://fanqienovel.com/writer/zone/article/7713806337875902488' },
-      { title: '世界观搭建｜打破“流水账升级”：让剧情真正“爽”起来', link: 'https://fanqienovel.com/writer/zone/article/7651934392931057689' },
-    ],
+    sources: sourcesFor('fq-character-setting'),
   },
   {
     id: 'fq-title-blurb',
+    openingOnly: true,
     title: '选题书名与简介',
     tab: '新手专区',
     genres: [],
     stages: ['outline'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '选题、书名、简介与封面的包装要点',
     rules: [
       '题材先看作者擅长和喜欢的类型，热门题材可借鉴但别盲目追。',
@@ -143,14 +116,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '书名是否与作品题材和内容相符？',
       '选的题材是否是作者能写下去、有积累的类型？',
     ],
-    sources: [
-      { title: '写作避雷｜网文选题秘诀，打造你的专属风格！', link: 'https://fanqienovel.com/writer/zone/article/7588076684453101592' },
-      { title: '开书准备｜轻装写作技巧，心态才是关键！', link: 'https://fanqienovel.com/writer/zone/article/7524993113262145598' },
-      { title: '开书准备｜开书前的六大硬核筹备要点', link: 'https://fanqienovel.com/writer/zone/article/7409885940115570750' },
-      { title: '开书准备｜大纲这样写才不崩', link: 'https://fanqienovel.com/writer/zone/article/7528322925343014936' },
-      { title: '大纲设计｜“核心纲 + 强设定”，让你的剧情一顺到底！', link: 'https://fanqienovel.com/writer/zone/article/7535768836570611736' },
-      { title: '作品包装｜封面简介双剑合璧，作品突围在此一举！', link: 'https://fanqienovel.com/writer/zone/article/7480101551080489022' },
-    ],
+    sources: sourcesFor('fq-title-blurb'),
   },
   {
     id: 'fq-timeline-structure',
@@ -158,7 +124,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
     tab: '新手专区',
     genres: [],
     stages: ['outline', 'chapter', 'review'],
-    defaultOn: false,
+    defaultOn: true,
     summary: '管好故事时间，正确使用倒叙、插叙与多线',
     rules: [
       '用一张时间线表记录每章的故事日期、季节、角色位置与伤势，写前先查表，写后补记。',
@@ -171,20 +137,14 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '插叙或回忆结束时，是否清楚交代了已经回到当下？',
       '多线汇合时，各人的出发时间与路程是否合理？',
     ],
-    sources: [
-      { title: '时间线设计｜多线并行不乱套，一张表管好所有故事线', link: 'https://fanqienovel.com/writer/zone/article/7694243995479719960' },
-      { title: '时间线设计｜拒绝叙事碎片化：巧用插叙制造记忆点', link: 'https://fanqienovel.com/writer/zone/article/7694216424226570264' },
-      { title: '时间线设计｜告别“平铺直叙”：用倒叙让开头自带悬念', link: 'https://fanqienovel.com/writer/zone/article/7686431858728386585' },
-      { title: '时间线设计｜百万长篇不翻车？一张表帮你全搞定（上）', link: 'https://fanqienovel.com/writer/zone/article/7686424016260694041' },
-      { title: '时间线设计｜百万长篇不翻车？一张表帮你全搞定（下）', link: 'https://fanqienovel.com/writer/zone/article/7686428337001988121' },
-    ],
+    sources: sourcesFor('fq-timeline-structure'),
   },
   {
     id: 'fq-scene-emotion',
     title: '场景动作与情绪描写',
     tab: '新手专区',
     genres: [],
-    stages: ['chapter'],
+    stages: ['chapter', 'polish'],
     defaultOn: true,
     summary: '用细节、动作与生理反应写出画面和情绪',
     rules: [
@@ -198,18 +158,14 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '情绪是否通过动作或身体反应传达，而非直接点明？',
       '关键动作是否写出了过程，而不只写结果？',
     ],
-    sources: [
-      { title: '专项练习｜故事读起来像说明书？场景&动作描写问题全解析', link: 'https://fanqienovel.com/writer/zone/article/7647116109509836824' },
-      { title: '专项练习｜故事为什么平淡？细节&情绪问题全解析', link: 'https://fanqienovel.com/writer/zone/article/7646324390728056856' },
-      { title: '质感提升｜告别千人一面：带你写出有血有肉的人物', link: 'https://fanqienovel.com/writer/zone/article/7673467691482497086' },
-    ],
+    sources: sourcesFor('fq-scene-emotion'),
   },
   {
     id: 'fq-sentence-dialogue',
     title: '句式、对白与排版',
     tab: '新手专区',
     genres: [],
-    stages: ['chapter', 'review'],
+    stages: ['chapter', 'review', 'polish'],
     defaultOn: true,
     summary: '句子短而清楚，对白有来有回，段落有节奏',
     rules: [
@@ -223,20 +179,15 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '每段对白是否带来了信息、冲突或关系的变化？',
       '换人说话时是否另起了段落，标点是否统一为全角？',
     ],
-    sources: [
-      { title: '专项练习｜读者为什么划走？网文句式&对白问题全解析', link: 'https://fanqienovel.com/writer/zone/article/7643673832263270462' },
-      { title: '自查清单｜投稿前必查：告别“文风呆板”和“错误排版”', link: 'https://fanqienovel.com/writer/zone/article/7706791304272805913' },
-      { title: '自查清单｜投稿前必查：影响作品质量的8个文字硬伤', link: 'https://fanqienovel.com/writer/zone/article/7704982125124010009' },
-      { title: '质感提升｜告别低级失误：发稿前必做的四步自查', link: 'https://fanqienovel.com/writer/zone/article/7672343903181226008' },
-    ],
+    sources: sourcesFor('fq-sentence-dialogue'),
   },
   {
     id: 'fq-anti-flab-review',
     title: '去注水与审稿自查',
     tab: '新手专区',
     genres: [],
-    stages: ['chapter', 'review'],
-    defaultOn: false,
+    stages: ['chapter', 'review', 'polish'],
+    defaultOn: true,
     summary: '删掉无效描写与信息，排查流水账和套路重复',
     rules: [
       '每章都要检查有没有新信息、关系变化或冲突升级，至少具备其一，否则删减或改写。',
@@ -249,12 +200,7 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '本章是否有信息、关系或冲突上的实质变化？',
       '近几章是否出现了同一桥段且冲突核心没有变化？',
     ],
-    sources: [
-      { title: '自查清单｜投稿前必看：告别注水、信息杂与套路重复的3个关键', link: 'https://fanqienovel.com/writer/zone/article/7719051288473780249' },
-      { title: '质感提升｜告别重复表达：学会给文字做“减法”', link: 'https://fanqienovel.com/writer/zone/article/7672341247800918040' },
-      { title: '写作避雷｜新手写作五大避雷针', link: 'https://fanqienovel.com/writer/zone/article/7511925003550457881' },
-      { title: '开书准备｜巅峰榜榜首顶级教学局', link: 'https://fanqienovel.com/writer/zone/article/7473704731601289241' },
-    ],
+    sources: sourcesFor('fq-anti-flab-review'),
   },
   {
     id: 'fq-cause-effect',
@@ -276,11 +222,6 @@ export const BEGINNER_SKILLS: readonly WriterSkillModule[] = [
       '这条支线最终能否回到主线或与主线产生关联？',
       '本章有没有违反既定的世界规则或能力限制？',
     ],
-    sources: [
-      { title: '大神答疑丨还在纠结怎么写？3步带你找到答案！', link: 'https://fanqienovel.com/writer/zone/article/7576612076861259838' },
-      { title: '写作避雷｜节奏混乱？冲突乏力？爽点不足？一篇让你从踩雷到吸睛', link: 'https://fanqienovel.com/writer/zone/article/7598058727509327896' },
-      { title: '大神答疑｜新手写作第一步？先动笔再说！', link: 'https://fanqienovel.com/writer/zone/article/7571294020903632958' },
-      { title: '写作地图｜六步带你突破四大写作难关！', link: 'https://fanqienovel.com/writer/zone/article/7561060957946920984' },
-    ],
+    sources: sourcesFor('fq-cause-effect'),
   },
 ];

@@ -5,13 +5,18 @@ import type { ChapterItem, CharacterCard, ForeshadowItem, NovelProject, StoryLed
 import type { IpcHandlerDeps } from '../deps';
 import { registerChannel } from '../registerChannel';
 import { toSafeResult, validationError } from '../safeResult';
+import { syncMainSkillSettings } from '../../services/writer/skillBlock';
 import { parseCreateProjectRequest, parseProjectPatch } from '../validators/project';
 import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseStoryLedger } from '../validators/writer';
 
 export function registerWorkspaceChannels(deps: IpcHandlerDeps): void {
   const { storage } = deps;
   registerChannel<WorkspaceState>(IPC_CHANNELS.WORKSPACE_LOAD, async () =>
-    toSafeResult(() => storage.loadWorkspace(), 'WORKSPACE_LOAD_ERROR'),
+    toSafeResult(async () => {
+      const ws = await storage.loadWorkspace();
+      syncMainSkillSettings(ws.settings.skills);
+      return ws;
+    }, 'WORKSPACE_LOAD_ERROR'),
   );
 
   registerChannel<NovelProject>(IPC_CHANNELS.PROJECT_UPDATE, async (_event, rawPatch, rawProjectId) => {

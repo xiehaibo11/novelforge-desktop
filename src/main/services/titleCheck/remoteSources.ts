@@ -43,7 +43,11 @@ export async function checkFanqie(runtime: TitleCheckRuntime, cleanTitle: string
 
     const payload = await fetchJson(runtime, endpoint);
     const data = isRecord(payload) && isRecord(payload.data) ? payload.data : null;
-    const list = data && Array.isArray(data.ret_data) ? data.ret_data : [];
+    if (!isRecord(payload) || (payload.code !== undefined && Number(payload.code) !== 0) ||
+        !data || !Array.isArray(data.ret_data)) {
+      throw new Error('番茄未返回有效的书名检索结果');
+    }
+    const list = data.ret_data;
     const matches: TitleConflictMatch[] = [];
     const seen = new Set<string>();
 

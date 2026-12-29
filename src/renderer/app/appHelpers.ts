@@ -1,4 +1,5 @@
 import { LLM_PROVIDER_PRESETS, THEME_PRESETS } from '@shared/constants';
+import { isLlmConfigured } from '@shared/llmReady';
 import type { AccentColorId, AppSettings, AppThemeId } from '@shared/types';
 
 export function applyDocumentTheme(themeId: AppThemeId, accentId: AccentColorId): void {
@@ -14,28 +15,7 @@ export function applyDocumentTheme(themeId: AppThemeId, accentId: AccentColorId)
 }
 
 export function isLlmReady(settings: AppSettings): boolean {
-  const preset = settings.llm.providerPreset;
-  if (preset === 'openai-oauth' || preset === 'claude-code' || preset === 'gemini-oauth') {
-    return true;
-  }
-  const presetMeta = LLM_PROVIDER_PRESETS[preset];
-  const baseUrl = settings.llm.baseUrl.trim() || presetMeta?.baseUrl || '';
-  const model = settings.llm.model.trim() || presetMeta?.defaultModel || '';
-  if (!baseUrl || !model) {
-    return false;
-  }
-  try {
-    const parsed = new URL(baseUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-  if (preset === 'ollama') {
-    return true;
-  }
-  return settings.llm.apiKey.trim().length > 0;
+  return isLlmConfigured(settings.llm);
 }
 
 export function getLlmStatusBadgeText(settings: AppSettings): string {

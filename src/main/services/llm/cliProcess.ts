@@ -51,11 +51,13 @@ export function runCliProcess(
   binaryPath: string,
   args: readonly string[],
   options: {
-    stdinText?: string;
-    timeoutMs: number;
-    stripEnvKeys?: readonly string[];
-    autoConfirmPrompts?: readonly CliAutoReplyRule[];
-    onOutputChunk?: (chunk: string) => void;
+    readonly stdinText?: string;
+    readonly timeoutMs: number;
+    readonly stripEnvKeys?: readonly string[];
+    readonly autoConfirmPrompts?: readonly CliAutoReplyRule[];
+    readonly onOutputChunk?: (chunk: string) => void;
+    readonly onStdoutChunk?: (chunk: string) => void;
+    readonly signal?: AbortSignal;
   },
 ): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
@@ -81,6 +83,28 @@ export function runCliProcess(
     let settled = false;
     const repliedRuleIndexes = new Set<number>();
 
+    const handleAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      child.kill('SIGTERM');
+      const forceTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill('SIGKILL');
+        }
+      }, 800);
+      forceTimer.unref();
+      reject(Object.assign(new Error('生成已由用户手动停止'), { name: 'AbortError' }));
+    };
+
+    if (options.signal?.aborted) {
+      child.kill('SIGTERM');
+      reject(Object.assign(new Error('生成已由用户手动停止'), { name: 'AbortError' }));
+      return;
+    }
+    options.signal?.addEventListener('abort', handleAbort, { once: true });
+
     const checkAutoConfirm = (combined: string): void => {
       if (!options.autoConfirmPrompts || options.autoConfirmPrompts.length === 0) {
         return;
@@ -103,6 +127,7 @@ export function runCliProcess(
     const finish = (code: number | null): void => {
       if (settled) return;
       settled = true;
+      options.signal?.removeEventListener('abort', handleAbort);
       clearTimeout(timer);
       if (killTimer) clearTimeout(killTimer);
       resolve({ code, stdout, stderr, timedOut });
@@ -127,6 +152,7 @@ export function runCliProcess(
     child.stdout.on('data', (chunk: string) => {
       stdout += chunk;
       options.onOutputChunk?.(chunk);
+      options.onStdoutChunk?.(chunk);
       checkAutoConfirm(`${stdout}\n${stderr}`);
     });
     child.stderr.on('data', (chunk: string) => {
@@ -138,6 +164,7 @@ export function runCliProcess(
     child.on('error', (err) => {
       if (settled) return;
       settled = true;
+      options.signal?.removeEventListener('abort', handleAbort);
       clearTimeout(timer);
       reject(err);
     });

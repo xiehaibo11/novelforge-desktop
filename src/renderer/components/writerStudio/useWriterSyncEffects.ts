@@ -10,8 +10,18 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
     setWriterProgress, activeChapter, setDraftTitle, setDraftStatus, setDraftHook, setDraftConflict, setDraftPayoff, setDraftMeme,
     setDraftSceneBeats, setDraftContent, setPremiseDraft, setReviewReport, setSavingLedger, setLedgerDraft, ledgerSaveTimerRef, setEditingCharId,
     setEditingCharName, setNewCharName, setNewCharArchetype, setNewCharCatchphrase, setNewFsTitle, setNewFsDetail, generatingMode, setGenElapsedSec,
-    setGenWarning, baseContinueContentRef, activeChapterIdRef, targetChapterWordsRef,
+    setGenWarning, baseContinueContentRef, activeChapterIdRef, targetChapterWordsRef, isDirty,
   } = ctx;
+  // 本章有未保存修改时拦住关窗/退出，由主进程弹确认框（见 app/window.ts 的 will-prevent-unload）
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = false;
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
   useEffect(() => {
     if (generatingMode === null) {
       setGenElapsedSec(0);

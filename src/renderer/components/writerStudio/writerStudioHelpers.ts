@@ -1,4 +1,5 @@
-import type { CharacterCard, ChapterItem, ForeshadowItem, NovelProject } from '@shared/types';
+import type { CharacterCard, ChapterItem, ForeshadowItem, NextChapterOutlineRequest, NovelProject, StoryLedger } from '@shared/types';
+import { PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
 import { ROLE_LABELS, STATUS_META } from './constants';
 
 export function countWords(text: string): number {
@@ -84,4 +85,56 @@ export function compileBookMarkdown(
     ...chLines,
     '',
   ].join('\n');
+}
+
+/** 待规划的空白章：标题是占位，四幕开写前会先按前文规划标题与细纲 */
+export function createPlaceholderChapter(chapterNo: number): ChapterItem {
+  return {
+    id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    chapterNo,
+    title: `第${chapterNo}章：${PLACEHOLDER_CHAPTER_TITLE}`,
+    outlineHook: '',
+    outlineConflict: '',
+    outlinePayoff: '',
+    memeLine: '',
+    content: '',
+    status: 'outline',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** 规划第 chapterNo 章细纲的请求：衔接它之前最近两章的细纲与正文结尾 */
+export function buildNextOutlineRequest(input: {
+  readonly chapterNo: number;
+  readonly priorChapters: readonly ChapterItem[];
+  readonly project: NovelProject;
+  readonly premise: string;
+  readonly characters: readonly CharacterCard[];
+  readonly foreshadows: readonly ForeshadowItem[];
+  readonly storyLedger: StoryLedger;
+  readonly useLlm: boolean;
+}): NextChapterOutlineRequest {
+  const { project } = input;
+  return {
+    nextChapterNo: input.chapterNo,
+    project: {
+      title: project.title,
+      premise: input.premise.trim() || project.premise,
+      goldenFinger: project.goldenFinger,
+      styles: project.styles,
+      writerSkillIds: project.writerSkillIds,
+    },
+    recentChapters: input.priorChapters.slice(-2).map((ch) => ({
+      chapterNo: ch.chapterNo,
+      title: ch.title,
+      outlineHook: ch.outlineHook,
+      outlineConflict: ch.outlineConflict,
+      outlinePayoff: ch.outlinePayoff,
+      content: ch.content.slice(-1000),
+    })),
+    characters: [...input.characters],
+    openForeshadows: input.foreshadows.filter((f) => f.status === 'open'),
+    storyLedger: input.storyLedger,
+    useLlm: input.useLlm,
+  };
 }

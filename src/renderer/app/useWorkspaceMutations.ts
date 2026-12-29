@@ -1,5 +1,4 @@
 import { useCallback } from 'react';
-import { DEFAULT_PROJECT, PRESET_TITLE_IDEAS } from '@shared/constants';
 import type { AppSettings, ChapterItem, CharacterCard, DramaEpisode, ForeshadowItem, NovelProject, StoryLedger, WorkspaceState } from '@shared/types';
 import type { AppSession } from './useAppSession';
 
@@ -16,7 +15,7 @@ export interface WorkspaceMutations {
 
 export function useWorkspaceMutations(session: AppSession): WorkspaceMutations {
   const { setWorkspace, setIsEditingTitle, setTitleDraft, setVideoInitialChapterId,
-    setWorkspaceResetVersion, setTitleIdeas, setHasGeneratedTitles, setDeAiEditorText,
+    setWorkspaceResetVersion, setDeAiEditorText,
     setActiveChapterId, setLinkedDeAiChapterId, setPreferredTargetWords, setAutoWriteChapterId,
     setProjectMenuOpen } = session;
   const handleProjectUpdated = useCallback((updated: NovelProject): void => {
@@ -51,19 +50,6 @@ export function useWorkspaceMutations(session: AppSession): WorkspaceMutations {
     setActiveChapterId(next.chapters[0]?.id ?? null);
     setLinkedDeAiChapterId(next.chapters[0]?.id ?? null);
     setDeAiEditorText(next.chapters[0]?.content || next.project.draftText || '');
-    const linkedBp = next.project.sourceBlueprintId
-      ? next.fusionHistory.find((bp) => bp.id === next.project.sourceBlueprintId)
-      : undefined;
-    if (linkedBp && linkedBp.recommendedTitles.length > 0) {
-      setTitleIdeas(linkedBp.recommendedTitles);
-      setHasGeneratedTitles(true);
-    } else if (next.project.id === DEFAULT_PROJECT.id) {
-      setTitleIdeas([...PRESET_TITLE_IDEAS]);
-      setHasGeneratedTitles(false);
-    } else {
-      setTitleIdeas([]);
-      setHasGeneratedTitles(false);
-    }
     setWorkspaceResetVersion((v) => v + 1);
     setProjectMenuOpen(false);
   }, []);

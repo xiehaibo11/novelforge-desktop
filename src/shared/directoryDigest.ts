@@ -5,12 +5,18 @@ import type {
   SourceChapterRef,
 } from './types';
 
+import {
+  MAX_SOURCE_CHAPTER_CATALOG,
+  extractChaptersFromPlainText,
+} from './plainTextCatalog';
+
+export { MAX_SOURCE_CHAPTER_CATALOG, extractChaptersFromPlainText };
+
 const OPENING_CHAPTER_LIMIT = 20;
 const MID_ARC_SAMPLE_LIMIT = 35;
 const LATEST_CHAPTER_LIMIT = 5;
 const MAX_USER_NOTES_CHARS = 1800;
 const MAX_TOTAL_DIGEST_CHARS = 4800;
-export const MAX_SOURCE_CHAPTER_CATALOG = 2000;
 /** 内置离线快照目录的伪造卷名，真实番茄目录不会出现此卷名。 */
 export const OFFLINE_SAMPLE_VOLUME_NAME = '第一卷：离线示例试读卷';
 
@@ -24,58 +30,6 @@ export function isOfflineSampleCatalog(
   chapters: readonly { readonly volumeName?: string }[] | undefined,
 ): boolean {
   return (chapters ?? []).some((ch) => ch.volumeName === OFFLINE_SAMPLE_VOLUME_NAME);
-}
-
-const PLAIN_VOLUME_RE =
-  /^\s*(?:第\s*[0-9一二三四五六七八九十百千万零两]+\s*[卷部季篇]|(?:Volume|Vol\.?)\s*\d+)[^\n]{0,40}$/i;
-const PLAIN_CHAPTER_RE =
-  /^\s*(?:#{1,3}\s*)?(?:第\s*[0-9一二三四五六七八九十百千万零两]+\s*[章回节话幕]|Chapter\s+\d+|CH\.?\s*\d+)(?:[\s:：·\-—、.]+[^\n]{0,60})?$/i;
-
-/**
- * 从用户导入的整本小说 TXT/MD 文本中自动解析章节目录与分卷结构，
- * 以便导入自有整书后也能直接用于「整书全章参考」创作。
- */
-export function extractChaptersFromPlainText(content: string): {
-  readonly chapters: SourceChapterRef[];
-  readonly volumes: string[];
-} {
-  const lines = content.split(/\r?\n/);
-  const chapters: SourceChapterRef[] = [];
-  const volumes: string[] = [];
-  const seenVolumes = new Set<string>();
-  let currentVolume = '第一卷';
-
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    if (trimmed.length === 0 || trimmed.length > 72) {
-      continue;
-    }
-    if (PLAIN_VOLUME_RE.test(trimmed) && !PLAIN_CHAPTER_RE.test(trimmed)) {
-      currentVolume = trimmed.slice(0, 40);
-      if (!seenVolumes.has(currentVolume)) {
-        seenVolumes.add(currentVolume);
-        volumes.push(currentVolume);
-      }
-      continue;
-    }
-    if (PLAIN_CHAPTER_RE.test(trimmed)) {
-      const cleanedTitle = trimmed.replace(/^#{1,3}\s*/, '').trim().slice(0, 80);
-      if (!seenVolumes.has(currentVolume)) {
-        seenVolumes.add(currentVolume);
-        volumes.push(currentVolume);
-      }
-      chapters.push({
-        order: chapters.length + 1,
-        title: cleanedTitle,
-        volumeName: currentVolume,
-      });
-      if (chapters.length >= MAX_SOURCE_CHAPTER_CATALOG) {
-        break;
-      }
-    }
-  }
-
-  return { chapters, volumes };
 }
 
 /**
@@ -240,4 +194,31 @@ export function buildFullBookDirectoryDigest({
       : directoryBlock;
 
   return [clippedDirectory, notesSection].filter((s) => s.length > 0).join('\n\n');
+}
+
+/** 拆书入参里随目录附带的字段：只有真实目录才带章节资产，离线快照目录是内置示例，不进拆书资产 */
+export function buildDirectoryDeconstructFields(input: FullBookDigestInput): {
+  readonly sampleText?: string;
+  readonly sourceChapterCount?: number;
+  readonly sourceVolumes?: readonly string[];
+  readonly sourceChapters?: readonly SourceChapterRef[];
+} {
+  const realDirectory = input.directory && isRealDirectorySource(input.directory.source) ? input.directory : null;
+  const digest = buildFullBookDirectoryDigest({
+    ...input,
+    directory: realDirectory,
+    updateCadence: realDirectory ? input.updateCadence : null,
+  });
+  return {
+    ...(digest ? { sampleText: digest } : {}),
+    ...(realDirectory && realDirectory.totalChapters > 0
+      ? {
+          sourceChapterCount: realDirectory.totalChapters,
+          sourceVolumes: [...realDirectory.volumes],
+          sourceChapters: realDirectory.chapters
+            .slice(0, 2000)
+            .map((ch) => ({ order: ch.order, title: ch.title, volumeName: ch.volumeName })),
+        }
+      : {}),
+  };
 }
