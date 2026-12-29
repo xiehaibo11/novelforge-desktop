@@ -6,6 +6,7 @@ import type { ChatMessage } from './utils';
 import { formatTimeoutSeconds, resolveEffectiveTimeoutMs } from './timeout';
 import { extractAnthropicContent, extractGeminiContent, extractUpstreamError } from './extractors';
 import { callOpenAiCompatible } from './openAiCompatible';
+import { postJsonAdaptive } from './paramCompat';
 
 export async function callGeminiNative(
   config: LlmConfig,
@@ -60,15 +61,18 @@ export async function callGeminiNative(
   }, timeoutMs);
 
   try {
-    const response = await httpFetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': trimmedKey,
+    const response = await postJsonAdaptive(
+      httpFetch,
+      endpoint,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': trimmedKey,
+        },
+        signal: controller.signal,
       },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
+      requestBody,
+    );
 
     const rawText = await response.text();
     let parsed: unknown = null;
@@ -143,16 +147,19 @@ export async function callAnthropicNative(
   }, timeoutMs);
 
   try {
-    const response = await httpFetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': trimmedKey,
-        'anthropic-version': '2023-06-01',
+    const response = await postJsonAdaptive(
+      httpFetch,
+      endpoint,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': trimmedKey,
+          'anthropic-version': '2023-06-01',
+        },
+        signal: controller.signal,
       },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
+      requestBody,
+    );
 
     const rawText = await response.text();
     let parsed: unknown = null;

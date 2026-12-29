@@ -23,6 +23,9 @@ export {
   callLlmChat,
   testLlmConfig,
 } from './llm/chat';
+export {
+  listProviderModels,
+} from './llm/modelFollow';
 export type {
   StreamLlmOptions,
 } from './llm/streamChat';

@@ -25,6 +25,13 @@ export interface CliProviderAuthStatus {
   readonly checkedAt: string;
 }
 
+/** 厂商当前在用的型号名单 */
+export interface ProviderModelList {
+  readonly models: readonly string[];
+  /** 选 auto 时实际会用的型号；会员命令行由官方决定，不返回 */
+  readonly autoModel?: string;
+}
+
 export interface LlmConfig {
   providerPreset: LlmProviderPreset;
   baseUrl: string;

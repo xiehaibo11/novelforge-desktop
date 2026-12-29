@@ -100,7 +100,7 @@ describe('Multi-Provider LlmClient (Gemini / Anthropic / CLI Membership)', () =>
     expect(capturedHeaders['x-api-key']).toBe('sk-ant-test-key-0001');
     expect(capturedHeaders['anthropic-version']).toBe('2023-06-01');
     expect(capturedBody.system).toBe('简洁回复');
-    expect(capturedBody.max_tokens).toBe(256);
+    expect(capturedBody.max_tokens).toBe(2512); // 256 之外给思考留余量
   });
 
   it('uses max_completion_tokens and omits temperature for OpenAI o-series / gpt-5 models', async () => {
@@ -146,11 +146,11 @@ describe('Multi-Provider LlmClient (Gemini / Anthropic / CLI Membership)', () =>
     );
 
     expect(capturedBodies).toHaveLength(2);
-    expect(capturedBodies[0].max_completion_tokens).toBe(2600);
+    expect(capturedBodies[0].max_completion_tokens).toBe(7200);
     expect(capturedBodies[0].max_tokens).toBeUndefined();
     expect(capturedBodies[0].temperature).toBeUndefined();
 
-    expect(capturedBodies[1].max_tokens).toBe(2600);
+    expect(capturedBodies[1].max_tokens).toBe(7200);
     expect(capturedBodies[1].max_completion_tokens).toBeUndefined();
     expect(capturedBodies[1].temperature).toBe(0.8);
   });

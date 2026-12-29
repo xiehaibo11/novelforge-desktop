@@ -2,6 +2,7 @@
 import type { LlmConfig } from '../../../shared/types';
 import { callClaudeCodeCli, callOpenAiCodexCli } from './cliProviders';
 import { isLlmConfigured } from './config';
+import { withCurrentModel, withThinkingRoom } from './modelFollow';
 import { callGeminiCli } from './geminiCli';
 import { streamAnthropicNative, streamGeminiNative } from './streamNative';
 import { streamOpenAiCompatible, type HttpStreamCallOptions } from './streamOpenAi';
@@ -79,11 +80,14 @@ export async function streamLlmChat(
     return reply;
   }
 
-  if (config.providerPreset === 'gemini') {
-    return streamGeminiNative(config, messages, opts);
+  if (opts.signal?.aborted) {
+    throw Object.assign(new Error('生成已由用户手动停止'), { name: 'AbortError' });
   }
-  if (config.providerPreset === 'anthropic') {
-    return streamAnthropicNative(config, messages, opts);
-  }
-  return streamOpenAiCompatible(config, messages, opts);
+  // 「型号已停用」在吐出第一个字之前就会报错，换型号重试不会重复输出
+  return withCurrentModel(config, (ready) => {
+    const roomy: StreamLlmOptions = { ...opts, maxTokens: withThinkingRoom(ready, opts.maxTokens) };
+    if (ready.providerPreset === 'gemini') return streamGeminiNative(ready, messages, roomy);
+    if (ready.providerPreset === 'anthropic') return streamAnthropicNative(ready, messages, roomy);
+    return streamOpenAiCompatible(ready, messages, roomy);
+  });
 }

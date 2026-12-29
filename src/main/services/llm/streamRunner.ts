@@ -1,6 +1,7 @@
 // HTTP 流式请求公共执行器：统一管理超时与外部中断联动信号（含 SSE 读取中途超时保护）、错误提取与脱敏。
 import { resolveHttpFetch } from '../httpFetch';
 import { extractUpstreamError } from './extractors';
+import { postJsonAdaptive } from './paramCompat';
 import { consumeSseOrJsonResponse } from './sseReader';
 import { formatTimeoutSeconds } from './timeout';
 import { redactSecret } from './utils';
@@ -43,12 +44,12 @@ export async function runStreamingHttpRequest(spec: StreamingHttpRequestSpec): P
 
   const httpFetch = await resolveHttpFetch();
   try {
-    const response = await httpFetch(spec.endpoint, {
-      method: 'POST',
-      headers: { ...spec.headers },
-      body: JSON.stringify(spec.requestBody),
-      signal: controller.signal,
-    });
+    const response = await postJsonAdaptive(
+      httpFetch,
+      spec.endpoint,
+      { headers: { ...spec.headers }, signal: controller.signal },
+      spec.requestBody,
+    );
     if (!response.ok) {
       const rawErr = await response.text();
       let parsedErr: unknown = null;

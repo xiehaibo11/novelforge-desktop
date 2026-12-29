@@ -14,7 +14,10 @@ export interface LlmProviderPresetMeta {
     | 'openai-compat';
   readonly baseUrl: string;
   readonly defaultModel: string;
+  /** 不联网也有效的官方别名；具体型号由程序向厂商实时获取，这里不写死 */
   readonly suggestedModels: readonly string[];
+  /** auto 依次尝试的产品线，取其中最新一代（见 llm/modelCatalog.ts） */
+  readonly autoLines?: readonly string[];
   readonly keyPlaceholder: string;
   readonly hint: string;
 }
@@ -27,7 +30,7 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     protocol: 'codex-cli',
     baseUrl: 'https://chatgpt.com',
     defaultModel: 'auto',
-    suggestedModels: ['auto', 'gpt-5.4', 'gpt-5.3-codex', 'o3'],
+    suggestedModels: ['auto'],
     keyPlaceholder: '使用 ChatGPT 会员登录，无需填写 API Key',
     hint: '通过本机官方 Codex CLI 复用 ChatGPT Plus/Pro 会员账号登录，免 API Key 直接调用。',
   },
@@ -50,16 +53,9 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     baseUrl: 'https://antigravity.google',
     // auto = 官方当前默认型号 + 极速档位；型号会被官方下架，默认值不写死具体型号
     defaultModel: 'auto',
-    suggestedModels: [
-      'auto',
-      'gemini-helium-low',
-      'gemini-4-hydrogen-low',
-      'gemini-helium-medium',
-      'gemini-4-hydrogen-medium',
-      'gemini-helium-high',
-    ],
+    suggestedModels: ['auto'],
     keyPlaceholder: '使用 Google 个人/会员账号浏览器授权登录，无需填写 API Key',
-    hint: '通过本机官方 Google Antigravity CLI (agy) 复用 Google 账号 OAuth 授权免 Key 调用。4000 字长章写作推荐选 auto 或 -low 结尾的极速档位；-high 深度思考档位超时会自动降级至 -low 重试。选中的型号若被 Google 下架，会自动改用官方默认型号。',
+    hint: '通过本机官方 Google Antigravity CLI (agy) 复用 Google 账号 OAuth 授权免 Key 调用。4000 字长章写作推荐选 auto（Google 当前默认型号 + 极速档位）或 -low 结尾的型号；-high 深度思考档位超时会自动降级至 -low 重试。选中的型号若被 Google 下架，会自动改用官方默认型号。',
   },
   gemini: {
     label: 'Google Gemini 官方 API（已配好接口 · 只需填密钥）',
@@ -67,8 +63,9 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'api-key',
     protocol: 'gemini-native',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.5-flash',
-    suggestedModels: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+    defaultModel: 'auto',
+    suggestedModels: ['auto'],
+    autoLines: ['gemini-flash'],
     keyPlaceholder: 'AIzaSyxxxxxxxxxxxxxxxxxxxxxxxx（粘贴 Gemini API Key）',
     hint: '官方原生 Gemini 接口已预配置完成，仅需填写 Google AI Studio 密钥即可使用。',
   },
@@ -78,8 +75,9 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'api-key',
     protocol: 'anthropic-native',
     baseUrl: 'https://api.anthropic.com/v1',
-    defaultModel: 'claude-sonnet-4-5',
-    suggestedModels: ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-3-7-sonnet-latest'],
+    defaultModel: 'auto',
+    suggestedModels: ['auto'],
+    autoLines: ['claude-sonnet'],
     keyPlaceholder: 'sk-ant-xxxxxxxxxxxxxxxx（粘贴 Anthropic API Key）',
     hint: '官方 Anthropic Messages 接口已预配置完成，仅需填写 Claude API Key 即可使用。',
   },
@@ -89,8 +87,10 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'api-key',
     protocol: 'openai-compat',
     baseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o-mini',
-    suggestedModels: ['gpt-4o-mini', 'gpt-4.1', 'gpt-4o', 'o4-mini'],
+    defaultModel: 'auto',
+    suggestedModels: ['auto'],
+    // luna 是官方给 gpt-4o-mini 指定的接替产品线，价位相当
+    autoLines: ['gpt-luna', 'gpt-mini'],
     keyPlaceholder: 'sk-proj-xxxxxxxxxxxxxxxx（粘贴 OpenAI API Key）',
     hint: '官方 OpenAI 接口已预配置完成，仅需填写 API Key 即可使用。',
   },
@@ -100,8 +100,9 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'api-key',
     protocol: 'openai-compat',
     baseUrl: 'https://api.deepseek.com/v1',
-    defaultModel: 'deepseek-chat',
-    suggestedModels: ['deepseek-chat', 'deepseek-reasoner'],
+    defaultModel: 'auto',
+    suggestedModels: ['auto'],
+    autoLines: ['deepseek-flash', 'deepseek-chat'],
     keyPlaceholder: 'sk-xxxxxxxxxxxxxxxx（粘贴 DeepSeek API Key）',
     hint: 'DeepSeek 中文网文性价比极高，官方接口已预配置完成，仅需填写 API Key。',
   },
@@ -111,8 +112,9 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'api-key',
     protocol: 'openai-compat',
     baseUrl: 'https://api.siliconflow.cn/v1',
-    defaultModel: 'deepseek-ai/DeepSeek-V3',
-    suggestedModels: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct'],
+    defaultModel: 'auto',
+    suggestedModels: ['auto'],
+    autoLines: ['deepseek-ai/deepseek-flash', 'deepseek-ai/deepseek'],
     keyPlaceholder: 'sk-xxxxxxxxxxxxxxxx（粘贴 SiliconFlow API Key）',
     hint: '国内高速聚合接口已预配置完成，仅需填写 API Key。',
   },
@@ -122,8 +124,8 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'local',
     protocol: 'openai-compat',
     baseUrl: 'http://127.0.0.1:11434/v1',
-    defaultModel: 'qwen2.5:14b',
-    suggestedModels: ['qwen2.5:14b', 'deepseek-r1:14b', 'llama3.1:8b'],
+    defaultModel: 'auto',
+    suggestedModels: ['auto'],
     keyPlaceholder: 'Ollama 本地模型无需填写 API Key',
     hint: '本机离线推理，默认连接 http://127.0.0.1:11434/v1。',
   },

@@ -101,7 +101,7 @@ describe('设定提案落盘（防连载覆盖保护 / 删书清理）与自定�
     const ws = await storage.loadWorkspace();
     await storage.saveSettings({
       ...ws.settings,
-      llm: { ...ws.settings.llm, apiKey: 'sk-online-extract' },
+      llm: { ...ws.settings.llm, model: 'deepseek-flash', apiKey: 'sk-online-extract' },
     });
 
     vi.stubGlobal('fetch', async () =>

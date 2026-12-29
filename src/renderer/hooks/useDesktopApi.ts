@@ -50,6 +50,7 @@ const FALLBACK_DESKTOP_API: DesktopApi = {
   rewriteDeAi: () => notElectronResult(),
   saveSettings: () => notElectronResult(),
   testLlmConnection: () => notElectronResult(),
+  listLlmModels: () => notElectronResult(),
   getCliProviderAuthStatus: () => notElectronResult(),
   loginCliProvider: () => notElectronResult(),
   logoutCliProvider: () => notElectronResult(),

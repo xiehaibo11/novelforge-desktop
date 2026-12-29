@@ -117,6 +117,15 @@ function hasExplicitModel(model: string): boolean {
   return model.length > 0 && model !== 'auto' && model !== 'default';
 }
 
+/** 会员额度所有型号共用，换型号没用：直接用中文讲清什么时候恢复、现在能做什么 */
+function throwIfQuotaExhausted(detail: string): void {
+  if (!/quota reached|RESOURCE_EXHAUSTED/i.test(detail)) return;
+  const hours = /resets in (\d+)h/i.exec(detail)?.[1];
+  throw new Error(
+    `Google 会员额度已用完${hours ? `，约 ${hours} 小时后恢复` : ''}。急着用可以在「主题与接口设置」换成别的模型来源`,
+  );
+}
+
 export async function callAgyCli(
   binary: string,
   config: LlmConfig,
@@ -208,6 +217,7 @@ export async function callAgyCli(
       throw new Error('Google / Antigravity 会员返回内容为空');
     }
     const errDetail = (parsed.error || result.stderr || '').trim().slice(0, 260);
+    throwIfQuotaExhausted(errDetail);
     if (/authentication required|not signed in|login|oauth/i.test(errDetail)) {
       throw new Error(
         'Google / Antigravity 会员尚未登录或授权已过期，请在「主题与接口设置」点击「一键浏览器登录会员」重新完成 Google 账号授权。',
@@ -220,6 +230,7 @@ export async function callAgyCli(
 
   if (result.code !== 0) {
     const detail = (result.stderr || result.stdout).trim().slice(0, 260);
+    throwIfQuotaExhausted(detail);
     if (/authentication required|not signed in|login|oauth/i.test(detail)) {
       throw new Error(
         'Google / Antigravity 会员尚未登录或授权已过期，请在「主题与接口设置」点击「一键浏览器登录会员」重新完成 Google 账号授权。',

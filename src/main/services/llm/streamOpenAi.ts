@@ -1,7 +1,7 @@
 // OpenAI 兼容接口流式输出实现。
 import { LLM_PROVIDER_PRESETS } from '../../../shared/constants';
 import type { LlmConfig } from '../../../shared/types';
-import { isOpenAiOfficialEndpoint } from './config';
+import { isOpenAiReasoningModel, thinkingOffFor } from './config';
 import { extractOpenAiContent } from './extractors';
 import { runStreamingHttpRequest, type HttpStreamCallOptions } from './streamRunner';
 import { resolveEffectiveTimeoutMs } from './timeout';
@@ -42,12 +42,12 @@ export async function streamOpenAiCompatible(
     ...(trimmedKey.length > 0 ? { Authorization: `Bearer ${trimmedKey}` } : {}),
   };
 
-  const isReasoning =
-    isOpenAiOfficialEndpoint(config, baseUrl) && /^(o1|o3|o4|gpt-5)/i.test(model);
+  const isReasoning = isOpenAiReasoningModel(config, baseUrl, model);
   const requestBody: Record<string, unknown> = {
     model,
     messages,
     stream: true,
+    ...thinkingOffFor(config),
     ...(isReasoning ? {} : { temperature }),
     ...(typeof opts.maxTokens === 'number' && Number.isFinite(opts.maxTokens) && opts.maxTokens > 0
       ? { [isReasoning ? 'max_completion_tokens' : 'max_tokens']: Math.floor(opts.maxTokens) }

@@ -42,6 +42,14 @@ describe('agy 型号被官方下架', () => {
     expect(runCliProcess).toHaveBeenCalledTimes(3);
   });
 
+  it('会员额度用完时用中文说明恢复时间，不再换型号重试', async () => {
+    vi.mocked(runCliProcess).mockResolvedValue(
+      done({ status: 'ERROR', response: '', error: 'Individual quota reached. Please upgrade your subscription. Resets in 116h30m55s.' }),
+    );
+    await expect(callAgyCli('agy', configOf('alive-high'), [{ role: 'user', content: '写' }])).rejects.toThrow('额度已用完，约 116 小时后恢复');
+    expect(runCliProcess).toHaveBeenCalledTimes(1);
+  });
+
   it('深度思考档位超时后降到同系列 -low 重试', async () => {
     vi.mocked(runCliProcess)
       .mockResolvedValueOnce({ code: null, stdout: '', stderr: '', timedOut: true })

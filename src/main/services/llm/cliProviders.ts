@@ -5,6 +5,12 @@ import type { LlmConfig } from '../../../shared/types';
 import type { ChatMessage } from './utils';
 import { formatTimeoutSeconds, resolveEffectiveTimeoutMs } from './timeout';
 import { resolveCliBinary, runCliProcess } from './cliProcess';
+import { listCodexModels } from './modelCatalog';
+
+/** 选了具体型号（而不是跟随官方默认）；这类型号会被官方停用，停用后改用官方默认 */
+function isExplicitModel(model: string): boolean {
+  return model.length > 0 && model !== 'auto' && model !== 'default';
+}
 
 export async function callClaudeCodeCli(
   config: LlmConfig,
@@ -30,6 +36,7 @@ export async function callClaudeCodeCli(
     .join('\n\n');
 
   const model = config.model.trim();
+  const explicitModel = isExplicitModel(model);
   const args: string[] = [
     '-p',
     '--output-format',
@@ -38,7 +45,7 @@ export async function callClaudeCodeCli(
     '--tools',
     '',
   ];
-  if (model.length > 0 && model !== 'default' && model !== 'auto') {
+  if (explicitModel) {
     args.push('--model', model);
   }
   if (systemText.length > 0) {
@@ -57,6 +64,9 @@ export async function callClaudeCodeCli(
     throw new Error(`Claude Code 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}）`);
   }
   if (result.code !== 0) {
+    if (explicitModel && /issue with the selected model/i.test(`${result.stdout}\n${result.stderr}`)) {
+      return callClaudeCodeCli({ ...config, model: 'default' }, messages, maxTokens, options);
+    }
     const detail = (result.stderr || result.stdout).trim().slice(0, 240);
     if (/not logged in|login|auth/i.test(detail)) {
       throw new Error('Claude Code 会员尚未登录或会话已过期，请点击「登录 Claude 会员」完成授权。');
@@ -71,7 +81,37 @@ export async function callClaudeCodeCli(
   return reply;
 }
 
+class CodexModelGoneError extends Error {}
+
+/** 本次运行中确认过的结果：想用的型号 → 这个账号实际能用的型号 */
+const codexWorkingModel = new Map<string, string>();
+const MAX_CODEX_MODEL_TRIES = 4;
+
+/** 型号停用或没对这个账号开放时，依次改试官方默认型号和会员名单里的其他型号 */
 export async function callOpenAiCodexCli(
+  config: LlmConfig,
+  messages: ChatMessage[],
+  maxTokens?: number,
+  options?: { readonly signal?: AbortSignal },
+): Promise<string> {
+  const wanted = config.model.trim() || 'auto';
+  const tried = new Set<string>();
+  let model: string | undefined = codexWorkingModel.get(wanted) ?? wanted;
+  for (;;) {
+    tried.add(model);
+    try {
+      const reply = await runCodexOnce({ ...config, model }, messages, maxTokens, options);
+      codexWorkingModel.set(wanted, model);
+      return reply;
+    } catch (err: unknown) {
+      if (!(err instanceof CodexModelGoneError) || tried.size >= MAX_CODEX_MODEL_TRIES) throw err;
+      model = ['auto', ...(await listCodexModels())].find((m) => !tried.has(m));
+      if (!model) throw err;
+    }
+  }
+}
+
+async function runCodexOnce(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
@@ -114,7 +154,7 @@ export async function callOpenAiCodexCli(
     '-o',
     outFile,
   ];
-  if (model.length > 0 && model !== 'auto' && model !== 'default') {
+  if (isExplicitModel(model)) {
     args.push('-m', model);
   }
   args.push('-');
@@ -139,7 +179,15 @@ export async function callOpenAiCodexCli(
     }
 
     if (result.code !== 0 && finalReply.length === 0) {
-      const detail = (result.stderr || result.stdout).trim().slice(0, 240);
+      const output = (result.stderr || result.stdout).trim();
+      // Codex 先打印一大段运行信息，真正的原因在最后的 ERROR 行
+      const detail = (output.match(/^ERROR: .*$/gm)?.pop() ?? output).slice(0, 240);
+      if (/requires a newer version of Codex/i.test(detail)) {
+        throw new Error('本机的 Codex 版本太旧，用不了 OpenAI 的新型号。请在终端运行 npm install -g @openai/codex@latest 更新后再试');
+      }
+      if (/model.*(?:is not supported|not found|does not exist)/i.test(detail)) {
+        throw new CodexModelGoneError(`ChatGPT 会员暂时没有可用的型号：${detail}`);
+      }
       if (/not logged in|login|auth|unauthorized/i.test(detail)) {
         throw new Error('OpenAI 会员 (Codex) 尚未登录，请点击「登录 OpenAI 会员」完成授权。');
       }

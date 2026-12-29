@@ -127,6 +127,8 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SAVE, settings),
   testLlmConnection: (settings: AppSettings) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_TEST_LLM, settings),
+  listLlmModels: (settings: AppSettings) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LLM_LIST_MODELS, settings),
   getCliProviderAuthStatus: (provider: CliAuthProvider) =>
     ipcRenderer.invoke(IPC_CHANNELS.LLM_CLI_AUTH_STATUS, provider),
   loginCliProvider: (provider: CliAuthProvider) =>

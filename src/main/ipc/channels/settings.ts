@@ -1,8 +1,8 @@
 // IPC 通道：设置保存、LLM 连通性与 CLI 会员登录。
 
 import { IPC_CHANNELS } from '../../../shared/ipc';
-import type { AppSettings, CliProviderAuthStatus } from '../../../shared/types';
-import { getCliProviderAuthStatus, isCliAuthPreset, loginCliProvider, logoutCliProvider, testLlmConfig } from '../../services/llmClient';
+import type { AppSettings, CliProviderAuthStatus, ProviderModelList } from '../../../shared/types';
+import { getCliProviderAuthStatus, isCliAuthPreset, listProviderModels, loginCliProvider, logoutCliProvider, testLlmConfig } from '../../services/llmClient';
 import { syncMainSkillSettings } from '../../services/writer/skillBlock';
 import { CLI_AUTH_PROVIDERS } from '../allowlists';
 import type { IpcHandlerDeps } from '../deps';
@@ -57,6 +57,17 @@ export function registerSettingsChannels(deps: IpcHandlerDeps): void {
       );
     },
   );
+
+  registerChannel<ProviderModelList>(IPC_CHANNELS.LLM_LIST_MODELS, async (_event, rawSettings) => {
+    const settings = parseAppSettings(rawSettings);
+    if (!settings) {
+      return validationError('模型设置格式无效');
+    }
+    if (!isCliAuthPreset(settings.llm.providerPreset) && !isValidHttpUrl(settings.llm.baseUrl)) {
+      return validationError('模型 API Base URL 无效，仅支持 http:// 或 https:// 地址');
+    }
+    return toSafeResult(() => listProviderModels(settings.llm), 'LLM_LIST_MODELS_ERROR', [settings.llm.apiKey]);
+  });
 
   registerChannel<CliProviderAuthStatus>(
     IPC_CHANNELS.LLM_CLI_AUTH_STATUS,

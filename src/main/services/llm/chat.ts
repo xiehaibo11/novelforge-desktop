@@ -6,6 +6,17 @@ import { callClaudeCodeCli, callOpenAiCodexCli } from './cliProviders';
 import { callAnthropicNative, callGeminiNative } from './nativeProviders';
 import { callOpenAiCompatible } from './openAiCompatible';
 import { callGeminiCli } from './geminiCli';
+import { resolveModel, withCurrentModel, withThinkingRoom } from './modelFollow';
+
+function callHttpProvider(config: LlmConfig, messages: ChatMessage[], maxTokens?: number): Promise<string> {
+  if (config.providerPreset === 'gemini') {
+    return callGeminiNative(config, messages, maxTokens);
+  }
+  if (config.providerPreset === 'anthropic') {
+    return callAnthropicNative(config, messages, maxTokens);
+  }
+  return callOpenAiCompatible(config, messages, maxTokens);
+}
 
 export async function callLlmChat(
   config: LlmConfig,
@@ -25,13 +36,7 @@ export async function callLlmChat(
   if (config.providerPreset === 'gemini-oauth') {
     return callGeminiCli(config, messages, maxTokens);
   }
-  if (config.providerPreset === 'gemini') {
-    return callGeminiNative(config, messages, maxTokens);
-  }
-  if (config.providerPreset === 'anthropic') {
-    return callAnthropicNative(config, messages, maxTokens);
-  }
-  return callOpenAiCompatible(config, messages, maxTokens);
+  return withCurrentModel(config, (ready) => callHttpProvider(ready, messages, withThinkingRoom(ready, maxTokens)));
 }
 
 export async function testLlmConfig(
@@ -55,9 +60,10 @@ export async function testLlmConfig(
   const latencyMs = Math.max(1, Date.now() - startedAt);
   const preview = reply.replace(/\s+/g, ' ').trim().slice(0, 80);
   const presetMeta = LLM_PROVIDER_PRESETS[config.providerPreset];
+  const used = await resolveModel(config);
   return {
     latencyMs,
-    model: config.model.trim() || presetMeta?.defaultModel || config.providerPreset,
+    model: used.model.trim() || presetMeta?.defaultModel || config.providerPreset,
     preview,
   };
 }

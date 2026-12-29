@@ -69,7 +69,7 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
     const ws = await storage.loadWorkspace();
     await storage.saveSettings({
       ...ws.settings,
-      llm: { ...ws.settings.llm, apiKey: 'sk-mock-online' },
+      llm: { ...ws.settings.llm, model: 'deepseek-flash', apiKey: 'sk-mock-online' },
     });
 
     let hopCount = 0;
@@ -133,7 +133,7 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
     const ws = await storage.loadWorkspace();
     await storage.saveSettings({
       ...ws.settings,
-      llm: { ...ws.settings.llm, apiKey: 'sk-mock-online' },
+      llm: { ...ws.settings.llm, model: 'deepseek-flash', apiKey: 'sk-mock-online' },
     });
 
     // 1) 首包前 500 -> 平滑回退本地向导

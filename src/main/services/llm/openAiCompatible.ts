@@ -4,7 +4,8 @@ import { resolveHttpFetch } from '../httpFetch';
 import { clampNumber, redactSecret } from './utils';
 import type { ChatMessage } from './utils';
 import { formatTimeoutSeconds, resolveEffectiveTimeoutMs } from './timeout';
-import { isOpenAiOfficialEndpoint } from './config';
+import { isOpenAiReasoningModel, thinkingOffFor } from './config';
+import { postJsonAdaptive } from './paramCompat';
 import { extractOpenAiContent, extractUpstreamError } from './extractors';
 
 export async function callOpenAiCompatible(
@@ -27,12 +28,12 @@ export async function callOpenAiCompatible(
     headers.Authorization = `Bearer ${trimmedKey}`;
   }
 
-  const isOpenAiReasoningOrGpt5 =
-    isOpenAiOfficialEndpoint(config, baseUrl) && /^(o1|o3|o4|gpt-5)/i.test(model);
+  const isOpenAiReasoningOrGpt5 = isOpenAiReasoningModel(config, baseUrl, model);
 
   const requestBody: Record<string, unknown> = {
     model,
     messages,
+    ...thinkingOffFor(config),
   };
   if (!isOpenAiReasoningOrGpt5) {
     requestBody.temperature = temperature;
@@ -54,12 +55,7 @@ export async function callOpenAiCompatible(
   }, timeoutMs);
 
   try {
-    const response = await httpFetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
+    const response = await postJsonAdaptive(httpFetch, endpoint, { headers, signal: controller.signal }, requestBody);
 
     const rawText = await response.text();
     let parsed: unknown = null;

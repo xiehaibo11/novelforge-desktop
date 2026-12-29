@@ -26,7 +26,7 @@ describe('streamLlmChat 跨供应商流式适配器与中断保护', () => {
     );
     const deltas: string[] = [];
     const text = await streamLlmChat(
-      { ...DEFAULT_SETTINGS.llm, apiKey: 'sk-test-key' },
+      { ...DEFAULT_SETTINGS.llm, model: 'deepseek-flash', apiKey: 'sk-test-key' },
       [{ role: 'user', content: '打个招呼' }],
       { onDelta: (d) => deltas.push(d) },
     );
@@ -39,7 +39,7 @@ describe('streamLlmChat 跨供应商流式适配器与中断保护', () => {
     );
     const fallbackDeltas: string[] = [];
     const full = await streamLlmChat(
-      { ...DEFAULT_SETTINGS.llm, apiKey: 'sk-test-key' },
+      { ...DEFAULT_SETTINGS.llm, model: 'deepseek-flash', apiKey: 'sk-test-key' },
       [{ role: 'user', content: '整包' }],
       { onDelta: (d) => fallbackDeltas.push(d) },
     );
@@ -99,7 +99,7 @@ describe('streamLlmChat 跨供应商流式适配器与中断保护', () => {
     controller.abort();
     await expect(
       streamLlmChat(
-        { ...DEFAULT_SETTINGS.llm, apiKey: 'sk-super-secret' },
+        { ...DEFAULT_SETTINGS.llm, model: 'deepseek-flash', apiKey: 'sk-super-secret' },
         [{ role: 'user', content: '测试中断' }],
         { signal: controller.signal },
       ),
@@ -118,7 +118,7 @@ describe('streamLlmChat 跨供应商流式适配器与中断保护', () => {
     );
     await expect(
       streamLlmChat(
-        { ...DEFAULT_SETTINGS.llm, apiKey: 'sk-super-secret' },
+        { ...DEFAULT_SETTINGS.llm, model: 'deepseek-flash', apiKey: 'sk-super-secret' },
         [{ role: 'user', content: '测试脱敏' }],
       ),
     ).rejects.toThrow('[REDACTED]');

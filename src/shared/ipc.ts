@@ -60,6 +60,7 @@ import type {
   OpenReaderRequest,
   PlanSceneBeatsRequest,
   PlanSceneBeatsResponse,
+  ProviderModelList,
   PublishApiConfig,
   PublishBatchResponse,
   PublishBundleExportRequest,
@@ -113,6 +114,7 @@ export const IPC_CHANNELS = {
   DEAI_REWRITE: 'deai:rewrite',
   SETTINGS_SAVE: 'settings:save',
   SETTINGS_TEST_LLM: 'settings:testLlm',
+  LLM_LIST_MODELS: 'llm:listModels',
   LLM_CLI_AUTH_STATUS: 'llm:cliAuthStatus',
   LLM_CLI_AUTH_LOGIN: 'llm:cliAuthLogin',
   LLM_CLI_AUTH_LOGOUT: 'llm:cliAuthLogout',
@@ -206,6 +208,7 @@ export interface DesktopApi {
   rewriteDeAi: (text: string, options: DeAiOptions) => Promise<Result<DeAiResult>>;
   saveSettings: (settings: AppSettings) => Promise<Result<AppSettings>>;
   testLlmConnection: (settings: AppSettings) => Promise<Result<{ latencyMs: number; model: string; preview: string }>>;
+  listLlmModels: (settings: AppSettings) => Promise<Result<ProviderModelList>>;
   getCliProviderAuthStatus: (provider: CliAuthProvider) => Promise<Result<CliProviderAuthStatus>>;
   loginCliProvider: (provider: CliAuthProvider) => Promise<Result<CliProviderAuthStatus>>;
   logoutCliProvider: (provider: CliAuthProvider) => Promise<Result<CliProviderAuthStatus>>;

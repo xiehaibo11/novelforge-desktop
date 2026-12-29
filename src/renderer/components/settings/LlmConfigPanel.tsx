@@ -5,6 +5,7 @@ import { LLM_PROVIDER_PRESETS } from '@shared/constants';
 import type { AppSettings, CliAuthProvider, CliProviderAuthStatus } from '@shared/types';
 import { CliMembershipPanel } from './CliMembershipPanel';
 import { LlmTuningFields } from './LlmTuningFields';
+import { ModelField } from './ModelField';
 import { isCliPreset } from './settingsHelpers';
 
 export interface LlmConfigPanelProps {
@@ -149,79 +150,7 @@ export function LlmConfigPanel({
                   </div>
                 )}
 
-                {/* Model Name + Suggested Model Quick Chips */}
-                <div className={cliProvider ? 'md:col-span-2' : ''}>
-                  <label
-                    className="block text-xs font-medium text-slate-300 mb-1.5"
-                    htmlFor="llm-model"
-                  >
-                    模型名称 (Model)
-                  </label>
-                  <input
-                    id="llm-model"
-                    type="text"
-                    value={draft.llm.model}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        llm: { ...prev.llm, model: e.target.value },
-                      }))
-                    }
-                    placeholder={activeMeta.defaultModel || '输入模型名'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-panel border border-border text-sm font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyber/70"
-                  />
-                  {activeMeta.suggestedModels.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                      <span className="text-[11px] text-slate-400">快捷选择：</span>
-                      {activeMeta.suggestedModels.map((m) => {
-                        const selected = draft.llm.model.trim() === m;
-                        return (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                llm: { ...prev.llm, model: m },
-                              }))
-                            }
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-mono border transition-colors ${
-                              selected
-                                ? 'bg-accent/15 text-accent border-accent/50 font-semibold'
-                                : 'bg-surface text-slate-300 border-border hover:border-slate-500'
-                            }`}
-                          >
-                            {m === 'auto' ? 'auto (跟随默认)' : m}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {draft.llm.providerPreset === 'gemini-oauth' &&
-                    /-(?:high|xhigh)$/i.test(draft.llm.model.trim()) && (
-                      <div className="mt-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
-                        <span className="flex-1 min-w-[200px]">
-                          当前选用的是深度思考档位（{draft.llm.model.trim()}），写单章 4000 字时每幕可能思考超 90 秒。推荐切至极速写作档位 <code className="font-mono text-amber-100">auto</code>（自动使用 Google 当前默认型号）。
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              llm: {
-                                ...prev.llm,
-                                model: 'auto',
-                                timeoutMs: Math.max(prev.llm.timeoutMs, 180000),
-                              },
-                            }))
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] shrink-0 transition-colors"
-                        >
-                          一键切至 auto 极速档
-                        </button>
-                      </div>
-                    )}
-                </div>
+                <ModelField wide={cliProvider !== null} draft={draft} setDraft={setDraft} />
 
         <LlmTuningFields cliProvider={cliProvider} draft={draft} setDraft={setDraft} />
               </div>
