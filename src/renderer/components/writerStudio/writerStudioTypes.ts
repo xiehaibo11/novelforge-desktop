@@ -2,7 +2,6 @@ import type { RefObject, Dispatch, SetStateAction } from 'react';
 import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, SkillSettingsConfig, StoryLedger, WriterFusionDna, WriterProgressEvent } from '@shared/types';
 import type { DesktopApi } from '@shared/ipc';
 import type { BibleTab } from './constants';
-import type { OutlineFields, OutlineProposal, OutlineReviewState } from './useOutlineReview';
 
 export interface WriterStudioViewProps {
   api: DesktopApi;
@@ -217,10 +216,6 @@ export interface QualityActions {
 export interface GenerateActions {
   readonly handleGenerate: (action: 'expand' | 'fill' | 'continue', chapterOverride?: ChapterItem, targetWordsOverride?: number, ledgerOverride?: StoryLedger) => Promise<void>;
   readonly handleWriteNextChapter: () => Promise<void>;
-  readonly outlineReview: OutlineReviewState | null;
-  readonly requestOutlineProposal: () => Promise<OutlineProposal>;
-  readonly closeOutlineReview: () => void;
-  readonly handleConfirmOutline: (fields: OutlineFields, startWriting: boolean) => Promise<void>;
 }
 
 export interface ProjectActions {

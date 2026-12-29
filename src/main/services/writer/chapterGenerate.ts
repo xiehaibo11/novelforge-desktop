@@ -105,6 +105,7 @@ export async function generateChapterText(
         openForeshadows: req.openForeshadows,
         storyLedger: req.storyLedger,
         previousChapterSummary: req.previousChapterSummary,
+        nextChapterOutline: req.nextChapterOutline,
         useLlm: true,
       });
       activeSceneBeats = planned.sceneBeats;
@@ -118,6 +119,7 @@ export async function generateChapterText(
         openForeshadows: req.openForeshadows,
         storyLedger: req.storyLedger,
         previousChapterSummary: req.previousChapterSummary,
+        nextChapterOutline: req.nextChapterOutline,
         useLlm: false,
       });
     }

@@ -1,5 +1,5 @@
-import type { CharacterCard, ChapterItem, ForeshadowItem, NextChapterOutlineRequest, NovelProject, StoryLedger } from '@shared/types';
-import { PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
+import type { CharacterCard, ChapterItem, DraftOutline, ForeshadowItem, NextChapterOutlineRequest, NovelProject, StoryLedger } from '@shared/types';
+import { formatChapterTitle, isPlaceholderChapterTitle, PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
 import { ROLE_LABELS, STATUS_META } from './constants';
 
 export function countWords(text: string): number {
@@ -112,6 +112,7 @@ export function buildNextOutlineRequest(input: {
   readonly characters: readonly CharacterCard[];
   readonly foreshadows: readonly ForeshadowItem[];
   readonly storyLedger: StoryLedger;
+  readonly draftOutline?: DraftOutline;
   readonly useLlm: boolean;
 }): NextChapterOutlineRequest {
   const { project } = input;
@@ -135,6 +136,61 @@ export function buildNextOutlineRequest(input: {
     characters: [...input.characters],
     openForeshadows: input.foreshadows.filter((f) => f.status === 'open'),
     storyLedger: input.storyLedger,
+    ...(input.draftOutline
+      ? {
+          draftOutline: {
+            outlineHook: input.draftOutline.outlineHook,
+            outlineConflict: input.draftOutline.outlineConflict,
+            outlinePayoff: input.draftOutline.outlinePayoff,
+          },
+        }
+      : {}),
     useLlm: input.useLlm,
+  };
+}
+
+/** 把 AI 规划的标题与细纲填进空白章；作者已经写了的细纲和正文原样保留 */
+export function mergePlannedOutline(chapter: ChapterItem, planned: ChapterItem): ChapterItem {
+  const keep = (mine: string, theirs: string): string => mine.trim() || theirs.trim();
+  return {
+    ...chapter,
+    title: formatChapterTitle(chapter.chapterNo, planned.title),
+    outlineHook: keep(chapter.outlineHook, planned.outlineHook),
+    outlineConflict: keep(chapter.outlineConflict, planned.outlineConflict),
+    outlinePayoff: keep(chapter.outlinePayoff, planned.outlinePayoff),
+    memeLine: keep(chapter.memeLine, planned.memeLine),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** 前后两章的真实情况：上一章写成了什么样、下一章已经定了什么，让本章两头都对得上 */
+export function buildNeighborContext(
+  chapters: readonly ChapterItem[],
+  chapterId: string,
+): { readonly previousChapterSummary?: string; readonly nextChapterOutline?: string } {
+  const idx = chapters.findIndex((c) => c.id === chapterId);
+  const prev = idx > 0 ? chapters[idx - 1] : undefined;
+  const next = idx >= 0 ? chapters[idx + 1] : undefined;
+  const join = (lines: readonly string[]): string => lines.filter((line) => line.length > 0).join('\n');
+  return {
+    ...(prev
+      ? {
+          previousChapterSummary: join([
+            formatChapterTitle(prev.chapterNo, prev.title),
+            prev.chapterSummary ? `上章实际剧情：${prev.chapterSummary}` : '',
+            prev.outlinePayoff ? `上章爽点：${prev.outlinePayoff}` : '',
+            prev.content.trim() ? `上章结尾：${prev.content.trim().slice(-650)}` : '',
+          ]),
+        }
+      : {}),
+    ...(next && !isPlaceholderChapterTitle(next.title)
+      ? {
+          nextChapterOutline: join([
+            formatChapterTitle(next.chapterNo, next.title),
+            next.outlineHook ? `开篇：${next.outlineHook}` : '',
+            next.outlineConflict ? `冲突：${next.outlineConflict}` : '',
+          ]),
+        }
+      : {}),
   };
 }

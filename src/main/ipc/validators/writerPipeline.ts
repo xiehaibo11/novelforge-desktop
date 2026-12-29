@@ -1,6 +1,6 @@
 // IPC 入参校验：账本抽取、蓝图立项与下一章细纲。
 
-import type { ChapterItem, CharacterCard, ExtractLedgerRequest, ForeshadowItem, LaunchFromBlueprintRequest, NextChapterOutlineRequest, StoryLedger } from '../../../shared/types';
+import type { ChapterItem, CharacterCard, DraftOutline, ExtractLedgerRequest, ForeshadowItem, LaunchFromBlueprintRequest, NextChapterOutlineRequest, StoryLedger } from '../../../shared/types';
 import { isFiniteNumber, isRecord, isStringArray, pickWriterSkillIds } from '../guards';
 import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseStoryLedger } from './writer';
 
@@ -154,6 +154,13 @@ export function parseNextChapterOutlineRequest(raw: unknown): NextChapterOutline
     storyLedger = parsedLedger;
   }
 
+  let draftOutline: DraftOutline | undefined;
+  if (raw.draftOutline !== undefined) {
+    const d = raw.draftOutline;
+    if (!isRecord(d) || typeof d.outlineHook !== 'string' || typeof d.outlineConflict !== 'string' || typeof d.outlinePayoff !== 'string') return null;
+    draftOutline = { outlineHook: d.outlineHook, outlineConflict: d.outlineConflict, outlinePayoff: d.outlinePayoff };
+  }
+
   return {
     nextChapterNo: Math.floor(raw.nextChapterNo),
     project: {
@@ -167,6 +174,7 @@ export function parseNextChapterOutlineRequest(raw: unknown): NextChapterOutline
     characters,
     openForeshadows,
     ...(storyLedger ? { storyLedger } : {}),
+    ...(draftOutline ? { draftOutline } : {}),
     useLlm: raw.useLlm,
   };
 }

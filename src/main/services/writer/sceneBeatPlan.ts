@@ -1,6 +1,7 @@
 import type { PlanSceneBeatsRequest, PlanSceneBeatsResponse } from '../../../shared/types';
 import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
+import { buildContinuityRules } from './continuityRules';
 import type { WriterDeps } from './deps';
 import { preferFastCliJsonConfig } from './deps';
 import { buildLocalSceneBeats, normalizeSceneBeats } from './sceneBeats';
@@ -37,7 +38,7 @@ export async function planChapterSceneBeats(
         {
           role: 'system',
           content:
-            '你是番茄/起点顶级长篇网文主编，专职在开写正文前制定“螺丝钉级 4 幕分场剧本卡（Scene Beats）”，根治 AI 写小说跑偏、吃设定和概括流水账。严格只输出单个 JSON 对象，格式 {"sceneBeats":[...]}，不要输出任何额外说明。',
+            '你是番茄/起点顶级长篇网文主编，专职在开写正文前制定“螺丝钉级 4 幕分场剧本卡（Scene Beats）”，根治 AI 写小说跑偏、吃设定和概括流水账。严格只输出单个 JSON 对象，格式 {"check":"...","sceneBeats":[...]}，不要输出任何额外说明。',
         },
         {
           role: 'user',
@@ -55,8 +56,11 @@ export async function planChapterSceneBeats(
             ledgerBlock,
             buildWriterSkillBlock(req.project, 'outline', req.chapter.chapterNo),
             req.previousChapterSummary?.trim()
-              ? `上一章衔接上下文：\n${req.previousChapterSummary.trim().slice(-600)}`
+              ? `上一章衔接上下文：\n${req.previousChapterSummary.trim()}`
               : '',
+            req.nextChapterOutline?.trim() ? `下一章已定细纲（只用来对准第 4 幕的悬念）：\n${req.nextChapterOutline.trim()}` : '',
+            buildContinuityRules(req.chapter.chapterNo),
+            '先填 check（80 字内）：上一章停在哪、本章怎么接、标题的看点落在第几幕、哪处细纲要给已发生的事让路；再按核对结果写分场。',
             `请规划正好 4 幕（actNo 1~4）的高细节分场节拍卡，每幕字段：\n` +
               `- actNo: 1 | 2 | 3 | 4\n` +
               `- location: 精确地点（写清方位/建筑/场景）\n` +
@@ -70,7 +74,7 @@ export async function planChapterSceneBeats(
             .join('\n\n'),
         },
       ],
-      1600,
+      1800,
     );
 
     const parsed = extractJsonFromLlmResponse(raw);

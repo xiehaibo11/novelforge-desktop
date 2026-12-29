@@ -1,6 +1,7 @@
 import type { ChapterGenerateRequest } from '../../../shared/types';
 import { MEME_GUIDE_BLOCK } from '../writerMemes';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
+import { buildContinuityRules } from './continuityRules';
 import { formatFusionDnaBlock } from './fusionDna';
 import { buildWriterSkillBlock } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
@@ -36,8 +37,10 @@ export function buildChapterSharedContextLines(req: ChapterGenerateRequest): str
     MEME_GUIDE_BLOCK,
     buildWriterSkillBlock(req.project, 'chapter', req.chapter.chapterNo),
     req.previousChapterSummary?.trim()
-      ? `上一章结尾衔接上下文（请保证剧情时间线与人物状态自然延续）：\n${req.previousChapterSummary.trim().slice(-800)}`
+      ? `上一章结尾衔接上下文（请保证剧情时间线与人物状态自然延续）：\n${req.previousChapterSummary.trim()}`
       : '',
+    req.nextChapterOutline?.trim() ? `下一章已定细纲（只用来对准章末悬念）：\n${req.nextChapterOutline.trim()}` : '',
+    buildContinuityRules(req.chapter.chapterNo),
   ].filter((line) => line.length > 0);
   return sharedContextLines;
 }

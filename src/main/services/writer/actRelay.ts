@@ -114,7 +114,7 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
             warning: `第 ${idx + 1} 幕返回内容过短，已保留前 ${segments.length} 幕共 ${countChars(kept)} 字，可点击「补满至 ${targetWords} 字」继续续写。`,
           };
         }
-        return buildLocalFallback('大模型返回正文过短，已自动回退本地创作引擎。');
+        throw new Error('返回正文过短');
       }
 
       segments.push(cleaned);
@@ -147,6 +147,7 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
           warning: `第 ${idx + 1}/${plans.length} 幕调用中断（${reason}），已完整保留前 ${segments.length} 幕共 ${countChars(kept)} 字，点击「补满至 ${targetWords} 字」可无缝续完。`,
         };
       }
+      if (req.requireLlm) throw new Error(`${reason}。本章还空着，没有写入任何内容`);
       return buildLocalFallback(`大模型写作调用失败（${reason}），已自动回退本地创作引擎。`);
     }
   }

@@ -99,7 +99,7 @@ describe('WriterService 本地创作与续写', () => {
     expect(nextOutline.chapter.outlineHook.length).toBeGreaterThan(10);
   });
 
-  it('LLM 续推细纲：纠正序号并带回「为什么这样安排」', async () => {
+  it('LLM 续推细纲：纠正 AI 给错的章节序号', async () => {
     const deAi = new DeAiService(async () => createConfiguredLlm());
     const writer = new WriterService(async () => createConfiguredLlm(), deAi);
     const reply = {
@@ -108,7 +108,6 @@ describe('WriterService 本地创作与续写', () => {
       outlineConflict: '冲突',
       outlinePayoff: '爽点',
       memeLine: '金句',
-      why: { title: '点出上门抄家的看点', hook: '接住上一章炸坊的余波', conflict: '对手升级', payoff: '反敲一笔' },
     };
     vi.stubGlobal(
       'fetch',
@@ -124,7 +123,6 @@ describe('WriterService 本地创作与续写', () => {
     });
     expect(res.modeUsed).toBe('llm');
     expect(res.chapter.title).toBe('第4章：四篆上门抄家');
-    expect(res.rationale?.hook).toBe('接住上一章炸坊的余波');
   });
 
   it('injects deconstructed/fused book DNA and custom instruction into fusion-auto continuation', async () => {

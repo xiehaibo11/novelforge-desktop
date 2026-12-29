@@ -1,4 +1,5 @@
 import type { ChapterItem } from '@shared/types';
+import { buildNeighborContext } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions, QualityActions } from './writerStudioTypes';
 
 export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListActions): QualityActions {
@@ -14,11 +15,6 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
     const originChapters = [...chaptersRef.current];
     setPlanningBeats(true);
     try {
-      const curIdx = originChapters.findIndex((c) => c.id === current.id);
-      const prevChapter = curIdx > 0 ? originChapters[curIdx - 1] : null;
-      const previousChapterSummary = prevChapter
-        ? `${prevChapter.title}\n${prevChapter.chapterSummary || prevChapter.content.trim().slice(-500)}`
-        : undefined;
       const res = await api.planChapterSceneBeats({
         chapter: current,
         project: {
@@ -31,7 +27,7 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
         characters,
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
         storyLedger: ledgerDraft,
-        ...(previousChapterSummary ? { previousChapterSummary } : {}),
+        ...buildNeighborContext(originChapters, current.id),
         useLlm,
       });
       if (!isMountedRef.current) return;

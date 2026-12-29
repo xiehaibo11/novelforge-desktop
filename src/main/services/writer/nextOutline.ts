@@ -1,11 +1,12 @@
 import type {
   ChapterItem,
-  ChapterOutlineRationale,
+  DraftOutline,
   NextChapterOutlineRequest,
   NextChapterOutlineResponse,
 } from '../../../shared/types';
 import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
+import { buildContinuityRules } from './continuityRules';
 import type { WriterDeps } from './deps';
 import { buildLocalNextOutline } from './localGenerate';
 import { buildWriterSkillBlock } from './skillBlock';
@@ -69,8 +70,10 @@ export async function generateNextChapterOutline(
             formatStoryLedgerContext(req.storyLedger),
             buildWriterSkillBlock(req.project, 'outline', req.nextChapterNo),
             recentDigest ? `最近章节剧情衔接：\n${recentDigest}` : '',
+            formatDraftOutline(req.draftOutline),
             CHAPTER_TITLE_RULES,
-            `返回严格 JSON 对象，字段：title（只写正文标题，不要带「第N章」）, outlineHook（开篇场景钩子）, outlineConflict（核心矛盾与步步紧逼细节）, outlinePayoff（主角底牌破局与爽点收益）, memeLine（本章最出彩的一句台词或金句）, why（对象，含 title/hook/conflict/payoff 四个字段，各用一句大白话告诉新手作者为什么这样安排：怎么接住上一章、读者为什么会想往下看、爽点从哪来）。`,
+            buildContinuityRules(req.nextChapterNo),
+            `返回严格 JSON 对象，字段依次为：check（80 字内：上一章停在哪、本章怎么接、标题和细纲对不对得上，先核对再写后面的字段）, title（只写正文标题，不要带「第N章」）, outlineHook（开篇场景钩子）, outlineConflict（核心矛盾与步步紧逼细节）, outlinePayoff（主角底牌破局与爽点收益）, memeLine（本章最出彩的一句台词或金句）。`,
           ]
             .filter((line) => line.length > 0)
             .join('\n\n'),
@@ -113,8 +116,7 @@ export async function generateNextChapterOutline(
           ? parsed.memeLine.trim()
           : fallback.memeLine,
     };
-    const rationale = parseRationale(parsed.why);
-    return { chapter, modeUsed: 'llm', ...(rationale ? { rationale } : {}) };
+    return { chapter, modeUsed: 'llm' };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '请求失败';
     return {
@@ -125,9 +127,12 @@ export async function generateNextChapterOutline(
   }
 }
 
-function parseRationale(raw: unknown): ChapterOutlineRationale | undefined {
-  if (!isRecord(raw)) return undefined;
-  const pick = (key: string): string => (typeof raw[key] === 'string' ? String(raw[key]).trim().slice(0, 160) : '');
-  const rationale = { title: pick('title'), hook: pick('hook'), conflict: pick('conflict'), payoff: pick('payoff') };
-  return Object.values(rationale).some((v) => v.length > 0) ? rationale : undefined;
+function formatDraftOutline(draft: DraftOutline | undefined): string {
+  if (!draft) return '';
+  const lines = [
+    draft.outlineHook.trim() ? `- 钩子：${draft.outlineHook.trim()}` : '',
+    draft.outlineConflict.trim() ? `- 冲突：${draft.outlineConflict.trim()}` : '',
+    draft.outlinePayoff.trim() ? `- 爽点：${draft.outlinePayoff.trim()}` : '',
+  ].filter((line) => line.length > 0);
+  return lines.length > 0 ? `作者已经定好的本章细纲（标题和其余几拍都必须围绕它，不得另起剧情）：\n${lines.join('\n')}` : '';
 }

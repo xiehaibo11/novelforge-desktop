@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChapterItem, ChapterStatus, StoryLedger } from '@shared/types';
 import { CONTINUE_DIRECTIONS } from './constants';
 import { isPlaceholderChapterTitle } from '@shared/chapterTitle';
-import { useOutlineReview, type OutlineFields } from './useOutlineReview';
-import { countWords, createPlaceholderChapter } from './writerStudioHelpers';
+import { planBlankChapter } from './planBlankChapter';
+import { buildNeighborContext, countWords, createPlaceholderChapter } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions, LedgerActions, GenerateActions } from './writerStudioTypes';
 
 export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListActions & LedgerActions): GenerateActions {
@@ -13,32 +13,32 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
     setWriterProgress, activeChapter, setDraftStatus, setDraftSceneBeats, setDraftContent, premiseDraft, autoDiscoverCast, autoPlanBeats,
     ledgerDraft, generatingMode, setGeneratingMode, setGenWarning, baseContinueContentRef, chaptersRef, activeChapterIdRef, targetChapterWordsRef,
     activeFusionDna, buildUpdatedActiveChapter, persistChapterList, autoSyncCastAndLedger,
-    nextChapter, isDirty, onSelectChapterId, handleExtractLedger,
+    nextChapter, isDirty, onSelectChapterId, handleExtractLedger, hasLlmConfigured,
   } = ctx;
-  const review = useOutlineReview(ctx);
+  const [queuedWriteId, setQueuedWriteId] = useState<string | null>(null);
   async function handleGenerate(
     action: 'expand' | 'fill' | 'continue',
     chapterOverride?: ChapterItem,
     targetWordsOverride?: number,
     ledgerOverride?: StoryLedger,
+    requireLlm = false,
   ): Promise<void> {
-    const current = chapterOverride ?? buildUpdatedActiveChapter();
-    if (!current) return;
+    const source = chapterOverride ?? buildUpdatedActiveChapter();
+    if (!source) return;
     // 平台规范：第 1 章开篇必须先写，第 1 章还空着时不生成后面章节的正文
     const chapterOne = chaptersRef.current.find((c) => c.chapterNo === 1);
-    if (current.chapterNo > 1 && chapterOne && chapterOne.content.trim().length === 0) {
+    if (source.chapterNo > 1 && chapterOne && chapterOne.content.trim().length === 0) {
       onNotify('请先写第 1 章开篇：平台规范要求开篇先行，第 1 章写好后才能生成后面章节', 'info');
       void ctx.handleSwitchChapter(chapterOne.id);
-      return;
-    }
-    // 还没定标题的空白章不直接开写：先出细纲方案给作者确认
-    if (action === 'expand' && isPlaceholderChapterTitle(current.title)) {
-      review.openOutlineReview(current);
       return;
     }
 
     const originProjectId = projectIdRef.current;
     const effectiveTarget = targetWordsOverride ?? targetChapterWordsRef.current;
+    // 还没定标题的空白章：先自动规划标题与细纲，再接着写正文
+    const needsPlan = action === 'expand' && isPlaceholderChapterTitle(source.title);
+    const current = needsPlan ? await planBlankChapter(ctx, source, effectiveTarget) : source;
+    if (!current) return;
     const effectiveLedger = ledgerOverride ?? ledgerDraft;
     const apiMode: 'expand' | 'continue' = action === 'expand' ? 'expand' : 'continue';
     const existingLen = countWords(current.content);
@@ -48,21 +48,6 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
         : action === 'fill'
           ? Math.min(5000, Math.max(300, effectiveTarget - existingLen)) // 300 与「一键补满」按钮显示阈值一致，不再强制 800 字下限
           : 1200;
-
-    const curIdx = chaptersRef.current.findIndex((c) => c.id === current.id);
-    const prevChapter = curIdx > 0 ? chaptersRef.current[curIdx - 1] : null;
-    const previousChapterSummary = prevChapter
-      ? [
-          `第${prevChapter.chapterNo}章 ${prevChapter.title}`,
-          prevChapter.chapterSummary ? `上章实际剧情：${prevChapter.chapterSummary}` : '',
-          prevChapter.outlinePayoff ? `上章爽点：${prevChapter.outlinePayoff}` : '',
-          prevChapter.content.trim()
-            ? `上章结尾：${prevChapter.content.trim().slice(-650)}`
-            : '',
-        ]
-          .filter((line) => line.length > 0)
-          .join('\n')
-      : undefined;
 
     baseContinueContentRef.current = apiMode === 'continue' ? current.content : '';
     generatingChapterIdRef.current = current.id;
@@ -119,9 +104,10 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
           ? { styleSample: effectiveLedger.styleSample.trim() }
           : {}),
         autoPlanBeats: apiMode === 'expand' ? autoPlanBeats : false,
-        ...(previousChapterSummary ? { previousChapterSummary } : {}),
+        ...buildNeighborContext(chaptersRef.current, current.id),
         targetWords: requestedWords,
         useLlm,
+        ...(requireLlm && useLlm && hasLlmConfigured ? { requireLlm: true } : {}),
       });
       if (!isMountedRef.current) return;
       if (res.ok) {
@@ -198,7 +184,7 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
 
   /**
    * 「写下一章」：本章写过但还没做过账本同步时先同步（记下本章真实发生的事、新角色和伏笔），
-   * 再切到下一章（没有就新建）；本章有正文且下一章还空着就弹出「确认细纲」，作者确认后才开写（本章空着不跳写，防止断档）。
+   * 再切到下一章（没有就新建）；本章有正文且下一章还空着就直接开写（本章空着不跳写，防止断档）。
    */
   async function handleWriteNextChapter(): Promise<void> {
     const current = buildUpdatedActiveChapter();
@@ -220,15 +206,18 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
       if (!(await persistChapterList([...list, target]))) return;
     }
     onSelectChapterId(target.id);
-    if (hasContent && target.content.trim().length === 0) review.queueOutlineReview(target.id);
+    if (hasContent && target.content.trim().length === 0) setQueuedWriteId(target.id);
   }
 
-  /** 作者在「确认细纲」里点保存或开写 */
-  async function handleConfirmOutline(fields: OutlineFields, startWriting: boolean): Promise<void> {
-    if (generatingMode !== null) return;
-    const saved = await review.saveOutline(fields);
-    if (saved && startWriting && isMountedRef.current) await handleGenerate('expand', saved);
-  }
+  // 切章后的这一轮渲染里再开写，用的才是刚同步的账本与角色；没切过去就作废，免得以后点开那一章时突然自己写起来
+  useEffect(() => {
+    if (!queuedWriteId) return;
+    setQueuedWriteId(null);
+    if (activeChapter?.id === queuedWriteId && generatingMode === null) {
+      void handleGenerate('expand', activeChapter, undefined, undefined, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queuedWriteId]);
 
   // 支持从融书蓝图弹窗勾选「进入后自动写满第 X 章」：强制走四幕重写并读取最新 prop 账本与目标字数，绝不沿用上一本书旧状态
   useEffect(() => {
@@ -247,9 +236,5 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
   return {
     handleGenerate,
     handleWriteNextChapter,
-    outlineReview: review.outlineReview,
-    requestOutlineProposal: review.requestOutlineProposal,
-    closeOutlineReview: review.closeOutlineReview,
-    handleConfirmOutline,
   };
 }

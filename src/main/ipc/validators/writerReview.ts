@@ -51,6 +51,7 @@ export function parsePlanSceneBeatsRequest(raw: unknown): PlanSceneBeatsRequest 
   if (raw.previousChapterSummary !== undefined && typeof raw.previousChapterSummary !== 'string') {
     return null;
   }
+  if (raw.nextChapterOutline !== undefined && typeof raw.nextChapterOutline !== 'string') return null;
   return {
     chapter,
     project: {
@@ -66,6 +67,7 @@ export function parsePlanSceneBeatsRequest(raw: unknown): PlanSceneBeatsRequest 
     ...(typeof raw.previousChapterSummary === 'string'
       ? { previousChapterSummary: raw.previousChapterSummary.slice(0, 3000) }
       : {}),
+    ...(typeof raw.nextChapterOutline === 'string' ? { nextChapterOutline: raw.nextChapterOutline.slice(0, 1200) } : {}),
     useLlm: raw.useLlm,
   };
 }

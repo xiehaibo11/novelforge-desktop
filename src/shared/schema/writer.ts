@@ -101,8 +101,12 @@ export interface ChapterGenerateRequest {
   styleSample?: string;
   autoPlanBeats?: boolean;
   previousChapterSummary?: string;
+  /** 下一章已定的标题与细纲，让章末悬念能对上 */
+  nextChapterOutline?: string;
   targetWords?: number;
   useLlm: boolean;
+  /** 自动写下一章时为 true：大模型一个字都没写出来就报错，不拿本地模板顶替 */
+  requireLlm?: boolean;
 }
 
 export interface ChapterGenerateResponse {
@@ -121,6 +125,7 @@ export interface PlanSceneBeatsRequest {
   readonly openForeshadows: readonly ForeshadowItem[];
   readonly storyLedger?: StoryLedger;
   readonly previousChapterSummary?: string;
+  readonly nextChapterOutline?: string;
   readonly useLlm: boolean;
 }
 
@@ -234,20 +239,15 @@ export interface NextChapterOutlineRequest {
   readonly characters: readonly CharacterCard[];
   readonly openForeshadows: readonly ForeshadowItem[];
   readonly storyLedger?: StoryLedger;
+  /** 作者已经自己填了的细纲，规划时必须围绕它来 */
+  readonly draftOutline?: DraftOutline;
   readonly useLlm: boolean;
 }
 
-/** AI 规划细纲时，用大白话给新手作者讲「为什么这样安排」 */
-export interface ChapterOutlineRationale {
-  readonly title: string;
-  readonly hook: string;
-  readonly conflict: string;
-  readonly payoff: string;
-}
+export type DraftOutline = Pick<ChapterItem, 'outlineHook' | 'outlineConflict' | 'outlinePayoff'>;
 
 export interface NextChapterOutlineResponse {
   readonly chapter: ChapterItem;
-  readonly rationale?: ChapterOutlineRationale;
   readonly modeUsed: 'local' | 'llm';
   readonly warning?: string;
 }
