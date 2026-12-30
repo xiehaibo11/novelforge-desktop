@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_COMFYUI_CONFIG, DEFAULT_SETTINGS } from '@shared/constants';
+import { normalizeDraftAppSettings } from '@shared/settingsNormalizer';
 import type { AppSettings } from '@shared/types';
+import { parseAppSettings } from '../../src/main/ipc/validators/settings';
 import { StorageService } from '../../src/main/services/storageService';
 import type { SecretCipher } from '../../src/main/services/storageService';
 
@@ -131,5 +133,26 @@ describe('settings 保存与密钥', () => {
     ).resolves.toBeDefined();
     const reloaded = await new StorageService(dir).getSettings();
     expect(reloaded.fanqie.minIntervalMs).toBe(2000);
+  });
+
+  it('检测/一键精修专用模型（deAiModel）能通过校验、落盘回读并在留空时清除', async () => {
+    const dir = await newDir();
+    const storage = new StorageService(dir, passCipher);
+    const base = await storage.getSettings();
+    const parsed = parseAppSettings({
+      ...base,
+      llm: { ...base.llm, model: 'primary-model', deAiModel: '  polish-model  ' },
+    });
+    expect(parsed?.llm.deAiModel).toBe('polish-model');
+    expect(parseAppSettings({ ...base, llm: { ...base.llm, deAiModel: 123 } })).toBeNull();
+    if (!parsed) throw new Error('expected valid parsed settings');
+
+    await storage.saveSettings(normalizeDraftAppSettings(parsed));
+    const reloaded = await new StorageService(dir, passCipher).getSettings();
+    expect(reloaded.llm.deAiModel).toBe('polish-model');
+
+    await storage.saveSettings(normalizeDraftAppSettings({ ...reloaded, llm: { ...reloaded.llm, deAiModel: '   ' } }));
+    const cleared = await new StorageService(dir, passCipher).getSettings();
+    expect(cleared.llm.deAiModel).toBeUndefined();
   });
 });

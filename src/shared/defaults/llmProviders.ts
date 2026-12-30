@@ -51,11 +51,11 @@ export const LLM_PROVIDER_PRESETS: Record<LlmProviderPreset, LlmProviderPresetMe
     authMode: 'cli-oauth',
     protocol: 'gemini-cli',
     baseUrl: 'https://antigravity.google',
-    // auto = 官方当前默认型号 + 极速档位；型号会被官方下架，默认值不写死具体型号
+    // auto = 官方当前默认型号（写正文默认 high、杂活自动降 low/medium）；型号会被官方下架，默认值不写死具体型号
     defaultModel: 'auto',
     suggestedModels: ['auto'],
     keyPlaceholder: '使用 Google 个人/会员账号浏览器授权登录，无需填写 API Key',
-    hint: '通过本机官方 Google Antigravity CLI (agy) 复用 Google 账号 OAuth 授权免 Key 调用。4000 字长章写作推荐选 auto（Google 当前默认型号 + 极速档位）或 -low 结尾的型号；-high 深度思考档位超时会自动降级至 -low 重试。选中的型号若被 Google 下架，会自动改用官方默认型号。',
+    hint: '通过本机官方 Google Antigravity CLI (agy) 复用 Google 账号 OAuth 授权免 Key 调用。高档会员推荐选旗舰 -high 或 -medium 写正文，分场/记账/核对会自动降档提速；超时会逐级降一档重试，选中的型号若被下架会自动改用官方默认型号。',
   },
   gemini: {
     label: 'Google Gemini 官方 API（已配好接口 · 只需填密钥）',

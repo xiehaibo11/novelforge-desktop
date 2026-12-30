@@ -5,13 +5,14 @@ import { runCliProcess } from '../../src/main/services/llm/cliProcess';
 
 vi.mock('../../src/main/services/llm/cliProcess', () => ({ runCliProcess: vi.fn() }));
 
-const configOf = (model: string): LlmConfig => ({
+const configOf = (model: string, extra: Partial<LlmConfig> = {}): LlmConfig => ({
   providerPreset: 'gemini-oauth',
   baseUrl: '',
   apiKey: '',
   model,
   temperature: 0.8,
   timeoutMs: 30000,
+  ...extra,
 });
 const done = (body: unknown): Awaited<ReturnType<typeof runCliProcess>> => ({
   code: 0,
@@ -21,7 +22,7 @@ const done = (body: unknown): Awaited<ReturnType<typeof runCliProcess>> => ({
 });
 const argsOf = (call: number): readonly string[] => vi.mocked(runCliProcess).mock.calls[call]?.[1] ?? [];
 
-describe('agy 型号被官方下架', () => {
+describe('agy 型号下架、思考档位与逐级降档', () => {
   afterEach(() => {
     vi.mocked(runCliProcess).mockReset();
   });
@@ -50,11 +51,41 @@ describe('agy 型号被官方下架', () => {
     expect(runCliProcess).toHaveBeenCalledTimes(1);
   });
 
-  it('深度思考档位超时后降到同系列 -low 重试', async () => {
+  it('高思考档超时后逐级退一档（high → medium），若中间档不存在则回退 auto + 目标档位', async () => {
     vi.mocked(runCliProcess)
       .mockResolvedValueOnce({ code: null, stdout: '', stderr: '', timedOut: true })
       .mockResolvedValueOnce(done({ status: 'SUCCESS', response: '正文' }));
-    expect(await callAgyCli('agy', configOf('alive-high'), [{ role: 'user', content: '写' }])).toBe('正文');
-    expect(argsOf(1)).toContain('alive-low');
+    expect(await callAgyCli('agy', configOf('alive-high', { timeoutMs: 300000 }), [{ role: 'user', content: '写' }], 2600)).toBe('正文');
+    // 尊重高超时，不再硬截断到 135s
+    expect(argsOf(0)[argsOf(0).indexOf('--print-timeout') + 1]).toBe('240s');
+    expect(argsOf(1)).toContain('alive-medium');
+
+    vi.mocked(runCliProcess).mockReset();
+    vi.mocked(runCliProcess)
+      .mockResolvedValueOnce({ code: null, stdout: '', stderr: '', timedOut: true })
+      .mockResolvedValueOnce(done({ status: 'ERROR', response: '', error: 'invalid model selection (--model "rare-medium")' }))
+      .mockResolvedValueOnce(done({ status: 'SUCCESS', response: '兜底正文' }));
+    expect(await callAgyCli('agy', configOf('rare-high'), [{ role: 'user', content: '写' }])).toBe('兜底正文');
+    expect(argsOf(2)).not.toContain('--model');
+    expect(argsOf(2)[argsOf(2).indexOf('--effort') + 1]).toBe('medium');
+  });
+
+  it('按 cliEffort 自动匹配轻重任务档位，auto 写正文默认 high、杂活降到 low', async () => {
+    vi.mocked(runCliProcess).mockResolvedValue(done({ status: 'SUCCESS', response: '结果' }));
+    const msg = [{ role: 'user' as const, content: '任务' }];
+
+    // 选了旗舰 -high：大纲/去味自动用 -medium，记账/分场自动用 -low
+    await callAgyCli('agy', configOf('neon-high', { cliEffort: 'medium' }), msg);
+    expect(argsOf(0)).toContain('neon-medium');
+    await callAgyCli('agy', configOf('neon-high', { cliEffort: 'low' }), msg);
+    expect(argsOf(1)).toContain('neon-low');
+    // 用户只选了 -low 时，不擅自升档
+    await callAgyCli('agy', configOf('neon-low', { cliEffort: 'medium' }), msg);
+    expect(argsOf(2)).toContain('neon-low');
+    // auto 写正文默认 high，杂活传 low
+    await callAgyCli('agy', configOf('auto'), msg);
+    expect(argsOf(3)[argsOf(3).indexOf('--effort') + 1]).toBe('high');
+    await callAgyCli('agy', configOf('auto', { cliEffort: 'low' }), msg);
+    expect(argsOf(4)[argsOf(4).indexOf('--effort') + 1]).toBe('low');
   });
 });

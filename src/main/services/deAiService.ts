@@ -1,5 +1,5 @@
 import type { AiDetectionReport, DeAiOptions, DeAiResult, LlmConfig } from '../../shared/types';
-import { detectByAi } from './deAi/detectByAi';
+import { detectByAi, resolveDeAiLlmConfig } from './deAi/detectByAi';
 import { rewriteDeAiText } from './deAi/rewriteDeAi';
 import { normalizeCustomCliches, trimHalfWidthSpace } from './deAi/textUtils';
 
@@ -15,33 +15,39 @@ export class DeAiService {
     this.getLlmConfig = getLlmConfig;
   }
 
+  private async getDeAiLlmConfig(): Promise<LlmConfig> {
+    return resolveDeAiLlmConfig(await this.getLlmConfig());
+  }
+
   public async detectAiFlavor(text: string, customCliches?: readonly string[]): Promise<AiDetectionReport> {
     const cleaned = trimHalfWidthSpace(text.replace(/\r\n/g, '\n'));
     const words = normalizeCustomCliches(customCliches);
-    const cached = this.reports.get(cacheKey(cleaned, words));
+    const config = await this.getDeAiLlmConfig();
+    const cached = this.reports.get(cacheKey(cleaned, words, config.model));
     if (cached) return cached;
-    const report = await detectByAi(await this.getLlmConfig(), cleaned, words);
-    this.remember(cleaned, words, report);
+    const report = await detectByAi(config, cleaned, words);
+    this.remember(cleaned, words, config.model, report);
     return report;
   }
 
   public async rewriteDeAi(text: string, options: DeAiOptions): Promise<DeAiResult> {
+    const config = await this.getDeAiLlmConfig();
     const result = await rewriteDeAiText(
-      { getLlmConfig: this.getLlmConfig, detect: (value, words) => this.detectAiFlavor(value, words) },
+      { getLlmConfig: () => this.getDeAiLlmConfig(), detect: (value, words) => this.detectAiFlavor(value, words) },
       text,
       options,
     );
-    this.remember(result.rewrittenText, normalizeCustomCliches(options.customCliches), result.afterReport);
+    this.remember(result.rewrittenText, normalizeCustomCliches(options.customCliches), config.model, result.afterReport);
     return result;
   }
 
-  private remember(text: string, words: readonly string[], report: AiDetectionReport): void {
+  private remember(text: string, words: readonly string[], model: string, report: AiDetectionReport): void {
     const oldest = this.reports.keys().next().value;
     if (this.reports.size >= MAX_CACHED_REPORTS && oldest !== undefined) this.reports.delete(oldest);
-    this.reports.set(cacheKey(text, words), report);
+    this.reports.set(cacheKey(text, words, model), report);
   }
 }
 
-function cacheKey(text: string, words: readonly string[]): string {
-  return `${words.join('、')}\n${text}`;
+function cacheKey(text: string, words: readonly string[], model: string): string {
+  return `${model.trim()}\n${words.join('、')}\n${text}`;
 }

@@ -61,7 +61,9 @@ export async function planBlankChapter(
       onNotify(`${res.data.warning ?? ''}本地细纲比较套路，这次没有采用，也还没开写；再点一次写作按钮可重试`, 'error');
       return null;
     }
-    const saved = mergePlannedOutline(chapter, res.data.chapter);
+    // 套路细纲和金句先清空，否则会被当成作者写好的留下来，AI 规划的反而丢掉
+    const base = keepDraftOutline ? chapter : { ...chapter, outlineHook: '', outlineConflict: '', outlinePayoff: '', memeLine: '' };
+    const saved = mergePlannedOutline(base, res.data.chapter);
     if (!(await persistChapterList(replaceWith(saved), `已规划「${saved.title}」，开始写正文`, originProjectId))) return null;
     if (projectIdRef.current !== originProjectId) return null;
     if (activeChapterIdRef.current === saved.id) {

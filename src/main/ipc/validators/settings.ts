@@ -23,6 +23,7 @@ export function parseAppSettings(raw: unknown): AppSettings | null {
     typeof llm.baseUrl !== 'string' ||
     typeof llm.apiKey !== 'string' ||
     typeof llm.model !== 'string' ||
+    (llm.deAiModel !== undefined && typeof llm.deAiModel !== 'string') ||
     !isFiniteNumber(llm.temperature) ||
     llm.temperature < 0 ||
     llm.temperature > 2 ||
@@ -92,12 +93,15 @@ export function parseAppSettings(raw: unknown): AppSettings | null {
     skills = parsedSkills;
   }
 
+  const trimmedDeAiModel = typeof llm.deAiModel === 'string' ? llm.deAiModel.trim() : '';
+
   return {
     llm: {
       providerPreset: llm.providerPreset,
       baseUrl: llm.baseUrl.trim(),
       apiKey: llm.apiKey.trim(),
       model: llm.model.trim(),
+      ...(trimmedDeAiModel.length > 0 ? { deAiModel: trimmedDeAiModel } : {}),
       temperature: llm.temperature,
       timeoutMs: Math.floor(llm.timeoutMs),
     },

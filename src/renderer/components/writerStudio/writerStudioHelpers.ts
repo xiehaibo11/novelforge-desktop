@@ -1,5 +1,5 @@
 import type { CharacterCard, ChapterItem, DraftOutline, ForeshadowItem, NextChapterOutlineRequest, NovelProject, StoryLedger, WriterProgressEvent } from '@shared/types';
-import { formatChapterTitle, isPlaceholderChapterTitle, PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
+import { formatChapterTitle, isDuplicateChapterTitle, isPlaceholderChapterTitle, PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
 import { ROLE_LABELS, STATUS_META } from './constants';
 
 export function countWords(text: string): number {
@@ -181,6 +181,8 @@ export function buildNeighborContext(
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const prev = idx > 0 ? chapters[idx - 1] : undefined;
   const next = idx >= 0 ? chapters[idx + 1] : undefined;
+  // 还空着的套路章开写前会重新规划，现在的细纲不作数，别让本章结尾往那边靠
+  const nextIsTemplate = next !== undefined && !next.content.trim() && isDuplicateChapterTitle(next, chapters);
   const join = (lines: readonly string[]): string => lines.filter((line) => line.length > 0).join('\n');
   return {
     ...(prev
@@ -193,7 +195,7 @@ export function buildNeighborContext(
           ]),
         }
       : {}),
-    ...(next && !isPlaceholderChapterTitle(next.title)
+    ...(next && !nextIsTemplate && !isPlaceholderChapterTitle(next.title)
       ? {
           nextChapterOutline: join([
             formatChapterTitle(next.chapterNo, next.title),

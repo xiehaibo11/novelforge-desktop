@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/types';
 import { callLlmChat } from '../llmClient';
 import type { ActSpec } from './actPlan';
+import { PROSE_NATURALNESS_TAIL_ANCHOR } from './chapterPrompt';
 import { buildPriorActsDigest } from './sceneBeats';
 import { clamp, countChars } from './textUtils';
 
@@ -93,6 +94,7 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
         : req.chapter.chapterNo > 1 && req.previousChapterSummary?.trim()
           ? `这是第 ${req.chapter.chapterNo} 章正文第一段：紧接上一章结尾的时间、地点与人物状态往下写，不复述上一章情节，不再重新介绍主角来历和世界观，直接落笔切入本章具体场景、器物与动作。`
           : '这是本章正文开篇第一段，请直接落笔切入具体场景、器物与动作。',
+      PROSE_NATURALNESS_TAIL_ANCHOR,
       '输出格式硬约束：只输出本段新增的小说正文，不要写章节标题、不要写“第一幕/承接上文”等标签、不要加任何解释或字数统计。',
     ].filter((line) => line.length > 0);
 
@@ -191,7 +193,8 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
               ...sharedContextLines,
               buildPriorActsDigest(segments, activeSceneBeats),
               `当前正文已写 ${currentTotal} 字，距离单章 ${targetWords} 字目标尚差约 ${targetWords - currentTotal} 字。`,
-              `请紧接下方正文的末尾无缝延展约 ${shortage} 字：通过深化余波中的势力反应、战利品细节、隐藏人物露面或更狠的次级反转，把本章推向更具记忆点的终极章末断章钩！严禁重复前文，直接输出纯正文。`,
+              `请紧接下方正文的末尾无缝延展约 ${shortage} 字：通过补充在场众人的后续反应、物品/筹码交割细节、隐藏人物露面或新的变故，用一件具体事件或半句未说完的话收尾，不做旁白总结。严禁重复前文，直接输出纯正文。`,
+              PROSE_NATURALNESS_TAIL_ANCHOR,
               `本章已经写好的正文：\n${runningChapterTail}`,
             ]
               .filter((line) => line.length > 0)

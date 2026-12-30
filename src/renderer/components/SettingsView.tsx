@@ -92,16 +92,19 @@ export function SettingsView({
     setTestResult(null);
     setShowAdvancedEndpoint(preset === 'custom' || preset === 'ollama');
     setDraft((prev) => {
-      // 切到不同的非 CLI 预设时清空旧厂商的 API Key，避免被发给新厂商
-      const clearKey = prev.llm.providerPreset !== preset && !isCliPreset(preset);
+      // 切到不同的非 CLI 预设时清空旧厂商的 API Key，避免被发给新厂商；切供应商时一并清空精修专用模型
+      const presetChanged = prev.llm.providerPreset !== preset;
+      const clearKey = presetChanged && !isCliPreset(preset);
+      const { deAiModel: _oldDeAi, ...restLlm } = prev.llm;
       return {
         ...prev,
         llm: {
-          ...prev.llm,
+          ...restLlm,
           providerPreset: preset,
           apiKey: clearKey ? '' : prev.llm.apiKey,
           baseUrl: preset === 'custom' ? prev.llm.baseUrl : presetConfig.baseUrl,
           model: preset === 'custom' ? prev.llm.model : presetConfig.defaultModel,
+          ...(!presetChanged && prev.llm.deAiModel ? { deAiModel: prev.llm.deAiModel } : {}),
         },
       };
     });

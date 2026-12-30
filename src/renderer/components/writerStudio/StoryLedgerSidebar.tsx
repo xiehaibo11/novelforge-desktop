@@ -224,7 +224,7 @@ export function StoryLedgerSidebar({
             rows={4}
             value={ledger.styleSample}
             onChange={(e) => commitPatch({ styleSample: e.target.value })}
-            placeholder="在此粘贴 100–600 字的爆款参考样文片段（选填）…"
+            placeholder="在此粘贴 200–1500 字你喜欢的真人网文或满意章节片段（选填）…"
             className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11px] leading-relaxed text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyber/60 resize-y"
           />
         </div>

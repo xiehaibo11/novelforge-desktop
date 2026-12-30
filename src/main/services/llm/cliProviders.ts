@@ -15,6 +15,9 @@ function isExplicitModel(model: string): boolean {
 /** 时限设得比这还短，说明作者要的是快速失败，超时不重试 */
 const MIN_RETRY_TIMEOUT_MS = 30000;
 
+/** 没指定深度的都是写正文这类重活。不能交给命令行默认：Fable 5.2 默认写一幕要 296 秒，会超时降到 low；high 是 130～157 秒 */
+const DEFAULT_EFFORT = 'high';
+
 /** 旧版命令行没有 --effort；碰到过一次就不再带，也不再靠它重试 */
 let effortSupported = true;
 
@@ -54,8 +57,8 @@ export async function callClaudeCodeCli(
   if (explicitModel) {
     args.push('--model', model);
   }
-  if (config.cliEffort && effortSupported) {
-    args.push('--effort', config.cliEffort);
+  if (effortSupported) {
+    args.push('--effort', config.cliEffort ?? DEFAULT_EFFORT);
   }
   if (systemText.length > 0) {
     args.push('--system-prompt', systemText);

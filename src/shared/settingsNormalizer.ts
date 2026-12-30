@@ -35,12 +35,15 @@ export function cloneAppSettings(source: AppSettings): AppSettings {
 
 export function normalizeDraftAppSettings(source: AppSettings): AppSettings {
   const presetMeta = LLM_PROVIDER_PRESETS[source.llm.providerPreset];
+  const trimmedDeAiModel = (source.llm.deAiModel ?? '').trim();
+  const { deAiModel: _omitDeAi, ...restLlm } = source.llm;
   return {
     llm: {
-      ...source.llm,
+      ...restLlm,
       baseUrl: source.llm.baseUrl.trim() || presetMeta.baseUrl,
       apiKey: source.llm.apiKey.trim(),
       model: source.llm.model.trim() || presetMeta.defaultModel,
+      ...(trimmedDeAiModel.length > 0 ? { deAiModel: trimmedDeAiModel } : {}),
       temperature: Number.isFinite(source.llm.temperature)
         ? Math.max(0, Math.min(2, source.llm.temperature))
         : DEFAULT_SETTINGS.llm.temperature,

@@ -27,5 +27,8 @@ describe('章节标题格式', () => {
     const chapters = [{ id: 'a', title: '第19章：同一个标题' }, { id: 'b', title: '第21章：同一个标题' }, { id: 'c', title: '第22章：独一份' }];
     expect(isDuplicateChapterTitle(chapters[1], chapters)).toBe(true);
     expect(isDuplicateChapterTitle(chapters[2], chapters)).toBe(false);
+    // 几章都还没定标题：不算撞车，作者在里面先写的细纲要留着
+    const blanks = [{ id: 'a', title: '第4章：新章节待拟标题' }, { id: 'b', title: '第5章：新章节待拟标题' }];
+    expect(isDuplicateChapterTitle(blanks[0], blanks)).toBe(false);
   });
 });

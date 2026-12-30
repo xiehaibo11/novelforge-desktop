@@ -21,13 +21,13 @@ export function isPlaceholderChapterTitle(title: string): boolean {
   return body.length === 0 || body.includes('待拟标题');
 }
 
-/** 和书里别的章撞了标题：多半是整书蓝图里轮着用的套路细纲，开写前要重新规划 */
+/** 和书里别的章撞了标题：多半是整书蓝图里轮着用的套路细纲，开写前要重新规划。都叫「待拟标题」的不算，里面可能有作者先写的细纲 */
 export function isDuplicateChapterTitle(
   chapter: { readonly id: string; readonly title: string },
   chapters: readonly { readonly id: string; readonly title: string }[],
 ): boolean {
   const body = chapterTitleBody(chapter.title);
-  return chapters.some((other) => other.id !== chapter.id && chapterTitleBody(other.title) === body);
+  return !isPlaceholderChapterTitle(chapter.title) && chapters.some((other) => other.id !== chapter.id && chapterTitleBody(other.title) === body);
 }
 
 /** 给 AI 拟章节标题时的规则（平台要求 + 网文通行做法） */

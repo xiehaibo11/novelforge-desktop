@@ -26,6 +26,7 @@ export interface PersistedLlmSettings {
   readonly apiKey: string;
   readonly apiKeyEncrypted?: string;
   readonly model: string;
+  readonly deAiModel?: string;
   readonly temperature: number;
   readonly timeoutMs: number;
 }

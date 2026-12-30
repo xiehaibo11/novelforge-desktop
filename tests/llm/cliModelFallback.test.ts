@@ -54,7 +54,7 @@ describe('会员命令行的型号停用或未开放', () => {
     const claude = configOf('claude-code', 'opus');
     vi.mocked(runCliProcess).mockResolvedValueOnce(timedOut).mockResolvedValueOnce({ code: 0, stdout: '细纲', stderr: '', timedOut: false });
     expect(await callClaudeCodeCli(claude, say)).toBe('细纲');
-    expect(modelArgs('--effort')).toEqual(['默认', 'low']);
+    expect(modelArgs('--effort')).toEqual(['high', 'low']);
 
     vi.mocked(runCliProcess).mockReset().mockResolvedValue(timedOut);
     await expect(callClaudeCodeCli({ ...claude, cliEffort: 'medium' }, say)).rejects.toThrow('超时');

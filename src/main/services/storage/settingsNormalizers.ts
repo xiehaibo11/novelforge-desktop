@@ -32,11 +32,14 @@ function normalizeLlmSettings(rawLlm: Record<string, unknown>, defaults: LlmConf
       ? rawLlm.providerPreset
       : defaults.providerPreset;
 
+  const deAiModel = typeof rawLlm.deAiModel === 'string' ? rawLlm.deAiModel.trim() : '';
+
   return {
     providerPreset,
     baseUrl: typeof rawLlm.baseUrl === 'string' ? rawLlm.baseUrl : defaults.baseUrl,
     apiKey: resolvedApiKey,
     model: typeof rawLlm.model === 'string' ? rawLlm.model : defaults.model,
+    ...(deAiModel.length > 0 ? { deAiModel } : {}),
     temperature:
       typeof rawLlm.temperature === 'number' && Number.isFinite(rawLlm.temperature)
         ? Math.min(2, Math.max(0, rawLlm.temperature))

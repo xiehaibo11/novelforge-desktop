@@ -1,103 +1,28 @@
 import type { LlmConfig } from '../../../shared/types';
-import { isRecord } from './utils';
 import type { ChatMessage } from './utils';
 import { formatTimeoutSeconds, resolveEffectiveTimeoutMs } from './timeout';
 import { runCliProcess } from './cliProcess';
 import type { ExecResult } from './cliProcess';
+import {
+  hasAgyEffortSuffix,
+  hasExplicitAgyModel,
+  isAgyTimeoutSignal,
+  parseAgyJsonResponse,
+  resolveAgyAttemptTarget,
+  resolveAgyStepDownModel,
+  stepDownAgyEffort,
+  type AgyEffort,
+} from './agyHelpers';
 
-export function parseAgyLoginStatus(output: string): {
-  readonly signedIn: boolean;
-  readonly accountLabel?: string;
-} {
-  const trimmed = output.trim();
-  const signedInMatch = /Signed in as\s+([^\s()]+)(?:\s*\(([^)]+)\))?/i.exec(trimmed);
-  if (signedInMatch && signedInMatch[1]) {
-    return {
-      signedIn: true,
-      accountLabel: signedInMatch[1].trim(),
-    };
-  }
-  if (/signed in|authenticated|logged in/i.test(trimmed) && !/not\s+(?:signed|logged)\s+in/i.test(trimmed)) {
-    return { signedIn: true };
-  }
-  return { signedIn: false };
-}
-
-export function parseAgyJsonResponse(stdout: string): {
-  readonly ok: boolean;
-  readonly status?: string;
-  readonly response?: string;
-  readonly error?: string;
-} {
-  const trimmed = stdout.trim();
-  if (trimmed.length === 0) {
-    return { ok: false };
-  }
-
-  const tryParse = (raw: string): Record<string, unknown> | null => {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      return isRecord(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  };
-
-  let envelope = tryParse(trimmed);
-  if (!envelope) {
-    const lines = trimmed
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.startsWith('{') && line.endsWith('}'));
-    for (let i = lines.length - 1; i >= 0; i -= 1) {
-      envelope = tryParse(lines[i]);
-      if (envelope) {
-        break;
-      }
-    }
-  }
-
-  if (!envelope) {
-    return { ok: false };
-  }
-
-  const status = typeof envelope.status === 'string' ? envelope.status.trim().toUpperCase() : undefined;
-  const response = typeof envelope.response === 'string' ? envelope.response.trim() : undefined;
-  const error = typeof envelope.error === 'string' ? envelope.error.trim() : undefined;
-
-  return {
-    ok: true,
-    ...(status ? { status } : {}),
-    ...(response !== undefined ? { response } : {}),
-    ...(error ? { error } : {}),
-  };
-}
-
-export function hasGoogleCloudProjectEnv(): boolean {
-  return Boolean(
-    (process.env.GOOGLE_CLOUD_PROJECT ?? '').trim() ||
-      (process.env.GOOGLE_CLOUD_PROJECT_ID ?? '').trim(),
-  );
-}
-
-export function resolveFasterAgyFallbackModel(model: string): string | null {
-  const trimmed = model.trim();
-  if (/-(?:xhigh|high|medium)$/i.test(trimmed)) {
-    return trimmed.replace(/-(?:xhigh|high|medium)$/i, '-low');
-  }
-  return null;
-}
-
-export function isAgyTimeoutSignal(
-  result: ExecResult,
-  parsed: ReturnType<typeof parseAgyJsonResponse>,
-): boolean {
-  if (result.timedOut) {
-    return true;
-  }
-  const combinedErr = `${parsed.error ?? ''}\n${result.stderr}`;
-  return /print\s+timeout|timed?\s*out/i.test(combinedErr);
-}
+export {
+  hasGoogleCloudProjectEnv,
+  isAgyTimeoutSignal,
+  parseAgyJsonResponse,
+  parseAgyLoginStatus,
+  resolveAgyAttemptTarget,
+  resolveAgyStepDownModel,
+  resolveFasterAgyFallbackModel,
+} from './agyHelpers';
 
 /** 本次运行中已确认被官方下架的型号：后续调用直接用官方默认型号，不再每次白等一轮 CLI 启动 */
 const retiredModels = new Set<string>();
@@ -111,10 +36,6 @@ function isInvalidModelSignal(
     (parsed.ok && parsed.status === 'ERROR' && pattern.test(parsed.error ?? '')) ||
     (result.code !== 0 && pattern.test(`${result.stderr}\n${result.stdout}`))
   );
-}
-
-function hasExplicitModel(model: string): boolean {
-  return model.length > 0 && model !== 'auto' && model !== 'default';
 }
 
 /** 会员额度所有型号共用，换型号没用：直接用中文讲清什么时候恢复、现在能做什么 */
@@ -133,8 +54,8 @@ export async function callAgyCli(
   maxTokens?: number,
   options?: { readonly signal?: AbortSignal },
 ): Promise<string> {
-  const configuredModel = config.model.trim();
-  const timeoutMs = resolveEffectiveTimeoutMs(config.timeoutMs, maxTokens, true, configuredModel);
+  const target = resolveAgyAttemptTarget(config.model, config.cliEffort);
+  const timeoutMs = resolveEffectiveTimeoutMs(config.timeoutMs, maxTokens, true, target.model);
   const systemText = messages
     .filter((m) => m.role === 'system' && m.content.trim().length > 0)
     .map((m) => m.content.trim())
@@ -150,7 +71,7 @@ export async function callAgyCli(
   const executeAgy = async (
     requestedModel: string,
     attemptTimeoutMs: number,
-    effort = 'low',
+    effort: AgyEffort,
   ): Promise<ExecResult> => {
     const attemptTimeoutSec = Math.max(20, Math.ceil(attemptTimeoutMs / 1000));
     const args: string[] = [
@@ -160,11 +81,11 @@ export async function callAgyCli(
       '--print-timeout',
       `${attemptTimeoutSec}s`,
     ];
-    if (hasExplicitModel(requestedModel)) {
+    if (hasExplicitAgyModel(requestedModel)) {
       args.push('--model', requestedModel);
-      // 仅当模型 ID 未自带档位后缀时才传 --effort low，避免 agy 报错 conflicts with --effort=low
-      if (!/-(?:none|low|medium|high|xhigh|max)$/i.test(requestedModel)) {
-        args.push('--effort', 'low');
+      // 仅当模型 ID 未自带档位后缀时才传 --effort，避免 agy 报错 conflicts with --effort
+      if (!hasAgyEffortSuffix(requestedModel)) {
+        args.push('--effort', effort);
       }
     } else {
       args.push('--effort', effort);
@@ -178,34 +99,47 @@ export async function callAgyCli(
     });
   };
 
-  // 用户选的思考档位（-high 等）：型号被下架改用官方默认型号时，档位保持不变
-  const tier = /-(low|medium|high|xhigh)$/i.exec(configuredModel)?.[1]?.toLowerCase() ?? 'low';
-  let model = retiredModels.has(configuredModel) ? 'auto' : configuredModel;
-  // 若用户选了 -high/-xhigh 深度思考档位，首轮限时最多 135 秒，超时立即切至极速 -low 档位重试，避免白等且不掉回本地模板
-  const firstAttemptTimeoutMs = /high$/.test(tier) ? Math.min(timeoutMs, 135000) : timeoutMs;
+  let model = retiredModels.has(target.model) ? 'auto' : target.model;
+  let effort: AgyEffort = target.effort;
+  // 高思考档写正文给足最高 240 秒窗口，不再硬卡 135 秒；尊重用户调高的超时设置
+  const firstAttemptTimeoutMs = /high$/.test(effort) ? Math.min(timeoutMs, 240000) : timeoutMs;
 
-  let result = await executeAgy(model, firstAttemptTimeoutMs, tier);
+  let result = await executeAgy(model, firstAttemptTimeoutMs, effort);
   let parsed = parseAgyJsonResponse(result.stdout);
 
-  if (hasExplicitModel(model) && isInvalidModelSignal(result, parsed)) {
-    // 官方会不定期下架整个型号系列；不写死替代型号，交给 agy 用它当前的默认型号
+  if (hasExplicitAgyModel(model) && isInvalidModelSignal(result, parsed)) {
+    // 官方会不定期下架整个型号系列；不写死替代型号，交给 agy 用它当前的默认型号并保留当前档位
     retiredModels.add(model);
     model = 'auto';
-    result = await executeAgy(model, firstAttemptTimeoutMs, tier);
+    result = await executeAgy(model, firstAttemptTimeoutMs, effort);
     parsed = parseAgyJsonResponse(result.stdout);
   }
 
-  if (isAgyTimeoutSignal(result, parsed) && tier !== 'low') {
-    result = await executeAgy(
-      resolveFasterAgyFallbackModel(model) ?? 'auto',
-      Math.max(150000, timeoutMs),
-    );
-    parsed = parseAgyJsonResponse(result.stdout);
+  // 超时时逐级退一档（xhigh → high → medium → low），保住正文质感而非一把掉到 low
+  if (isAgyTimeoutSignal(result, parsed)) {
+    const nextEffort = stepDownAgyEffort(effort);
+    if (nextEffort) {
+      const nextModel = hasExplicitAgyModel(model)
+        ? (resolveAgyStepDownModel(model) ?? model)
+        : 'auto';
+      const retryModel = retiredModels.has(nextModel) ? 'auto' : nextModel;
+      effort = nextEffort;
+      model = retryModel;
+      result = await executeAgy(model, Math.max(180000, timeoutMs), effort);
+      parsed = parseAgyJsonResponse(result.stdout);
+      // 某些系列可能没有中间档后缀，报 invalid model 时改用 auto + 目标档位
+      if (hasExplicitAgyModel(model) && isInvalidModelSignal(result, parsed)) {
+        retiredModels.add(model);
+        model = 'auto';
+        result = await executeAgy(model, Math.max(180000, timeoutMs), effort);
+        parsed = parseAgyJsonResponse(result.stdout);
+      }
+    }
   }
 
   if (isAgyTimeoutSignal(result, parsed)) {
     throw new Error(
-      `Google / Antigravity 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}），建议在「主题与接口设置」将模型切换为 auto 或 -low 结尾的极速档位`,
+      `Google / Antigravity 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}），建议在「主题与接口设置」适当调高超时或改选 -medium 档位`,
     );
   }
 

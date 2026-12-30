@@ -7,6 +7,7 @@ import { parseNextChapterOutlineRequest } from '../../src/main/ipc/validators/wr
 import { WriterService } from '../../src/main/services/writerService';
 import { createEmptyStoryLedger } from '../../src/main/services/writer/storyLedger';
 import { buildNeighborContext, buildNextOutlineRequest, createPlaceholderChapter, mergePlannedOutline } from '../../src/renderer/components/writerStudio/writerStudioHelpers';
+import { planBlankChapter } from '../../src/renderer/components/writerStudio/planBlankChapter';
 import { SAMPLE_CHAPTER, createConfiguredLlm } from './fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -22,6 +23,21 @@ describe('空白章自动规划', () => {
       id: blank.id, chapterNo: 5, title: '第5章：十三楼没有人', outlineHook: '电梯停在十三楼', outlineConflict: 'AI 的冲突', content: '还没保存的几句',
     });
     expect(isPlaceholderChapterTitle(merged.title)).toBe(false);
+  });
+
+  it('套路章重新规划后，标题、细纲和金句都换成 AI 新写的', async () => {
+    const template = { ...SAMPLE_CHAPTER, chapterNo: 5, title: '第5章：竞价台暗流涌动', content: '', outlineHook: '套路钩子', outlineConflict: '套路冲突', outlinePayoff: '套路爽点', memeLine: '套路金句' };
+    const plan = { title: '第5章：末席不许开口', outlineHook: '新钩子', outlineConflict: '新冲突', outlinePayoff: '新爽点', memeLine: '新金句' };
+    const noop = (): void => undefined;
+    const ref = <T,>(current: T): { current: T } => ({ current });
+    const planWith = (keep: boolean): ReturnType<typeof planBlankChapter> => planBlankChapter({
+      api: { generateNextChapterOutline: async () => ({ ok: true, data: { chapter: { ...SAMPLE_CHAPTER, ...plan }, modeUsed: 'llm' } }) },
+      project: DEFAULT_PROJECT, characters: [], foreshadows: [], premiseDraft: '', ledgerDraft: createEmptyStoryLedger(), useLlm: true, hasLlmConfigured: true,
+      onNotify: noop, setGeneratingMode: noop, setGenWarning: noop, setWriterProgress: noop, isMountedRef: ref(true), projectIdRef: ref('p'),
+      stopRequestedRef: ref(false), chaptersRef: ref([]), activeChapterIdRef: ref(null), persistChapterList: async () => true,
+    } as unknown as Parameters<typeof planBlankChapter>[0], template, 4000, keep);
+    expect(await planWith(false)).toMatchObject(plan);
+    expect(await planWith(true)).toMatchObject({ title: plan.title, outlineHook: '套路钩子', memeLine: '套路金句' });
   });
 
   it('作者先填的细纲能通过校验并写进规划提示词', async () => {
@@ -53,6 +69,10 @@ describe('前后章对得上', () => {
   it('下一章没定标题时不给提示，首章没有上一章', () => {
     expect(buildNeighborContext([current, createPlaceholderChapter(3)], 'c2')).toEqual({});
     expect(buildNeighborContext([prev, current], 'c2').nextChapterOutline).toBeUndefined();
+    // 标题撞车的空章是套路细纲，不给；同名但已经写了正文的照给
+    const again = { ...next, id: 'c9', chapterNo: 9 };
+    expect(buildNeighborContext([current, { ...next, content: '' }, again], 'c2').nextChapterOutline).toBeUndefined();
+    expect(buildNeighborContext([current, { ...next, content: '写了' }, again], 'c2').nextChapterOutline).toContain('掌门夜访');
   });
 
   it('拆分场和每一幕正文都拿到上章实际剧情、下章细纲和核对规则', async () => {

@@ -182,4 +182,33 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     expect(cleanChapterChunk('第二幕 冲突升级\n正文开始')).toBe('正文开始');
     expect(cleanChapterChunk('【第一幕 开篇】\n正文')).toBe('正文');
   });
+
+  it('每幕尾部带去 AI 味文风底线，Few-Shot 样板保留至 1800 字并位于靠后位置', async () => {
+    const writer = new WriterService(async () => createConfiguredLlm());
+    const prompts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { messages?: Array<{ role: string; content: string }> };
+        prompts.push(body.messages?.find((m) => m.role === 'user')?.content ?? '');
+        return jsonReply('他把茶碗往桌角一推，指尖沾了点水渍，没抬头看对面的人。'.repeat(25));
+      }),
+    );
+    const sample = `${'老账房拨了两下算盘珠子，抬眼问一句，这账谁签的字。'.repeat(55)}TAIL_SAMPLE_MARK`;
+    expect(sample.length).toBeGreaterThan(1300);
+    expect(sample.length).toBeLessThan(1800);
+    await writer.generateChapterText({
+      mode: 'expand',
+      chapter: SAMPLE_CHAPTER,
+      project: DEFAULT_PROJECT,
+      characters: SAMPLE_CHARACTERS,
+      openForeshadows: SAMPLE_FORESHADOWS,
+      styleSample: sample,
+      targetWords: 1600,
+      useLlm: true,
+    });
+    expect(prompts[0]).toContain('TAIL_SAMPLE_MARK');
+    expect(prompts[0]).toContain('文风防 AI 味底线');
+    expect(prompts[0].indexOf('文风防 AI 味底线')).toBeGreaterThan(prompts[0].indexOf('TAIL_SAMPLE_MARK'));
+  });
 });

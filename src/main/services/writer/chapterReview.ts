@@ -3,7 +3,6 @@ import type { ChapterReviewReport, ChapterReviewRequest } from '../../../shared/
 import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
 import type { WriterDeps } from './deps';
-import { preferFastCliJsonConfig } from './deps';
 import { buildLocalChapterReview } from './localReview';
 import { normalizeReviewReport } from './reviewNormalize';
 import { formatSceneBeatsOverview } from './sceneBeats';
@@ -42,7 +41,7 @@ export async function reviewChapter(
 
   try {
     const raw = await callLlmChat(
-      { ...preferFastCliJsonConfig(llmConfig), cliEffort: 'medium' },
+      { ...llmConfig, cliEffort: 'medium' },
       [
         {
           role: 'system',

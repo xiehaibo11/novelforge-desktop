@@ -59,4 +59,26 @@ describe('AI 检测', () => {
   it('句末的右括号跟着这一句走，不单独算一句', () => {
     expect(listSentences('【逆炉添薪！】\n他停下。（没人应。）').map((s) => s.text)).toEqual(['【逆炉添薪！】', '他停下。', '（没人应。）']);
   });
+
+  it('配置了检测/精修专用模型时使用该模型，换模型后不复用旧模型缓存', async () => {
+    const usedModels: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { model?: string; messages?: { content: string }[] };
+      usedModels.push(body.model ?? '');
+      const prompt = body.messages?.[1]?.content ?? '';
+      expect(prompt).toContain('欧化翻译腔');
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: verdict(usedModels.length === 1 ? 55 : 22) } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }));
+    let deAiModel: string | undefined = 'review-model-a';
+    const deAi = new DeAiService(async () => ({ ...createConfiguredLlm(), model: 'write-model', ...(deAiModel ? { deAiModel } : {}) }));
+
+    expect((await deAi.detectAiFlavor(TEXT)).overallScore).toBe(55);
+    expect((await deAi.detectAiFlavor(TEXT)).overallScore).toBe(55);
+    deAiModel = 'review-model-b';
+    expect((await deAi.detectAiFlavor(TEXT)).overallScore).toBe(22);
+    expect(usedModels).toEqual(['review-model-a', 'review-model-b']);
+  });
 });

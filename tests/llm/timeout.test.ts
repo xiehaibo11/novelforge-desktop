@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEffectiveTimeoutMs, resolveFasterAgyFallbackModel } from '../../src/main/services/llmClient';
+import {
+  resolveAgyAttemptTarget,
+  resolveAgyStepDownModel,
+  resolveEffectiveTimeoutMs,
+  resolveFasterAgyFallbackModel,
+} from '../../src/main/services/llmClient';
 
 describe('Multi-Provider LlmClient (Gemini / Anthropic / CLI Membership)', () => {
   it('auto-upgrades legacy 30s timeout for heavy fusion/writing tasks while keeping quick ping fast', () => {
@@ -29,5 +34,20 @@ describe('Multi-Provider LlmClient (Gemini / Anthropic / CLI Membership)', () =>
     expect(resolveFasterAgyFallbackModel('gemini-4-carbon-medium')).toBe('gemini-4-carbon-low');
     expect(resolveFasterAgyFallbackModel('auto')).toBeNull();
     expect(resolveFasterAgyFallbackModel('gemini-4-neon-low')).toBeNull();
+
+    // 逐级降档：xhigh -> high -> medium -> low -> null
+    expect(resolveAgyStepDownModel('gemini-4-neon-xhigh')).toBe('gemini-4-neon-high');
+    expect(resolveAgyStepDownModel('gemini-4-neon-high')).toBe('gemini-4-neon-medium');
+    expect(resolveAgyStepDownModel('gemini-4-neon-medium')).toBe('gemini-4-neon-low');
+    expect(resolveAgyStepDownModel('gemini-4-neon-low')).toBeNull();
+    expect(resolveAgyStepDownModel('auto')).toBeNull();
+
+    // 结合 cliEffort 解析实际目标型号与档位
+    expect(resolveAgyAttemptTarget('gemini-4-neon-high')).toEqual({ model: 'gemini-4-neon-high', effort: 'high' });
+    expect(resolveAgyAttemptTarget('gemini-4-neon-high', 'medium')).toEqual({ model: 'gemini-4-neon-medium', effort: 'medium' });
+    expect(resolveAgyAttemptTarget('gemini-4-neon-high', 'low')).toEqual({ model: 'gemini-4-neon-low', effort: 'low' });
+    expect(resolveAgyAttemptTarget('gemini-4-neon-low', 'medium')).toEqual({ model: 'gemini-4-neon-low', effort: 'low' });
+    expect(resolveAgyAttemptTarget('auto')).toEqual({ model: 'auto', effort: 'high' });
+    expect(resolveAgyAttemptTarget('auto', 'low')).toEqual({ model: 'auto', effort: 'low' });
   });
 });

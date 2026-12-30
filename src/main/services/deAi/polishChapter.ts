@@ -6,6 +6,7 @@ import type { ChapterItem, ChapterPolishResult } from '../../../shared/types';
 import type { DeAiService } from '../deAiService';
 import type { StorageService } from '../storageService';
 import { describeFix, fixConflicts } from '../writer/factCheck';
+import { resolveDeAiLlmConfig } from './detectByAi';
 import { trimHalfWidthSpace } from './textUtils';
 
 export async function polishChapter(
@@ -22,7 +23,7 @@ export async function polishChapter(
 
   // 先把和前文对不上的地方改掉再润色；没查成不影响润色
   const original = trimHalfWidthSpace(chapter.content.replace(/\r\n/g, '\n'));
-  const checked = await fixConflicts(settings.llm, original, {
+  const checked = await fixConflicts(resolveDeAiLlmConfig(settings.llm), original, {
     chapterNo: chapter.chapterNo, priorChapters: chapters, characters, storyLedger,
   }).catch(() => null);
   const result = await deAi.rewriteDeAi(checked?.text ?? original, {

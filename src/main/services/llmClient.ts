@@ -17,6 +17,8 @@ export {
 export {
   parseAgyLoginStatus,
   parseAgyJsonResponse,
+  resolveAgyAttemptTarget,
+  resolveAgyStepDownModel,
   resolveFasterAgyFallbackModel,
 } from './llm/agyCli';
 export {

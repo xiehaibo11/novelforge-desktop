@@ -37,8 +37,10 @@ export interface LlmConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** 可选：AI 味检测、去 AI 味与一键精修专用模型；留空则与主模型一致 */
+  deAiModel?: string;
   temperature: number;
   timeoutMs: number;
-  /** 只在单次调用时临时带上，不存设置：Claude 会员命令行降低思考深度，快些返回 */
+  /** 只在单次调用时临时带上，不存设置：会员命令行（Claude / agy）按任务降低思考深度，快些返回；不带就是 high */
   cliEffort?: 'low' | 'medium';
 }
