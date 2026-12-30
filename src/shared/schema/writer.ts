@@ -31,6 +31,8 @@ export interface ChapterItem {
   authorNote?: string;
   status: ChapterStatus;
   publishStatus?: ChapterPublishStatus;
+  /** 上次没发成功的原因；状态不再是 failed 就跟着清掉 */
+  publishError?: string;
   scheduledAt?: string;
   publishedAt?: string;
   publishedPlatforms?: string[];

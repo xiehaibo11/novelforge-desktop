@@ -138,6 +138,7 @@ export function parseChapterItem(raw: unknown): ChapterItem | null {
     if (!isOneOf(raw.publishStatus, CHAPTER_PUBLISH_STATUSES)) return null;
     parsed.publishStatus = raw.publishStatus;
   }
+  if (typeof raw.publishError === 'string') parsed.publishError = raw.publishError;
   if (raw.scheduledAt !== undefined) {
     if (typeof raw.scheduledAt !== 'string') return null;
     if (raw.scheduledAt.trim().length > 0) {

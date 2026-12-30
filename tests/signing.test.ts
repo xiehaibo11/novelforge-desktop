@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSigningBasics, computeSigningProgress, SIGNING_MODES } from '@shared/signing';
+import { checkSigningBasics, computeSigningProgress, isSigningMode, SIGNING_MODES } from '@shared/signing';
 import type { ChapterItem } from '@shared/types';
 
 function chapter(no: number, title: string, content: string): ChapterItem {
@@ -59,5 +59,13 @@ describe('签约前基础体检', () => {
     const items = checkSigningBasics([chapter(1, '第1章：退婚', '一段。')], 160000, 'wanben-15');
     expect(items.find((i) => i.id === 'words')?.status).toBe('pass');
     expect(items.filter((i) => i.status === 'warn').map((i) => i.id)).toEqual(['ending', 'cover']);
+  });
+
+  it('半连载签约要 30 万字，但不要求写到结局', () => {
+    expect(isSigningMode('banlianzai')).toBe(true);
+    expect(isSigningMode('toString')).toBe(false);
+    const items = checkSigningBasics([chapter(1, '第1章：退婚', '一段。')], 160000, 'banlianzai');
+    expect(items.find((i) => i.id === 'words')?.status).toBe('fail');
+    expect(items.filter((i) => i.status === 'warn').map((i) => i.id)).toEqual(['cover']);
   });
 });

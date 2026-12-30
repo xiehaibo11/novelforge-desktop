@@ -32,12 +32,13 @@ interface PublishOutcome {
   readonly publishStatus: 'published' | 'scheduled' | 'failed';
   readonly platformTag: string;
   readonly scheduledAt?: string;
+  readonly error?: string;
   readonly at: string;
 }
 
 function applyPublishOutcome(chapter: ChapterItem, outcome: PublishOutcome): ChapterItem {
   if (!outcome.ok) {
-    return { ...chapter, publishStatus: 'failed', updatedAt: outcome.at };
+    return { ...chapter, publishStatus: 'failed', publishError: outcome.error, updatedAt: outcome.at };
   }
   return {
     ...chapter,
@@ -198,8 +199,9 @@ export async function publishChapters(
 
     } catch (err: unknown) {
       stopped = toFanqie;
-      await record(chapter, { ok: false, publishStatus: 'failed', platformTag, at: nowIso });
-      return skipResult(chapter, req, redactSecrets(err instanceof Error ? err.message : '发布失败', secrets), nowIso);
+      const error = redactSecrets(err instanceof Error ? err.message : '发布失败', secrets);
+      await record(chapter, { ok: false, publishStatus: 'failed', platformTag, error, at: nowIso });
+      return skipResult(chapter, req, error, nowIso);
     }
 
     const scheduled = req.mode === 'schedule';

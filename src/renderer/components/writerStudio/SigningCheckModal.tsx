@@ -34,6 +34,14 @@ const WANBEN_RULES: readonly string[] = [
   '平台在严查滥用 AI 批量生成的低质内容（拒签、限流、下架），AI 只能辅助，情节和取舍要你自己把关。',
 ];
 
+const BANLIANZAI_RULES: readonly string[] = [
+  '2026 年 12 月 4 日起开放，各等级作者都能用，只限部分品类；建书时选定，之后不能改，以作家后台为准。',
+  '条件：写到 30 万字就能申请，不用写到结局，签约后可以一直连载；封面和书名都不能是默认的。',
+  '签约前作品不对读者展示；申请签约后已交的正文会锁定，前后矛盾要在申请之前改完。',
+  '同一本书一共只有 3 次申请机会。',
+  '平台在严查滥用 AI 批量生成的低质内容（拒签、限流、下架），AI 只能辅助，情节和取舍要你自己把关。',
+];
+
 const LIANZAI_RULES: readonly string[] = [
   '只适用于 Lv.0 / Lv.1 以外的作者，或 2026 年 10 月之前建的书。',
   '实名认证后，已发布字数到 2 万 / 5 万 / 8 万字各有 1 次申请机会，作家后台「作品管理」会自动出现「申请签约」按钮。',
@@ -46,7 +54,7 @@ const LIANZAI_RULES: readonly string[] = [
 export function SigningCheckModal({ api, chapters, mode, onModeChange, progress, onOpenCreatorPortal, onClose }: SigningCheckModalProps): ReactElement {
   const basics = useMemo(() => checkSigningBasics(chapters, progress.totalWords, mode), [chapters, progress.totalWords, mode]);
   const thresholds = SIGNING_MODES[mode].thresholds;
-  const rules = mode === 'lianzai' ? LIANZAI_RULES : WANBEN_RULES;
+  const rules = mode === 'lianzai' ? LIANZAI_RULES : mode === 'banlianzai' ? BANLIANZAI_RULES : WANBEN_RULES;
   const [aiCheck, setAiCheck] = useState<AiCheckState>({ status: 'loading' });
   const [retryTick, setRetryTick] = useState<number>(0);
 
@@ -103,7 +111,7 @@ export function SigningCheckModal({ api, chapters, mode, onModeChange, progress,
         ? '还有必须处理的问题（红色），改完再申请，别浪费签约机会。'
         : mode === 'lianzai'
           ? '基础体检通过。开篇 1–3 章建议各跑一次「主编审稿」，再去作家后台申请（以后台显示的「申请签约」按钮为准）。'
-          : '基础体检通过。确认结局写完、封面书名已换，开篇几章各跑一次「主编审稿」，再去作家后台申请（一本书只有 3 次机会）。';
+          : `基础体检通过。确认${mode === 'banlianzai' ? '' : '结局写完、'}封面书名已换，开篇几章各跑一次「主编审稿」，再去作家后台申请（一本书只有 3 次机会）。`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" onClick={onClose}>

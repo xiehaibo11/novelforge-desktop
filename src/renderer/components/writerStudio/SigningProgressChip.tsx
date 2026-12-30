@@ -44,7 +44,7 @@ export function SigningProgressChip({ api, projectId, chapters, totalBookWords, 
   const written = chapters.filter((c) => c.content.trim().length > 0).length;
   const progress = computeSigningProgress(totalBookWords, written > 0 ? totalBookWords / written : 4000, thresholds);
   const reached = progress.reachedTier > 0;
-  const prefix = mode === 'lianzai' ? '签约进度' : '完本签约';
+  const prefix = mode === 'lianzai' ? '签约进度' : mode === 'banlianzai' ? '半连载签约' : '完本签约';
   const label = !reached
     ? `${prefix} ${totalBookWords.toLocaleString()} / ${(thresholds[0] ?? 0).toLocaleString()} · 约差 ${progress.chaptersToNext} 章`
     : `已到 ${(thresholds[progress.reachedTier - 1] ?? 0) / 10000} 万字${mode === 'lianzai' ? '签约档' : ''} · 去体检`;
@@ -54,7 +54,7 @@ export function SigningProgressChip({ api, projectId, chapters, totalBookWords, 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title="点开看番茄签约规则（完本签约 / 连载签约）并做签约前体检"
+        title="点开看番茄签约规则（完本 / 半连载 / 连载）并做签约前体检"
         className={`px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums border whitespace-nowrap transition-colors ${
           reached
             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'

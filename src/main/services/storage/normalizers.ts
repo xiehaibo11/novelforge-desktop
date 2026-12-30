@@ -157,6 +157,9 @@ export function normalizeChapterItem(raw: unknown, fallbackNo: number): ChapterI
       : {}),
     status,
     ...(publishStatus ? { publishStatus } : {}),
+    ...(publishStatus === 'failed' && typeof raw.publishError === 'string' && raw.publishError
+      ? { publishError: raw.publishError }
+      : {}),
     ...(typeof raw.scheduledAt === 'string' && raw.scheduledAt.trim().length > 0
       ? { scheduledAt: raw.scheduledAt.trim() }
       : {}),

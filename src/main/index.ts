@@ -33,6 +33,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+const BACKUP_INTERVAL_MS = 30 * 60 * 1000;
 const isSmokeTest = process.env.NOVELFORGE_SMOKE_TEST === '1';
 const devServerUrl =
   process.env.VITE_DEV_SERVER_URL?.trim() ||
@@ -57,6 +58,13 @@ void app.whenReady().then(async () => {
   registerNovelforgeMediaProtocol(videoMediaRoot);
 
   const storage = new StorageService(dataDir, createElectronSecretCipher());
+  const backUp = (): void => {
+    storage.backupData().catch((err: unknown) => console.error('[backup] 书稿自动备份失败', err));
+  };
+  if (!isSmokeTest) {
+    backUp();
+    setInterval(backUp, BACKUP_INTERVAL_MS);
+  }
   const readerView = new ReaderViewService();
   const creatorPortal = new CreatorPortalService();
   const fanqie = new FanqieService(async () => (await storage.getSettings()).fanqie, {

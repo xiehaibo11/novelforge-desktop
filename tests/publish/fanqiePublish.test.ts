@@ -100,6 +100,8 @@ describe('一键发布到番茄', () => {
       '已提交番茄审核', '番茄弹出提示：今日字数已达上限', '前面有章节没发成功，这章先没发',
     ]);
     expect(statusOf(res).slice(5)).toEqual(['published', 'failed', undefined]);
+    // 原因跟着章节存下来，回执关掉后还看得到
+    expect(res.updatedChapters.map((c) => c.publishError).slice(5)).toEqual([undefined, '番茄弹出提示：今日字数已达上限', undefined]);
     expect(site.closed()).toBe(false);
     expect(site.stoppedFor()).toContain('今日字数已达上限');
   });

@@ -180,6 +180,9 @@ export function ChapterQueueCard({
                         已发渠道：{ch.publishedPlatforms.join(' / ')}
                       </span>
                     )}
+                    {pubState === 'failed' && ch.publishError && (
+                      <span className="text-rose-300">没发成功：{ch.publishError}</span>
+                    )}
                     {openFactDoubts(ch).length > 0 && (
                       <span className="text-amber-300">⚠ {openFactDoubts(ch).length} 处前后可能对不上，点「编辑正文」看</span>
                     )}

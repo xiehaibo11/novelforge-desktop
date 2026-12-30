@@ -19,6 +19,7 @@ import type {
 import type { SecretCipher, StorageContext } from './storage/types';
 import { loadFusionHistory } from './storage/loaders';
 import { loadWorkspace } from './storage/workspace';
+import { backupData } from './storage/backup';
 import {
   createProject,
   deleteProject,
@@ -83,6 +84,11 @@ export class StorageService {
       () => undefined,
     );
     return run;
+  }
+
+  /** 排在读写队列里，抄到的是一套完整的存档 */
+  public async backupData(): Promise<string | null> {
+    return this.enqueue(() => backupData(this.ctx));
   }
 
   public async loadWorkspace(): Promise<WorkspaceState> {

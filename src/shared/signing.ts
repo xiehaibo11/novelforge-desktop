@@ -1,14 +1,16 @@
 // 番茄长篇签约规则（番茄作家课堂）：
 // - 完本签约（《平台规则｜完本模式怎么签？》2026-12）：整本写完、按品类到 15 万或 30 万字、封面书名非默认才能申请，一本书共 3 次机会。
 //   据 2026-10 媒体报道，Lv.0/Lv.1 作者此后新建的书只能走完本签约，之前建的书不受影响。
+// - 半连载签约（平台公告 7711205840270655550，2026-12-04 起）：写到 30 万字就能申请，不用写完，签约后接着连载；一本书共 3 次机会。
 // - 连载签约（《签约流程｜番茄签约最全流程详解》）：已发布字数到 2万/5万/8万 各 1 次申请机会，3 次都失败不能再签。
 import type { ChapterItem } from './types';
 
-export type SigningMode = 'wanben-15' | 'wanben-30' | 'lianzai';
+export type SigningMode = 'wanben-15' | 'wanben-30' | 'banlianzai' | 'lianzai';
 
 export const SIGNING_MODES: Readonly<Record<SigningMode, { readonly label: string; readonly thresholds: readonly number[] }>> = {
   'wanben-15': { label: '完本签约 · 15 万字', thresholds: [150000] },
   'wanben-30': { label: '完本签约 · 30 万字', thresholds: [300000] },
+  banlianzai: { label: '半连载签约 · 30 万字', thresholds: [300000] },
   lianzai: { label: '连载签约 · 2万/5万/8万', thresholds: [20000, 50000, 80000] },
 };
 
@@ -16,7 +18,7 @@ export const SIGNING_MODES: Readonly<Record<SigningMode, { readonly label: strin
 export const DEFAULT_SIGNING_MODE: SigningMode = 'wanben-15';
 
 export function isSigningMode(value: unknown): value is SigningMode {
-  return value === 'wanben-15' || value === 'wanben-30' || value === 'lianzai';
+  return typeof value === 'string' && Object.hasOwn(SIGNING_MODES, value);
 }
 
 /** 安审会把「格式未分段」打回；单段超过这个字数视为没分段 */
@@ -60,7 +62,7 @@ function listChapters(nos: readonly number[]): string {
   return nos.length > 6 ? `${shown} 等 ${nos.length} 章` : shown;
 }
 
-/** 不依赖 AI 的签约前基础体检：字数、标题、序号、空章、分段；完本签约另加两项需要作者自己确认的条件 */
+/** 不依赖 AI 的签约前基础体检：字数、标题、序号、空章、分段；完本和半连载另加需要作者自己确认的条件 */
 export function checkSigningBasics(
   chapters: readonly ChapterItem[],
   totalWords: number,
@@ -121,7 +123,9 @@ export function checkSigningBasics(
   if (mode === 'lianzai') return basics;
   return [
     ...basics,
-    { id: 'ending', label: '故事已经写到结局', status: 'warn', detail: '完本签约要求整本写完，软件判断不了，请自己确认' },
+    ...(mode === 'banlianzai'
+      ? []
+      : [{ id: 'ending', label: '故事已经写到结局', status: 'warn' as const, detail: '完本签约要求整本写完，软件判断不了，请自己确认' }]),
     { id: 'cover', label: '封面和书名都不是默认的', status: 'warn', detail: '在作家后台换好封面和书名再申请' },
   ];
 }
