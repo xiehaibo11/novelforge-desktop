@@ -18,6 +18,13 @@ export function formatSceneBeatsOverview(beats: readonly ChapterSceneBeat[]): st
     .join('\n');
 }
 
+const TEMPLATE_ANCHOR = '至少 4 轮短促锋利、带潜台词的人物对白交锋';
+
+/** 是不是本地固定模板拼出来的分场：拿它给大模型写正文，每章都会写成同一个套路 */
+export function isTemplateSceneBeats(beats: readonly ChapterSceneBeat[]): boolean {
+  return beats.some((b) => b.sensoryAnchors.includes(TEMPLATE_ANCHOR));
+}
+
 export function buildLocalSceneBeats(req: PlanSceneBeatsRequest): ChapterSceneBeat[] {
   const { chapter, characters, storyLedger } = req;
   const anchors = extractTitleLocationAndKeywords(chapter.title, chapter.outlineHook);
@@ -65,7 +72,7 @@ export function buildLocalSceneBeats(req: PlanSceneBeatsRequest): ChapterSceneBe
       startState: `${antagName}步步加码施压，展开核心冲突：${conflict}`,
       endState: `${antagName}亮出看似必杀的手段或苛刻条件，众人认定${protagName}已无翻盘可能`,
       sensoryAnchors: [
-        '至少 4 轮短促锋利、带潜台词的人物对白交锋',
+        TEMPLATE_ANCHOR,
         '器物碰撞/袖口拂风/指节发紧等肢体对抗微动作',
         `${protagName}暗中锁定对方致命破绽的 1 个具体视觉细节`,
       ],
@@ -80,7 +87,7 @@ export function buildLocalSceneBeats(req: PlanSceneBeatsRequest): ChapterSceneBe
       sensoryAnchors: [
         `清晰展示破局原理或关键操作步骤（围绕「${titleHint}」）`,
         memeLine ? `在最解气节拍抛出金句：${memeLine}` : '一句贴合人设、短促有力的反杀台词',
-        '茶盏震颤/兵器脱手/全场骤静三息再炸开的听觉视觉反差',
+        '对手与旁观者当场反应的 1 个具体细节，贴合本章场景',
       ],
       goal: `把打脸反转写足写透，用对手失态动作和围观者态度的剧烈对比放大爽感，严禁一笔带过。`,
     },
@@ -89,11 +96,11 @@ export function buildLocalSceneBeats(req: PlanSceneBeatsRequest): ChapterSceneBe
       location: secondaryLocation,
       charactersPresent: ally ? [protagName, ally.name] : [protagName, antagName],
       startState: `高潮余波未散，${protagName}清点刚落袋的筹码/战利品并收束现场`,
-      endState: `埋下或呼应一条更大暗线，在最后 180 字用突发传讯/暗处人物/异常物件落下强悬念断章钩`,
+      endState: `埋下或呼应一条更大暗线，在最后 180 字落下强悬念断章钩`,
       sensoryAnchors: [
         '战利品或关键信物到手时的质感与细节特征',
         '对手狼狈退场或高层暗中变色的侧写镜头',
-        '离开主场景后的风声、灯影或突发异响收束悬念',
+        '从本章已有的人和事里长出来的 1 个悬念细节',
       ],
       goal: `交代清楚本战实质收益与人物状态变化（供下章记账衔接），干脆利落收在让人想立刻翻下章的钩子上。`,
     },

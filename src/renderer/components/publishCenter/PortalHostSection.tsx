@@ -20,8 +20,8 @@ export function PortalHostSection({
   openOrSyncPortalView,
 }: PortalHostSectionProps): ReactElement {
   return (
-    <section className="lg:col-span-8 relative min-h-[620px] rounded-2xl bg-surface border border-border overflow-hidden">
-      <div ref={portalHostRef} className="w-full h-full min-h-[620px] flex flex-col items-center justify-center p-6 text-center gap-3">
+    <section className="relative h-full min-h-[max(620px,calc(100vh-330px))] rounded-2xl bg-surface border border-border overflow-hidden">
+      <div ref={portalHostRef} className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3">
         {portalLoading ? (
           <>
             <Loader2 className="w-7 h-7 text-accent animate-spin" />

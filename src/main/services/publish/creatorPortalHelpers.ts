@@ -15,6 +15,14 @@ export function toClampedBounds(win: BrowserWindow, bounds: ReaderBounds): Recta
   return { x, y, width, height };
 }
 
+/** 各平台作家后台按桌面宽屏设计（番茄内容区至少 1240），窄了右侧按钮会被切掉 */
+const PORTAL_DESIGN_WIDTH = 1280;
+
+/** 嵌入区不够宽时整页缩小，让后台完整显示；再小就看不清字了，所以有下限 */
+export function fitPortalZoom(width: number): number {
+  return Math.max(0.5, Math.min(1, width / PORTAL_DESIGN_WIDTH));
+}
+
 export function isAbortError(err: unknown): boolean {
   if (!(err instanceof Error)) {
     return false;

@@ -140,6 +140,7 @@ export function parseChapterGenerateRequest(raw: unknown): ChapterGenerateReques
     if (typeof raw.nextChapterOutline !== 'string') return null;
     req.nextChapterOutline = raw.nextChapterOutline.slice(0, 1200);
   }
+  if (typeof raw.avoidRepeatNote === 'string') req.avoidRepeatNote = raw.avoidRepeatNote.slice(0, 1500);
   if (raw.projectId !== undefined) {
     if (typeof raw.projectId !== 'string' || raw.projectId.trim().length > 120) return null;
     if (raw.projectId.trim().length > 0) {

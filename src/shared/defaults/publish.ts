@@ -2,7 +2,7 @@
 import type { PublishApiConfig } from '../types';
 
 export const DEFAULT_PUBLISH_CONFIG: PublishApiConfig = {
-  activeConnector: 'webhook',
+  activeConnector: 'fanqie',
   webhookUrl: '',
   webhookAuthHeader: 'Authorization',
   webhookToken: '',

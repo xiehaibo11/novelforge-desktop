@@ -28,8 +28,10 @@ import {
 } from './lazyViews';
 import { TabErrorBoundary } from './TabErrorBoundary';
 import type { AppSession } from './useAppSession';
+import type { BatchPolish } from './useBatchPolish';
 
 export interface TabActions {
+  readonly polish: BatchPolish;
   readonly handleProjectUpdated: (updated: NovelProject) => void;
   readonly applyNewWorkspaceSnapshot: (next: WorkspaceState) => void;
   readonly handleApplyProjectTitle: (newTitle: string) => Promise<void>;
@@ -43,7 +45,7 @@ export interface TabActions {
   readonly handleLaunchFromBlueprint: (req: LaunchFromBlueprintRequest, autoStartWrite: boolean) => Promise<void>;
   readonly handleSendToDeAi: (openingSample: string) => void;
   readonly handleResetProjectMemory: () => Promise<void>;
-  readonly handleChaptersSaved: (nextChapters: ChapterItem[]) => void;
+  readonly handleChaptersSaved: (nextChapters: ChapterItem[], projectId?: string) => void;
   readonly handleCharactersSaved: (nextCharacters: CharacterCard[]) => void;
   readonly handleForeshadowsSaved: (nextForeshadows: ForeshadowItem[]) => void;
   readonly handleStoryLedgerSaved: (nextLedger: StoryLedger) => void;
@@ -51,6 +53,7 @@ export interface TabActions {
   readonly handleDramaEpisodesUpdated: (nextEpisodes: DramaEpisode[]) => void;
   readonly handleSettingsSaved: (nextSettings: AppSettings) => void;
   readonly handleWriteBackToChapter: (chapterId: string, content: string, aiScore?: number) => Promise<void>;
+  readonly handleChapterScored: (chapterId: string, content: string, aiScore: number) => void;
   readonly handleQuickAppearanceChange: (patch: Partial<AppearanceConfig>) => Promise<void>;
 }
 
@@ -77,10 +80,11 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
     handleLaunchFromBlueprint, handleSendToDeAi, handleResetProjectMemory, handleChaptersSaved,
     handleCharactersSaved, handleForeshadowsSaved, handleStoryLedgerSaved,
     handleSendChapterToDeAi, handleDramaEpisodesUpdated, handleSettingsSaved,
-    handleWriteBackToChapter, handleQuickAppearanceChange } = actions;
+    handleWriteBackToChapter, handleChapterScored, handleQuickAppearanceChange } = actions;
   return (
     <>
-          {activeTab === 'project' && (
+          {/* 常驻不卸载：没保存的设定和聊到一半的对话，切走再回来还在 */}
+          <div className={activeTab === 'project' ? '' : 'hidden'}>
             <TabErrorBoundary>
               <ProjectTitleView
                 api={api}
@@ -101,7 +105,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                 onNotify={(msg, lvl) => notify(msg, lvl)}
               />
             </TabErrorBoundary>
-          )}
+          </div>
           {activeTab === 'fanqie' && (
             <TabErrorBoundary>
               <FanqieRadarView
@@ -225,6 +229,8 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   api={api}
                   project={workspace.project}
                   chapters={workspace.chapters}
+                  characters={workspace.characters}
+                  storyLedger={workspace.storyLedger}
                   linkedChapterId={linkedDeAiChapterId}
                   hasLlmConfigured={hasLlmConfigured}
                   resetVersion={workspaceResetVersion}
@@ -232,6 +238,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   onEditorTextChange={setDeAiEditorText}
                   onSelectLinkedChapter={setLinkedDeAiChapterId}
                   onWriteBackToChapter={handleWriteBackToChapter}
+                  onChapterScored={handleChapterScored}
                   onProjectDraftSynced={handleProjectUpdated}
                   onNotify={(msg, lvl) => notify(msg, lvl)}
                 />
@@ -243,6 +250,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
             <TabErrorBoundary>
               <PublishCenterView
                 api={api}
+                polish={actions.polish}
                 project={workspace.project}
                 chapters={workspace.chapters}
                 settings={workspace.settings}

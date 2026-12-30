@@ -4,7 +4,6 @@ import { DEFAULT_PROJECT } from '@shared/constants';
 import { isPlaceholderChapterTitle } from '@shared/chapterTitle';
 import { parseChapterGenerateRequest } from '../../src/main/ipc/validators/writerGenerate';
 import { parseNextChapterOutlineRequest } from '../../src/main/ipc/validators/writerPipeline';
-import { DeAiService } from '../../src/main/services/deAiService';
 import { WriterService } from '../../src/main/services/writerService';
 import { createEmptyStoryLedger } from '../../src/main/services/writer/storyLedger';
 import { buildNeighborContext, buildNextOutlineRequest, createPlaceholderChapter, mergePlannedOutline } from '../../src/renderer/components/writerStudio/writerStudioHelpers';
@@ -39,7 +38,7 @@ describe('空白章自动规划', () => {
       return new Response(JSON.stringify({ choices: [{ message: { content: '{"title":"十三楼没有人"}' } }] }), { status: 200 });
     }));
     const config = async (): Promise<LlmConfig> => createConfiguredLlm();
-    const res = await new WriterService(config, new DeAiService(config)).generateNextChapterOutline(req);
+    const res = await new WriterService(config).generateNextChapterOutline(req);
     expect(res.modeUsed).toBe('llm');
     expect(prompt).toContain('作者已经定好的本章细纲');
     expect(prompt).toContain('电梯停在十三楼');
@@ -68,7 +67,7 @@ describe('前后章对得上', () => {
     });
     if (!req) throw new Error('请求没通过校验');
     const config = async (): Promise<LlmConfig> => createConfiguredLlm();
-    await new WriterService(config, new DeAiService(config)).generateChapterText(req);
+    await new WriterService(config).generateChapterText(req);
     expect(prompts.length).toBeGreaterThanOrEqual(5);
     for (const p of prompts) {
       expect(p).toContain('被押进地牢');
@@ -82,7 +81,7 @@ describe('前后章对得上', () => {
   it('自动写下一章时大模型没写成就报错，不拿本地模板顶替；手动写仍可回退', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":{"message":"额度用完"}}', { status: 400 })));
     const config = async (): Promise<LlmConfig> => createConfiguredLlm();
-    const writer = new WriterService(config, new DeAiService(config));
+    const writer = new WriterService(config);
     const raw = { mode: 'expand', chapter: current, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], targetWords: 4000, useLlm: true };
     const auto = parseChapterGenerateRequest({ ...raw, requireLlm: true });
     const manual = parseChapterGenerateRequest(raw);

@@ -1,27 +1,30 @@
 import { useEffect } from 'react';
-import type { WriterProgressEvent } from '@shared/types';
+import type { ChapterItem, WriterProgressEvent } from '@shared/types';
+import { polishedUnderDraft } from '@shared/chapterPolish';
+import { liveChapterText } from './writerStudioHelpers';
 import type { WriterStudioShared } from './writerStudioTypes';
 
 export function useWriterSyncEffects(ctx: WriterStudioShared): void {
   const {
     api, project, storyLedger, fusionHistory, hasLlmConfigured, resetVersion, preferredTargetWords, onGeneratingStateChange,
-    isMountedRef, generatingChapterIdRef, userToggledLlmRef, projectIdRef, latestBpHeadRef, prevSyncedChapterIdRef, setShowAddCharForm, setShowAddFsForm,
+    isMountedRef, generatingChapterIdRef, userToggledLlmRef, projectIdRef, latestBpHeadRef, prevSyncedChapterRef, lastSentDraftRef, setShowAddCharForm, setShowAddFsForm,
     setUseLlm, setDirection, setCustomContinuePrompt, setTargetChapterWords, selectedImportBpId, setSelectedImportBpId, setShowLaunchModal, writerProgress,
-    setWriterProgress, activeChapter, setDraftTitle, setDraftStatus, setDraftHook, setDraftConflict, setDraftPayoff, setDraftMeme,
+    setWriterProgress, chapters, activeChapter, setDraftChapterId, setDraftTitle, setDraftStatus, setDraftHook, setDraftConflict, setDraftPayoff, setDraftMeme,
     setDraftSceneBeats, setDraftContent, setPremiseDraft, setReviewReport, setSavingLedger, setLedgerDraft, ledgerSaveTimerRef, setEditingCharId,
     setEditingCharName, setNewCharName, setNewCharArchetype, setNewCharCatchphrase, setNewFsTitle, setNewFsDetail, generatingMode, setGenElapsedSec,
-    setGenWarning, baseContinueContentRef, activeChapterIdRef, targetChapterWordsRef, isDirty,
+    setGenWarning, baseContinueContentRef, activeChapterIdRef, targetChapterWordsRef, isDirty, writingChapterId,
+    draftContent, onNotify,
   } = ctx;
-  // 本章有未保存修改时拦住关窗/退出，由主进程弹确认框（见 app/window.ts 的 will-prevent-unload）
+  // 有未保存修改或 AI 正在写时拦住关窗/退出，由主进程弹确认框（见 app/window.ts 的 will-prevent-unload）
   useEffect(() => {
-    if (!isDirty) return undefined;
+    if (!isDirty && writingChapterId === null) return undefined;
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
       event.preventDefault();
       event.returnValue = false;
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isDirty]);
+  }, [isDirty, writingChapterId]);
   useEffect(() => {
     if (generatingMode === null) {
       setGenElapsedSec(0);
@@ -68,7 +71,7 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
     setShowAddCharForm(false);
     setShowAddFsForm(false);
     baseContinueContentRef.current = '';
-    prevSyncedChapterIdRef.current = null;
+    prevSyncedChapterRef.current = null;
   }, [project.id, resetVersion]);
 
   useEffect(() => {
@@ -121,11 +124,7 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
       if (generatingChapterIdRef.current && evt.chapterId !== generatingChapterIdRef.current) return;
       setWriterProgress(evt);
       if (evt.partialText.trim().length > 0 && evt.chapterId === activeChapterIdRef.current) {
-        if (evt.mode === 'continue' && baseContinueContentRef.current.trim().length > 0) {
-          setDraftContent(`${baseContinueContentRef.current.trimEnd()}\n\n${evt.partialText}`);
-        } else {
-          setDraftContent(evt.partialText);
-        }
+        setDraftContent(liveChapterText(evt, baseContinueContentRef.current));
       }
     });
     return () => {
@@ -140,16 +139,17 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
       onGeneratingStateChange(null);
       return;
     }
-    const chLabel = activeChapter ? `第${activeChapter.chapterNo}章` : '当前章';
+    const writing = chapters.find((ch) => ch.id === writerProgress?.chapterId) ?? activeChapter;
+    const chLabel = writing ? `第${writing.chapterNo}章` : '当前章';
     const stageText = writerProgress
       ? `幕 ${writerProgress.stageIndex}/${writerProgress.totalStages} · ${writerProgress.accumulatedChars.toLocaleString()}字`
       : '生成中…';
     onGeneratingStateChange({ active: true, label: `${chLabel}（${stageText}）` });
-  }, [activeChapter, generatingMode, onGeneratingStateChange, writerProgress]);
+  }, [activeChapter, chapters, generatingMode, onGeneratingStateChange, writerProgress]);
 
   useEffect(() => {
     if (!activeChapter) {
-      prevSyncedChapterIdRef.current = null;
+      prevSyncedChapterRef.current = null;
       setDraftTitle('');
       setDraftStatus('outline');
       setDraftHook('');
@@ -162,19 +162,27 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
       setGenWarning(null);
       return;
     }
-    if (generatingChapterIdRef.current === activeChapter.id) {
-      return;
-    }
-    const chapterChanged = prevSyncedChapterIdRef.current !== activeChapter.id;
-    prevSyncedChapterIdRef.current = activeChapter.id;
-    setDraftTitle(activeChapter.title);
-    setDraftStatus(activeChapter.status);
-    setDraftHook(activeChapter.outlineHook);
-    setDraftConflict(activeChapter.outlineConflict);
-    setDraftPayoff(activeChapter.outlinePayoff);
-    setDraftMeme(activeChapter.memeLine);
-    setDraftSceneBeats(activeChapter.sceneBeats ?? []);
-    setDraftContent(activeChapter.content);
+    const prev = prevSyncedChapterRef.current;
+    prevSyncedChapterRef.current = activeChapter;
+    const chapterChanged = prev?.id !== activeChapter.id;
+    const writingHere = generatingChapterIdRef.current === activeChapter.id;
+    if (writingHere && !chapterChanged) return;
+    // 同一章只更新存档里真正变了的字段：AI 在后台存别的章时，这一章还没保存的改动要留着
+    const sent = lastSentDraftRef.current?.id === activeChapter.id ? lastSentDraftRef.current : prev;
+    const fresh = (key: keyof ChapterItem): boolean =>
+      chapterChanged || [prev, sent].every((known) => JSON.stringify(known?.[key]) !== JSON.stringify(activeChapter[key]));
+    setDraftChapterId(activeChapter.id);
+    if (fresh('title')) setDraftTitle(activeChapter.title);
+    if (fresh('status')) setDraftStatus(activeChapter.status);
+    if (fresh('outlineHook')) setDraftHook(activeChapter.outlineHook);
+    if (fresh('outlineConflict')) setDraftConflict(activeChapter.outlineConflict);
+    if (fresh('outlinePayoff')) setDraftPayoff(activeChapter.outlinePayoff);
+    if (fresh('memeLine')) setDraftMeme(activeChapter.memeLine);
+    if (fresh('sceneBeats')) setDraftSceneBeats(activeChapter.sceneBeats ?? []);
+    if (writingHere && writerProgress?.partialText.trim()) setDraftContent(liveChapterText(writerProgress, baseContinueContentRef.current));
+    else if (polishedUnderDraft(prev, activeChapter, draftContent)) {
+      onNotify('这一章刚在后台精修过，你没保存的改动还在；保存就用你的版本', 'info');
+    } else if (fresh('content')) setDraftContent(activeChapter.content);
     // 仅在真正切换到其他章节时清除上一章的审稿与回退警告，绝不在同章保存后瞬间抹掉警告提示
     if (chapterChanged) {
       setGenWarning(null);

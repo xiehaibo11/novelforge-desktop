@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { DesktopApi } from '@shared/ipc';
+import type { BatchPolish } from '../../app/useBatchPolish';
 import type {
   AppSettings,
   ChapterItem,
@@ -18,12 +19,13 @@ export interface PublishCenterViewProps {
   api: DesktopApi;
   project: NovelProject;
   chapters: ChapterItem[];
+  polish: BatchPolish;
   settings: AppSettings;
   suppressNativeView?: boolean;
   resetVersion?: number;
   initialSubTab?: PublishSubTab | null;
   onInitialSubTabConsumed?: () => void;
-  onChaptersSaved: (chapters: ChapterItem[]) => void;
+  onChaptersSaved: (chapters: ChapterItem[], projectId?: string) => void;
   onSettingsSaved: (settings: AppSettings) => void;
   onJumpToWriter: (chapterId: string) => void;
   onSendChapterToDeAi: (chapter: ChapterItem) => void;
@@ -68,6 +70,8 @@ export interface PublishFormState {
   readonly setPublishMode: Dispatch<SetStateAction<PublishActionMode>>;
   readonly bypassGate: boolean;
   readonly setBypassGate: Dispatch<SetStateAction<boolean>>;
+  readonly usedAi: boolean;
+  readonly setUsedAi: Dispatch<SetStateAction<boolean>>;
   readonly publishingBatch: boolean;
   readonly setPublishingBatch: Dispatch<SetStateAction<boolean>>;
   readonly lastPublishResults: PublishChapterItemResult[];

@@ -91,30 +91,32 @@ export function usePortalSync(options: PublishCenterViewProps, form: PublishForm
       portalReqSeqRef.current = reqSeq;
       setPortalLoading(true);
       setPortalError(null);
+      // 主进程一收到请求就贴出页面，加载完才返回；加载途中也要能跟着缩放、滚动和关闭
+      portalOpenRef.current = true;
       try {
         const res = await api.openCreatorPortal({
           platform,
           bounds,
           ...(customUrl ? { url: customUrl } : {}),
         });
-        if (
-          !isMountedRef.current ||
-          portalReqSeqRef.current !== reqSeq ||
-          subTabRef.current !== 'portal' ||
-          suppressNativeViewRef.current
-        ) {
+        const visible =
+          isMountedRef.current && subTabRef.current === 'portal' && !suppressNativeViewRef.current;
+        // 已被后一次打开取代：页面归后一次管，这里再关就会关掉新页面
+        if (visible && portalReqSeqRef.current !== reqSeq) return;
+        if (!visible) {
           portalOpenRef.current = false;
           void api.closeCreatorPortal();
           return;
         }
         if (res.ok) {
-          portalOpenRef.current = true;
           void refreshPortalAuth(platform);
         } else {
+          portalOpenRef.current = false;
           setPortalError(res.error.message);
         }
       } catch (err: unknown) {
         if (isMountedRef.current && portalReqSeqRef.current === reqSeq) {
+          portalOpenRef.current = false;
           setPortalError(err instanceof Error ? err.message : '打开创作者后台失败');
         }
       } finally {

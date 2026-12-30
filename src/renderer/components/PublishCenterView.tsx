@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { ChapterQueueCard } from './publishCenter/ChapterQueueCard';
 import { ConnectorActionBar } from './publishCenter/ConnectorActionBar';
@@ -21,6 +22,7 @@ export type { PublishCenterViewProps, PublishSubTab } from './publishCenter/type
 export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
   const { project, chapters, onJumpToWriter, onSendChapterToDeAi } = props;
   const model = usePublishCenter(props);
+  const [portalWide, setPortalWide] = useState<boolean>(false);
   const reloadCreatorPortal = (): Promise<unknown> => props.api.reloadCreatorPortal();
 
   return (
@@ -36,7 +38,10 @@ export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
       />
 
       {/* Summary KPI Strip */}
-      <PublishKpiStrip stats={model.stats} chapters={chapters} pubConfig={model.pubConfig} />
+      {/* 官方后台页要尽量大，这一页不放统计卡 */}
+      {model.subTab !== 'portal' && (
+        <PublishKpiStrip stats={model.stats} chapters={chapters} pubConfig={model.pubConfig} />
+      )}
 
       {/* ================= TAB 1: SCHEDULE & BATCH API PUBLISH ================= */}
       {model.subTab === 'schedule' && (
@@ -62,6 +67,7 @@ export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
 
           {/* Chapter Serialization Queue */}
           <ChapterQueueCard
+            polish={props.polish}
             chapters={chapters}
             selectedIds={model.selectedIds}
             qualityResults={model.qualityResults}
@@ -82,6 +88,8 @@ export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
             publishMode={model.publishMode}
             setPublishMode={model.setPublishMode}
             publishingBatch={model.publishingBatch}
+            usedAi={model.usedAi}
+            setUsedAi={model.setUsedAi}
           />
 
           {/* Publish Receipt Log */}
@@ -105,22 +113,31 @@ export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
             openOrSyncPortalView={model.openOrSyncPortalView}
             refreshAllPortalAuth={model.refreshAllPortalAuth}
             reloadCreatorPortal={reloadCreatorPortal}
+            wide={portalWide}
+            onToggleWide={() => setPortalWide((prev) => !prev)}
           />
 
-          {/* Split-Screen: Left Publish Queue Helper (34%) + Right Official Portal WebContentsView (66%) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <PortalQueueAside
-              chapters={chapters}
-              activePortalChapter={model.activePortalChapter}
-              setPortalChapterId={model.setPortalChapterId}
-              activePlatform={model.activePlatform}
-              pubConfig={model.pubConfig}
-              copiedKey={model.copiedKey}
-              aiDisclosureChecked={model.aiDisclosureChecked}
-              setAiDisclosureChecked={model.setAiDisclosureChecked}
-              handleCopyText={model.handleCopyText}
-              handleMarkChapterPublished={model.handleMarkChapterPublished}
-            />
+          {/* 左：复制发布文本；右：官方后台。放大时收起左栏 */}
+          <div className={`grid grid-cols-1 gap-4 items-stretch ${portalWide ? '' : 'lg:grid-cols-[320px_minmax(0,1fr)]'}`}>
+            {!portalWide && (
+              <PortalQueueAside
+                chapters={chapters}
+                activePortalChapter={model.activePortalChapter}
+                setPortalChapterId={model.setPortalChapterId}
+                activePlatform={model.activePlatform}
+                pubConfig={model.pubConfig}
+                copiedKey={model.copiedKey}
+                aiDisclosureChecked={model.aiDisclosureChecked}
+                setAiDisclosureChecked={model.setAiDisclosureChecked}
+                handleCopyText={model.handleCopyText}
+                handleMarkChapterPublished={model.handleMarkChapterPublished}
+                fanqieLoggedIn={Boolean(model.portalAuthMap.fanqie?.loggedIn)}
+                publishingBatch={model.publishingBatch}
+                handlePublishToFanqie={model.handlePublishToFanqie}
+                usedAi={model.usedAi}
+                setUsedAi={model.setUsedAi}
+              />
+            )}
 
             {/* Right Native Sandboxed Creator Portal Host */}
             <PortalHostSection

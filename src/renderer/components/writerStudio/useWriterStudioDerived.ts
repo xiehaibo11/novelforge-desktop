@@ -4,11 +4,12 @@ import type { WriterStudioViewProps, WriterStudioBaseState, WriterStudioDerivedS
 
 export function useWriterStudioDerived(ctx: WriterStudioViewProps & WriterStudioBaseState): WriterStudioDerivedState {
   const {
-    chapters, foreshadows, fusionHistory, targetChapterWords, selectedImportBpId, activeChapter, draftTitle, draftStatus,
+    chapters, foreshadows, fusionHistory, targetChapterWords, selectedImportBpId, activeChapter, draftChapterId, draftTitle, draftStatus,
     draftHook, draftConflict, draftPayoff, draftMeme, draftSceneBeats, draftContent,
   } = ctx;
   const isDirty = Boolean(
     activeChapter &&
+      draftChapterId === activeChapter.id &&
       (draftTitle !== activeChapter.title ||
         draftStatus !== activeChapter.status ||
         draftHook !== activeChapter.outlineHook ||

@@ -148,7 +148,8 @@ export function mergeLlmExtractedLedger(
       updatedAt: new Date().toISOString(),
     },
     chapterSummary,
-    newCharacters: newCharacters.length > 0 ? newCharacters : fallback.newCharacters,
+    // 大模型说没有新人物就是没有，不拿本地规则认出来的半截词顶上
+    newCharacters: Array.isArray(raw.newCharacters) ? newCharacters : fallback.newCharacters,
     characterStateUpdates,
     resolvedForeshadowIds,
     newForeshadows,

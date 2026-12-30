@@ -14,6 +14,7 @@ import { isRecord, toStringArray } from './utils';
 import { buildWriterSkillBlock } from '../writer/skillBlock';
 import { deriveStylesFromBlueprint } from '../storage/blueprintDna';
 import { CHAPTER_TITLE_RULES } from '../../../shared/chapterTitle';
+import { buildLeakFixNote, findLeakedSourceTerms } from './sourceTerms';
 
 /** 参考书目录里的非正文章节（感言、请假、公告等）不代表剧情 */
 const NON_STORY_CHAPTER = /感言|请假|公告|上架|单章|番外|完本|求票/;
@@ -76,7 +77,7 @@ export async function generateFusionFlow(
                 return [
                   `参考样本#${idx + 1}（题材：${s.category}｜标签：${s.tags.join('、') || '无'}）｜核心钩子：${stripBookTitles(s.coreHook)}｜金手指：${stripBookTitles(s.goldenFingerPattern)}｜主角原型：${stripBookTitles(s.protagonistArchetype)}｜玩梗与节奏：${s.comedyAndMemeTechniques.map(stripBookTitles).join('；')}`,
                   digest
-                    ? `参考样本#${idx + 1} 章节目录脉络（用来看懂这本书真正的核心卖点：力量体系、核心道具、主场景与升级路线；人名、地名、专有名词一律不许沿用）：${digest}`
+                    ? `参考样本#${idx + 1} 章节目录脉络（用来看懂这本书真正的核心卖点：力量体系、核心道具、主场景与升级路线；人名、地名、专有名词一律不许沿用，也不许照着目录的先后顺序排场面）：${digest}`
                     : '',
                 ]
                   .filter((line) => line.length > 0)
@@ -118,9 +119,7 @@ export async function generateFusionFlow(
 
     const effectiveSourceDriven = Boolean(localBaseline.sourceDrivenOnly);
 
-    const response = await callLlmChat(
-      llmConfig,
-      [
+    const messages: Parameters<typeof callLlmChat>[1] = [
         {
           role: 'system',
           content:
@@ -145,12 +144,26 @@ export async function generateFusionFlow(
             `请按顺序返回 JSON 字段：logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字原创开篇), recommendedTitles(短书名字符串数组，无需打分、宣传语或解释)。`,
           ].join('\n\n'),
         },
-      ],
-      // 中文 JSON 约 1.85 token/字：12 章细纲 + 开篇样章 + 设定要 7000 token 左右，旧的 3800 会截断 JSON 回退本地
-      llmChapterLimit > 5 ? 8000 : 5000,
-    );
+      ];
+    // 中文 JSON 约 1.85 token/字：12 章细纲 + 开篇样章 + 设定要 7000 token 左右，旧的 3800 会截断 JSON 回退本地
+    const maxTokens = llmChapterLimit > 5 ? 8000 : 5000;
+    const response = await callLlmChat(llmConfig, messages, maxTokens);
 
-    const parsed = extractJsonFromLlmResponse(response);
+    let parsed = extractJsonFromLlmResponse(response);
+    let leaked = isRecord(parsed) ? findLeakedSourceTerms(JSON.stringify(parsed), sources) : [];
+    if (leaked.length > 0) {
+      // 照搬了参考书的名字或场面：点名让模型重写一次；重写失败就保留原稿并提醒作者
+      const fixed = await callLlmChat(
+        llmConfig,
+        [...messages, { role: 'assistant', content: response }, { role: 'user', content: buildLeakFixNote(leaked) }],
+        maxTokens,
+      ).then(extractJsonFromLlmResponse).catch(() => null);
+      const stillLeaked = isRecord(fixed) ? findLeakedSourceTerms(JSON.stringify(fixed), sources) : leaked;
+      if (isRecord(fixed) && stillLeaked.length < leaked.length) {
+        parsed = fixed;
+        leaked = stillLeaked;
+      }
+    }
     if (!isRecord(parsed)) {
       return {
         ...localBaseline,
@@ -202,6 +215,9 @@ export async function generateFusionFlow(
         typeof parsed.openingSample === 'string' && parsed.openingSample.trim().length >= 80
           ? parsed.openingSample.trim()
           : localBaseline.openingSample,
+      ...(leaked.length > 0
+        ? { warning: `细纲里还有和参考书目录相同的说法：${leaked.slice(0, 8).join('、')}。开写前请先改掉，免得发布时被判为套用。` }
+        : {}),
     };
     // 模型未提供的字段可能含本地模板，不能作为这本新书起名的依据。
     const story = {

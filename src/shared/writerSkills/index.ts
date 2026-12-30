@@ -13,6 +13,7 @@ export {
   normalizeCustomWriterSkillPure,
   normalizeSkillSettingsPure,
 } from './constants';
+export { chapterSkillCandidates, parseChapterSkillPicks, withChapterSkills } from './chapterPick';
 export {
   WRITER_SKILL_MODULES,
   getAllSkillModules,

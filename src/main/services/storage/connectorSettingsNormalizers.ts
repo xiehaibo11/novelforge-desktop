@@ -11,6 +11,7 @@ export function normalizePublishConfig(raw: unknown, cipher?: SecretCipher): Pub
     return { ...def };
   }
   const activeConnector =
+    raw.activeConnector === 'fanqie' ||
     raw.activeConnector === 'webhook' ||
     raw.activeConnector === 'wordpress' ||
     raw.activeConnector === 'github'

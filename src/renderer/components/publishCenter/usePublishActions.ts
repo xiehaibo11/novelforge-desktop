@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { PublishCenterViewProps, PublishFormState } from './types';
-import type { AppSettings, ChapterItem, PublishApiConfig } from '@shared/types';
+import type { AppSettings, ChapterItem, PublishApiConfig, PublishChapterRequest } from '@shared/types';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 
 export interface PublishActions {
@@ -8,6 +8,7 @@ export interface PublishActions {
   readonly handleSavePublishConfig: () => Promise<boolean>;
   readonly handleTestConnector: () => Promise<void>;
   readonly handleApiBatchPublish: () => Promise<void>;
+  readonly handlePublishToFanqie: (chapterId: string) => Promise<void>;
   readonly handleExportBundle: (format: 'fanqie-txt' | 'qidian-txt' | 'json') => Promise<void>;
 }
 
@@ -20,6 +21,8 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
   const {
     isMountedRef,
     selectedIds,
+    setSelectedIds,
+    usedAi,
     bypassGate,
     publishMode,
     pubConfig,
@@ -127,6 +130,16 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
       onNotify('请先勾选至少 1 个待发布章节', 'error');
       return;
     }
+    await publishNow({ chapterIds: selectedIds, connector: pubConfig.activeConnector, mode: publishMode });
+  }
+
+  async function handlePublishToFanqie(chapterId: string): Promise<void> {
+    await publishNow({ chapterIds: [chapterId], connector: 'fanqie', mode: 'publish' });
+  }
+
+  async function publishNow(
+    req: Pick<PublishChapterRequest, 'chapterIds' | 'connector' | 'mode'>,
+  ): Promise<void> {
     setPublishingBatch(true);
     setLastPublishResults([]);
     const originProjectId = project.id;
@@ -150,28 +163,26 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
       }
 
       const res = await api.publishChapters({
-        chapterIds: selectedIds,
-        connector: pubConfig.activeConnector,
-        mode: publishMode,
+        ...req,
         bypassQualityGate: bypassGate,
+        usedAi,
       });
-      if (!isMountedRef.current) return;
+      // 发番茄要好几分钟，作者可能已经切到别的页面：照样更新章节状态并提示，不按「页面已关」丢掉
       if (res.ok) {
-        setLastPublishResults([...res.data.results]);
-        if (projectIdRef.current !== originProjectId) {
-          onNotify('已切换到其他作品，发布结果已写入原作品，当前列表未刷新', 'info');
-          return;
-        }
-        onChaptersSaved([...res.data.updatedChapters]);
-        if (res.data.failed === 0) {
-          onNotify(`批量发布成功：共发出 ${res.data.succeeded} 章！`, 'success');
-        } else if (res.data.succeeded > 0) {
-          onNotify(
-            `部分发布成功：${res.data.succeeded} 章成功，${res.data.failed} 章未通过或失败`,
-            'info',
-          );
+        const { results, succeeded, failed } = res.data;
+        onChaptersSaved([...res.data.updatedChapters], originProjectId);
+        if (projectIdRef.current === originProjectId) setLastPublishResults([...results]);
+        const sent = new Set(results.filter((r) => r.ok).map((r) => r.chapterId));
+        setSelectedIds((prev) => prev.filter((id) => !sent.has(id)));
+        const problem = results.find((r) => !r.ok);
+        const verb = req.mode === 'draft' ? '存进草稿箱' : '发出';
+        if (!problem) {
+          onNotify(`已${verb} ${succeeded} 章`, 'success');
         } else {
-          onNotify(`发布失败（共 ${res.data.failed} 章），请查看下方回执详情或检查接口配置`, 'error');
+          onNotify(
+            `已${verb} ${succeeded} 章，${failed} 章没发。「${problem.title}」：${problem.message}`,
+            succeeded > 0 ? 'info' : 'error',
+          );
         }
       } else {
         onNotify(`发布请求失败：${res.error.message}`, 'error');
@@ -212,6 +223,7 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
     handleSavePublishConfig,
     handleTestConnector,
     handleApiBatchPublish,
+    handlePublishToFanqie,
     handleExportBundle,
   };
 }

@@ -103,7 +103,7 @@ export const CREATOR_PLATFORM_IDS = new Set<CreatorPlatformId>([
   'shuqi',
   '17k',
 ]);
-export const PUBLISH_CONNECTORS = new Set<PublishApiConnectorId>(['webhook', 'wordpress', 'github']);
+export const PUBLISH_CONNECTORS = new Set<PublishApiConnectorId>(['fanqie', 'webhook', 'wordpress', 'github']);
 export const PUBLISH_MODES = new Set<PublishActionMode>(['publish', 'draft', 'schedule']);
 export const COMFY_PRESETS = new Set<ComfyUiWorkflowPresetId>([
   'flux-storyboard-i2v',

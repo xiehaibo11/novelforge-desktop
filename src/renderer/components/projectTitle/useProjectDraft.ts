@@ -22,7 +22,12 @@ export interface ProjectDraft {
   readonly handleAddCustomStyle: () => void;
 }
 
-export function useProjectDraft(project: NovelProject, resetVersion: number): ProjectDraft {
+export function useProjectDraft(
+  project: NovelProject,
+  resetVersion: number,
+  /** 作者点选标签后立即保存；由 AI 提案填进来的标签仍等作者点「保存」 */
+  onStylesPicked: (styles: string[]) => void,
+): ProjectDraft {
   const [title, setTitle] = useState<string>(project.title);
   const [subtitle, setSubtitle] = useState<string>(project.subtitle);
   const [targetPlatform, setTargetPlatform] = useState<TargetPlatform>(project.targetPlatform);
@@ -31,6 +36,9 @@ export function useProjectDraft(project: NovelProject, resetVersion: number): Pr
   const [goldenFinger, setGoldenFinger] = useState<string>(project.goldenFinger);
 
   const [customStyleInput, setCustomStyleInput] = useState<string>('');
+  /** 连着点两个标签时，第二下要接着第一下的结果算，不能等界面刷新 */
+  const latestStyles = useRef<string[]>(styles);
+  latestStyles.current = styles;
 
   const syncedRef = useRef<{ project: NovelProject; resetVersion: number }>({ project, resetVersion });
   // 切书或重置版本变化时整表重置；同一本书的对象更新只跟随用户未改动的字段，保留未保存输入
@@ -57,10 +65,15 @@ export function useProjectDraft(project: NovelProject, resetVersion: number): Pr
     goldenFinger !== project.goldenFinger ||
     styles.join('|') !== project.styles.join('|');
 
+  function pickStyles(next: string[]): void {
+    latestStyles.current = next;
+    setStyles(next);
+    onStylesPicked(next);
+  }
+
   function handleToggleStyle(tag: string): void {
-    setStyles((prev) =>
-      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
-    );
+    const now = latestStyles.current;
+    pickStyles(now.includes(tag) ? now.filter((item) => item !== tag) : [...now, tag]);
   }
 
   function handleAddCustomStyle(): void {
@@ -68,7 +81,7 @@ export function useProjectDraft(project: NovelProject, resetVersion: number): Pr
     if (!val) {
       return;
     }
-    setStyles((prev) => (prev.includes(val) ? prev : [...prev, val]));
+    if (!latestStyles.current.includes(val)) pickStyles([...latestStyles.current, val]);
     setCustomStyleInput('');
   }
 

@@ -1,6 +1,4 @@
 import type {
-  ChapterAiSummary,
-  ChapterItem,
   ExtractLedgerRequest,
   ExtractLedgerResponse,
 } from '../../../shared/types';
@@ -12,38 +10,6 @@ import { mergeLlmExtractedLedger } from './ledgerMerge';
 import { formatStoryLedgerContext } from './storyLedger';
 import { buildWriterSkillBlock } from './skillBlock';
 import { countChars } from './textUtils';
-
-/** 全书 AI 味体检：逐章调用去 AI 味检测器 */
-export function scanBookAiHealth(
-  deps: WriterDeps,
-  chapters: readonly ChapterItem[],
-  customCliches?: readonly string[],
-): ChapterAiSummary[] {
-  return chapters.map((ch) => {
-    const compactLen = countChars(ch.content);
-    if (compactLen === 0) {
-      return {
-        chapterId: ch.id,
-        chapterNo: ch.chapterNo,
-        title: ch.title,
-        charCount: 0,
-        overallScore: 0,
-        riskLevel: 'low',
-        topFlag: '本章暂无正文，可先按细纲四幕扩写 4000 字',
-      };
-    }
-    const report = deps.deAi.detectAiFlavor(ch.content, customCliches);
-    return {
-      chapterId: ch.id,
-      chapterNo: ch.chapterNo,
-      title: ch.title,
-      charCount: report.charCount,
-      overallScore: report.overallScore,
-      riskLevel: report.riskLevel,
-      topFlag: report.topFlags[0] ?? '句式节奏自然，AI 味处于健康区间',
-    };
-  });
-}
 
 /** 章节记忆账本提取：本地提取器兜底，大模型结果经合并后同步 */
 export async function extractChapterLedger(
@@ -71,7 +37,7 @@ export async function extractChapterLedger(
 
   try {
     const raw = await callLlmChat(
-      preferFastCliJsonConfig(llmConfig),
+      { ...preferFastCliJsonConfig(llmConfig), cliEffort: 'low' },
       [
         {
           role: 'system',
@@ -110,11 +76,14 @@ export async function extractChapterLedger(
         },
       ],
       1500,
+      deps.signal,
     );
 
     const parsed = extractJsonFromLlmResponse(raw);
     return mergeLlmExtractedLedger(parsed, req, fallback);
   } catch (err: unknown) {
+    // 点了停止就不记账：存下本地粗略摘要的话，下次就不会再让大模型补记了
+    if (deps.signal?.aborted) throw err;
     const reason = err instanceof Error ? err.message : '请求失败';
     return {
       ...fallback,

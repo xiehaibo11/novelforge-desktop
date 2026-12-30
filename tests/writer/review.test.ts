@@ -2,12 +2,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SAMPLE_DRAFT } from '@shared/constants';
 import type { ChapterItem } from '@shared/types';
-import { DeAiService } from '../../src/main/services/deAiService';
 import { StorageService } from '../../src/main/services/storageService';
 import { WriterService } from '../../src/main/services/writerService';
-import { createUnconfiguredLlm, SAMPLE_CHAPTER } from './fixtures';
+import { createUnconfiguredLlm } from './fixtures';
 
 describe('WriterService 审稿、账本与标题锚点', () => {
   const tempDirs: string[] = [];
@@ -18,32 +16,6 @@ describe('WriterService 审稿、账本与标题锚点', () => {
     for (const dir of tempDirs.splice(0)) {
       await fs.rm(dir, { recursive: true, force: true });
     }
-  });
-
-  it('scans whole-book chapter AI health accurately across empty, AI-heavy, and clean chapters', () => {
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
-
-    const chapters: ChapterItem[] = [
-      { ...SAMPLE_CHAPTER, id: 'c1', chapterNo: 1, title: '第1章：空章', content: '' },
-      { ...SAMPLE_CHAPTER, id: 'c2', chapterNo: 2, title: '第2章：AI重灾章', content: DEFAULT_SAMPLE_DRAFT },
-      {
-        ...SAMPLE_CHAPTER,
-        id: 'c3',
-        chapterNo: 3,
-        title: '第3章：网感顺滑章',
-        content:
-          '大殿静得连根针掉地上都听得见。林默揉着脖子起身，拍掉裤腿灰尘乐了：“掌门，先别拍桌子，你这阵法是我熬夜糊弄的，压根没写退出条件。”玄霄子胡子一翘，阵盘啪地炸出一片蓝火花。',
-      },
-    ];
-
-    const report = writer.scanBookAiHealth(chapters);
-    expect(report).toHaveLength(3);
-    expect(report[0].charCount).toBe(0);
-    expect(report[1].riskLevel).toBe('high');
-    expect(report[1].overallScore).toBeGreaterThanOrEqual(65);
-    expect(report[2].riskLevel).toBe('low');
-    expect(report[2].overallScore).toBeLessThan(35);
   });
 
   it('extracts bracketed protagonist names, locks title scene beats, catches title drift in review, and syncs Story Ledger', async () => {
@@ -88,8 +60,7 @@ describe('WriterService 审稿、账本与标题锚点', () => {
     expect(launched.storyLedger.currentTimeLocation).toContain('废丹房');
 
     // 2. Plan local 4-act scene beats locked to title location "废丹房"
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createUnconfiguredLlm());
     const beatRes = await writer.planChapterSceneBeats({
       chapter: launched.chapters[0],
       project: launched.project,

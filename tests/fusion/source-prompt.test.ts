@@ -3,6 +3,7 @@ import { DEFAULT_FUSION_WEIGHTS } from '@shared/constants';
 import type { DeconstructedBook } from '@shared/types';
 import { FusionService } from '../../src/main/services/fusionService';
 import { buildDirectoryDigest } from '../../src/main/services/fusion/fusionGeneration';
+import { findLeakedSourceTerms } from '../../src/main/services/fusion/sourceTerms';
 import { createConfiguredLlm } from './fixtures';
 
 const CHAPTER_NAMES = ['新书感言', '雷火馆', '神通骨', '次天品神通骨', '佛怒火莲', '神通前四境', '四大神通馆'];
@@ -49,5 +50,39 @@ describe('拆书融书：书名要从所选拆书内容来', () => {
     expect(prompt).not.toContain('新书感言');
     expect(prompt).toContain('题材方向：玄幻仙侠');
     expect(prompt).not.toContain('分别覆盖');
+  });
+
+  it('认得出照搬的章名，普通词不误报', () => {
+    const src = [{ sourceChapters: ['元炁亭', '修炼曜日金炎幡', '骑着白虎的红衣女孩', '回家'].map((t, i) => ({ order: i, title: `第${i + 1}章 ${t}` })) }];
+    expect(findLeakedSourceTerms('他在元炁亭放出曜日金炎幡，然后回家', src)).toEqual(['元炁亭', '曜日金炎幡']);
+    expect(findLeakedSourceTerms('火漏亭滴下第七滴漏火', src)).toEqual([]);
+  });
+
+  it('细纲照搬参考书章名时点名重写一次；重写后仍有就提醒作者', async () => {
+    const outline = (place: string): string =>
+      JSON.stringify({
+        logline: '少年守炉', worldRule: '开骨看火候', goldenFinger: '旧炉补残谱',
+        goldenThreeChapters: [1, 2, 3].map((n) => ({ chapterNo: n, title: `守炉第${n}夜`, hook: `他进了${place}`, conflict: '有人堵门', payoff: '破局', memeLine: '记账' })),
+      });
+    const run = async (second: string): Promise<{ calls: number; hook: string; warning?: string }> => {
+      const replies = [outline('四大神通馆'), second];
+      const fetchMock = vi.fn(async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: replies.shift() ?? '{}' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const service = new FusionService(async () => createConfiguredLlm());
+      const book = await shentongBook(service);
+      const res = await service.generateFusion(
+        { sourceIds: [book.id], projectTitle: '', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS, useLlm: true, sourceDrivenOnly: true },
+        [book],
+      );
+      return { calls: fetchMock.mock.calls.length, hook: res.goldenThreeChapters[0]?.hook ?? '', warning: res.warning };
+    };
+    const fixed = await run(outline('旧炉房'));
+    expect(fixed).toMatchObject({ calls: 2, hook: '他进了旧炉房' });
+    expect(fixed.warning).toBeUndefined();
+    const stuck = await run('不是 JSON');
+    expect(stuck.hook).toBe('他进了四大神通馆');
+    expect(stuck.warning).toContain('四大神通馆');
   });
 });

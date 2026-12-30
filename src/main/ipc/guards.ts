@@ -21,3 +21,9 @@ export function pickWriterSkillIds(project: Record<string, unknown>): { writerSk
   const ids = project.writerSkillIds;
   return isStringArray(ids) ? { writerSkillIds: ids.filter((id) => id.length <= 80).slice(0, 200) } : {};
 }
+
+/** AI 为本章挑的技能 ID，格式不对同样忽略 */
+export function pickChapterSkillIds(chapter: Record<string, unknown>): { skillIds?: string[] } {
+  const ids = chapter.skillIds;
+  return isStringArray(ids) && ids.length > 0 ? { skillIds: ids.filter((id) => id.length <= 80).slice(0, 20) } : {};
+}

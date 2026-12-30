@@ -1,234 +1,199 @@
-import type {
-  AiDetectionReport,
-  DeAiGenreProfile,
-  DeAiIntensity,
-  DeAiOptions,
-  DeAiResult,
-  LlmConfig,
-} from '../../../shared/types';
+// 一键去 AI 味：AI 点名 → 只改点名的段落 → AI 拿原文比一遍，没变好的留原文。
 import { CHAPTER_MIN_CHARS } from '../../../shared/constants';
+import type { AiDetectionReport, DeAiDiffLine, DeAiOptions, DeAiResult, LlmConfig } from '../../../shared/types';
 import { buildWriterSkillBlock } from '../writer/skillBlock';
-import { callLlmChat, isLlmConfigured } from '../llmClient';
-import { buildLineDiff } from './lineDiff';
-import {
-  computeWordCountDeltaPct,
-  normalizeCustomCliches,
-  splitTextIntoChunks,
-  trimHalfWidthSpace,
-} from './textUtils';
+import { countChars } from '../writer/textUtils';
+import { buildReport, listSentences } from './aiReport';
+import type { SentenceFinding } from './aiReport';
+import { askAi, judgeSentences, requireLlm } from './detectByAi';
+import { proofread } from './proofread';
+import { buildRewritePrompt, parseRewrites, REWRITE_SYSTEM } from './rewritePrompt';
+import type { RewriteTarget } from './rewritePrompt';
+import { computeWordCountDeltaPct, normalizeCustomCliches, runInThrees, trimHalfWidthSpace } from './textUtils';
 
-/**
- * LLM 改写的字数上限系数（相对原文长度）。提示词要求 light ±10%、medium ±15%，hardcore 未给区间；
- * 模型常有少量溢出，故放宽到 1.3 / 1.5；hardcore 允许“大幅”改写，取 1.8。
- */
-const LLM_LENGTH_CAP: Record<DeAiIntensity, number> = { light: 1.3, medium: 1.5, hardcore: 1.8 };
-/** 字数下限系数：去 AI 味只修表达，不许把正文改短成删稿 */
-const LLM_LENGTH_FLOOR: Record<DeAiIntensity, number> = { light: 0.9, medium: 0.85, hardcore: 0.8 };
-
-const countChars = (text: string): number => text.replace(/\s+/g, '').length;
-
-/** 对话引号字符计数：改写后数量变化说明台词被改动或引号被吞 */
-function countQuoteMarks(text: string): number {
-  return (text.match(/[“”"「」]/g) ?? []).length;
-}
+/** 一次交给 AI 改的字数上限 */
+const BATCH_CHARS = 2400;
 
 export interface RewriteDeAiDeps {
   readonly getLlmConfig: () => Promise<LlmConfig>;
-  readonly detectAiFlavor: (text: string, customCliches?: readonly string[]) => AiDetectionReport;
-  readonly rewriteLocally: (
-    text: string,
-    options: DeAiOptions,
-  ) => { rewrittenText: string; appliedRules: string[] };
+  readonly detect: (text: string, customCliches: readonly string[]) => Promise<AiDetectionReport>;
 }
 
-export async function rewriteDeAiText(
-  deps: RewriteDeAiDeps,
-  text: string,
+const countQuotes = (text: string): number => (text.match(/[“”"「」]/g) ?? []).length;
+/** 去掉逗号句号一类标点再比，看得出是不是只动了标点；破折号不算，删破折号是真改动 */
+const bareText = (text: string): string => text.replace(/[\s，。！？；、：,.!?;:]/g, '');
+
+/** 挑出要改的段落：AI 点名的句子、作者的违禁词、全书用滥的说法、校改意见 */
+function pickTargets(
+  lines: readonly string[],
+  report: AiDetectionReport,
   options: DeAiOptions,
-): Promise<DeAiResult> {
-  const originalText = trimHalfWidthSpace(text.replace(/\r\n/g, '\n'));
-  const customCliches = normalizeCustomCliches(options.customCliches);
-  const beforeReport = deps.detectAiFlavor(originalText, customCliches);
+  slips: ReadonlyMap<number, readonly string[]>,
+): RewriteTarget[] {
+  const minScore = options.intensity === 'light' ? 65 : 35;
+  const notes = new Map<number, string[]>([...slips].map(([line, list]) => [line, [...list]]));
+  const add = (line: number, note: string): void => void notes.set(line, [...(notes.get(line) ?? []), note]);
+  listSentences(lines.join('\n')).forEach(({ line, text }, index) => {
+    const issue = report.sentences[index];
+    if (!issue || issue.riskScore < minScore) return;
+    add(line, `「${text}」${issue.reasons.join('、')}${issue.suggestion ? `，建议：${issue.suggestion}` : ''}`);
+  });
+  lines.forEach((line, index) => {
+    const overused = (options.overusedPhrases ?? []).filter((p) => line.includes(p));
+    if (overused.length > 0) add(index, `「${overused.join('」「')}」全书用滥了，换成贴合当下场景的新说法；是设定词就别动`);
+  });
+  return [...notes].sort(([a], [b]) => a - b).map(([line, list]) => ({ line, text: lines[line], notes: list }));
+}
 
-  if (originalText.length === 0) {
-    return {
-      originalText: '',
-      rewrittenText: '',
-      beforeReport,
-      afterReport: beforeReport,
-      scoreDelta: 0,
-      wordCountDeltaPct: 0,
-      chunksProcessed: 0,
-      appliedRules: [],
-      diff: [],
-      modeUsed: 'local',
-    };
+function groupBatches(targets: readonly RewriteTarget[]): RewriteTarget[][] {
+  const batches: RewriteTarget[][] = [];
+  let chars = 0;
+  for (const target of targets) {
+    if (batches.length === 0 || chars + target.text.length > BATCH_CHARS) {
+      batches.push([]);
+      chars = 0;
+    }
+    batches[batches.length - 1].push(target);
+    chars += target.text.length;
   }
+  return batches;
+}
 
-  const originalChars = countChars(originalText);
-  // 原文本就不足 4000 字（片段或短章）只按档位下限控字数，不强求
-  const chapterFloor = originalChars >= CHAPTER_MIN_CHARS ? CHAPTER_MIN_CHARS : 0;
-  const shortWarning = (text: string): string | undefined => {
-    const chars = countChars(text);
-    return chars < chapterFloor ? `精修后正文 ${chars} 字，少于单章 ${chapterFloor} 字，建议回写作工坊「一键补满」后再精修。` : undefined;
-  };
-  const joinWarnings = (...items: (string | undefined)[]): string | undefined =>
-    items.filter((w): w is string => Boolean(w)).join(' ') || undefined;
+const QUOTED = /“[^”]*”|「[^」]*」|"[^"]*"/g;
 
-  const buildLocalResult = (warning?: string): DeAiResult => {
-    const local = deps.rewriteLocally(originalText, options);
-    const afterReport = deps.detectAiFlavor(local.rewrittenText, customCliches);
-    const combinedWarning = joinWarnings(warning, shortWarning(local.rewrittenText));
-    return {
-      originalText,
-      rewrittenText: local.rewrittenText,
-      beforeReport,
-      afterReport,
-      scoreDelta: afterReport.overallScore - beforeReport.overallScore,
-      wordCountDeltaPct: computeWordCountDeltaPct(originalText, local.rewrittenText),
-      chunksProcessed: 1,
-      appliedRules: local.appliedRules,
-      diff: buildLineDiff(originalText, local.rewrittenText),
-      modeUsed: 'local',
-      ...(combinedWarning ? { warning: combinedWarning } : {}),
-    };
-  };
+/** 只差一两个字，当作改错字 */
+function isTypoFix(before: string, now: string): boolean {
+  const max = Math.max(before.length, now.length);
+  let head = 0;
+  while (head < max && before[head] === now[head]) head += 1;
+  let tail = 0;
+  while (tail < max - head && before.at(-1 - tail) === now.at(-1 - tail)) tail += 1;
+  return max - head - tail <= 2;
+}
 
-  if (options.mode === 'llm') {
-    try {
-      const llmConfig = await deps.getLlmConfig();
-      if (!isLlmConfigured(llmConfig)) {
-        return buildLocalResult(
-          '未检测到可用的大模型 API Key 或地址，已自动使用本地多阶段去 AI 味引擎改写。',
-        );
-      }
+/** 保留对话时，把改稿里的台词逐句换回原话；台词里有作者不要的说法，或校改时改了错字，才用改过的 */
+function restoreDialogue(original: string, revised: string, banned: readonly string[], proofread: boolean): string {
+  const spoken = original.match(QUOTED) ?? [];
+  if (spoken.length !== (revised.match(QUOTED) ?? []).length) return revised;
+  let index = 0;
+  return revised.replace(QUOTED, (now) => {
+    const before = spoken[index++];
+    return banned.some((w) => before.includes(w)) || (proofread && isTypoFix(before, now)) ? now : before;
+  });
+}
 
-      const polishSkills = buildWriterSkillBlock(
-        { styles: options.styleTags, writerSkillIds: options.writerSkillIds }, 'polish', 0,
-      );
-      const intensityGuide: Record<DeAiIntensity, string> = {
-        // 字数只由下方「字数硬约束」规定，这里不再写 ±% 区间，免得和底线打架、白白触发重试
-        light: '轻度润色：只清理明显 AI 套话和僵硬标签，尽量贴近原句结构。',
-        medium: '标准去味：全面清理 AI 味表达、加入具体微动作、增强长短句交替节奏与网文口语感。',
-        hardcore: '深度网文化：彻底打破 AI 翻译腔，大幅提升短句爆点、对话节奏与强网感，删掉一切说教升华。',
-      };
-      const genreGuide: Record<DeAiGenreProfile, string> = {
-        general: '通用热门网文语感，紧凑自然、多微动作少旁白总结。',
-        comedy: '轻喜剧风格，保留原文已有的笑点与吐槽，只把节奏修得更利落，不新增梗。',
-        xuanhuan: '玄幻修仙风格，剔除书面八股与空洞威压套话，强化凌厉出招与具体异象画面。',
-        urban: '都市爽文风格，贴近现代口语、对话利落干脆、打脸反差直给。',
-        suspense: '悬疑惊悚风格，克制渲染，靠冷冽感官细节与短句停顿制造压迫感，避免轻浮网络段子。',
-        romance: '言情甜虐风格，去油腻霸总套话，通过微妙动作与克制机锋对白制造拉扯感。',
-      };
-      const genreProfile: DeAiGenreProfile = options.genreProfile ?? 'general';
-      const shouldChunk = options.chunkLongText !== false && originalText.length > 2400;
-      const chunks = shouldChunk ? splitTextIntoChunks(originalText, 2400) : [originalText];
-      const rewrittenChunks: string[] = [];
-      const minTotal = Math.max(Math.ceil(originalChars * LLM_LENGTH_FLOOR[options.intensity]), chapterFloor);
-      const localChunkNos: number[] = [];
+/** 明显不能用的改稿直接不要：空的、只动标点、丢了引号、长短差太多 */
+function isUsable(original: string, revised: string | undefined): revised is string {
+  if (!revised || bareText(revised) === bareText(original)) return false;
+  const before = countChars(original);
+  const after = countChars(revised);
+  return countQuotes(revised) === countQuotes(original) && after >= before * 0.4 && after <= before * 1.6 + 20;
+}
 
-      for (const [chunkIndex, chunk] of chunks.entries()) {
-        const chunkChars = countChars(chunk);
-        const minChunk = Math.ceil((chunkChars * minTotal) / Math.max(1, originalChars));
-        const askLlm = async (retryNote: string): Promise<string> => {
-          const llmOutput = await callLlmChat(
-            llmConfig,
-            [
-              {
-                role: 'system',
-                content:
-                  '你是顶级番茄爆款网文精修编辑，专攻中文小说“去AI味”。直接输出改写后的正文，严禁输出任何解释、标题或 Markdown 代码块。',
-              },
-              {
-                role: 'user',
-                content: [
-                  retryNote,
-                  `改写档位：${intensityGuide[options.intensity]}`,
-                  `题材语感要求：${genreGuide[genreProfile]}`,
-                  `对话保留要求：${options.preserveDialogue ? '必须严格保留引号内人物原话不变，只精修旁白与动作。' : '允许同步口语化精修人物对话，但不得改变核心意思。'}`,
-                  '只修表达：不新增剧情、设定、人物、梗或吐槽，事件与信息量和原文保持一致。',
-                  customCliches.length > 0
-                    ? `绝对禁止出现的自定义套话词：${customCliches.join('、')}`
-                    : '',
-                  `风格标签：${options.styleTags.join('、') || '自然网文节奏'}`,
-                  '反 AI 味硬禁词红线：严禁出现“不是……而是……”对称辩证句、成对破折号“——”插播、“薄唇/骨节分明/深邃的眼眸/微微蹙眉/带着一丝/仿佛过了一个世纪/这一刻他终于明白/命运的齿轮/总而言之/值得一提的是”；坚持 Show Don’t Tell，用具体动作、声音、物件细节和短句对话替代抽象情绪播报。',
-                  `番茄平台规范与本书润色技能\n${polishSkills}`,
-                  `字数硬约束：原文本段 ${chunkChars} 字，改写后不得少于 ${minChunk} 字；全章不少于 ${minTotal} 字，宁可多写具体动作与感官细节，也不许删减情节把字数改少。`,
-                  `已检出主要 AI 味问题：${beforeReport.topFlags.join('；') || '优化节奏与口语感'}`,
-                  `待改写原文：\n${chunk}`,
-                ]
-                  .filter((line) => line.length > 0)
-                  .join('\n'),
-              },
-            ],
-            // 中文约 1.85 token/字，原先固定 2600 会把 2400 字的段落截断、悄悄丢掉段尾
-            Math.min(8000, Math.round(chunk.length * 2.2) + 400),
-          );
-          return llmOutput
-            .replace(/^```(?:\w+)?\n?/g, '')
-            .replace(/\n?```$/g, '')
-            .trim();
-        };
+export async function rewriteDeAiText(deps: RewriteDeAiDeps, text: string, options: DeAiOptions): Promise<DeAiResult> {
+  const originalText = trimHalfWidthSpace(text.replace(/\r\n/g, '\n'));
+  const config = await deps.getLlmConfig();
+  requireLlm(config);
+  const customCliches = normalizeCustomCliches(options.customCliches);
+  const overused = options.overusedPhrases ?? [];
+  const banned = [...customCliches, ...overused];
+  const lines = originalText.split('\n');
+  const skillBlock = buildWriterSkillBlock({ styles: options.styleTags, writerSkillIds: options.writerSkillIds }, 'polish', 0);
+  const [beforeReport, slips] = await Promise.all([
+    deps.detect(originalText, customCliches),
+    options.proofread ? proofread(config, listSentences(originalText), skillBlock) : new Map<number, string[]>(),
+  ]);
+  const targets = pickTargets(lines, beforeReport, options, slips);
 
-        let cleanedChunk = await askLlm('');
-        if (countChars(cleanedChunk) < minChunk) {
-          cleanedChunk = await askLlm(
-            `上一版改写只有 ${countChars(cleanedChunk)} 字，删掉了原文内容。这次必须逐段保留原文全部情节、动作与对话，只改表达，输出完整的本段正文。`,
-          );
-        }
-        if (countChars(cleanedChunk) < minChunk) {
-          // 两次都写短：这一段用本地引擎处理，保住字数，其余段落仍用大模型结果
-          rewrittenChunks.push(deps.rewriteLocally(chunk, options).rewrittenText);
-          localChunkNos.push(chunkIndex + 1);
-          continue;
-        }
-        if (cleanedChunk.length > Math.ceil(chunk.length * LLM_LENGTH_CAP[options.intensity])) {
-          return buildLocalResult(
-            `大模型返回内容超出字数上限（原文 ${chunk.length} 字，返回 ${cleanedChunk.length} 字），已自动回退至本地去 AI 味引擎。`,
-          );
-        }
-        if (countQuoteMarks(cleanedChunk) !== countQuoteMarks(chunk)) {
-          return buildLocalResult('大模型改写改动了对话引号，为保护台词原样，已自动回退至本地去 AI 味引擎。');
-        }
-        rewrittenChunks.push(cleanedChunk);
-      }
+  const replies = await runInThrees(groupBatches(targets), (batch) =>
+    askAi(
+      { ...config, cliEffort: 'medium' },
+      { system: REWRITE_SYSTEM, user: buildRewritePrompt(lines, batch, options, banned, skillBlock) },
+      // 中文约 1.85 token/字
+      Math.min(8000, Math.round(batch.reduce((sum, t) => sum + t.text.length, 0) * 2.2) + 800),
+      parseRewrites,
+    ),
+  );
+  const drafts = new Map(replies.flatMap((reply) => [...reply]));
+  const revised = new Map<number, string>();
+  for (const { line, text: original } of targets) {
+    const reply = drafts.get(line);
+    const draft = reply && options.preserveDialogue ? restoreDialogue(original, reply, banned, options.proofread === true) : reply;
+    const indent = /^\s*/.exec(original)?.[0] ?? '';
+    if (isUsable(original, draft)) revised.set(line, `${indent}${draft}`);
+  }
+  const render = (): string => lines.map((line, i) => revised.get(i) ?? line).join('\n');
 
-      const localNote =
-        localChunkNos.length > 0
-          ? `第 ${localChunkNos.join('、')} 段大模型两次都改短了，为保住字数已改用本地引擎处理该段。`
-          : undefined;
-      if (localChunkNos.length === chunks.length) {
-        return buildLocalResult(localNote);
-      }
-      const cleanedLlm = rewrittenChunks.join('\n').trim();
-      const afterReport = deps.detectAiFlavor(cleanedLlm, customCliches);
-      const warning = joinWarnings(localNote, shortWarning(cleanedLlm));
-      return {
-        originalText,
-        rewrittenText: cleanedLlm,
-        beforeReport,
-        afterReport,
-        scoreDelta: afterReport.overallScore - beforeReport.overallScore,
-        wordCountDeltaPct: computeWordCountDeltaPct(originalText, cleanedLlm),
-        chunksProcessed: chunks.length,
-        appliedRules: [
-          `大模型深度去 AI 味精修（${options.intensity} 档 · ${genreProfile}）`,
-          ...(chunks.length > 1 ? [`长文自动分段精修（共 ${chunks.length} 段）`] : []),
-          ...(customCliches.length > 0 ? [`已屏蔽 ${customCliches.length} 个自定义违禁套话词`] : []),
-          options.preserveDialogue ? '保持核心人物台词原味' : '同步口语化打磨人物台词',
-          `番茄平台规范：内容红线与分段标点，全章不少于 ${minTotal} 字`,
-        ],
-        diff: buildLineDiff(originalText, cleanedLlm),
-        modeUsed: 'llm',
-        ...(warning ? { warning } : {}),
-      };
-    } catch (err: unknown) {
-      const reason = err instanceof Error ? err.message : '大模型请求异常';
-      return buildLocalResult(
-        `大模型去 AI 味调用失败（${reason}），已自动回退至本地引擎完成改写。`,
-      );
+  let afterReport = beforeReport;
+  if (revised.size > 0) {
+    const draftSentences = listSentences(render());
+    const verdict = await judgeSentences(config, draftSentences, (part) => {
+      const partLines = new Set(part.map((s) => s.line));
+      const pairs = [...revised].filter(([line]) => partLines.has(line));
+      return [
+        `这章刚去过 AI 味，改之前整章评分是 ${beforeReport.overallScore}，用同一把尺子给现在的正文评分。`,
+        `下面是改过的段落。逐段和原文比，改后没有明显更好的，把段号放进 keepOriginal：意思变了、丢了信息、添了原文没有的事实或威胁、和上下文接不上、句子被切碎、换上另一句套话、读着更别扭，都算没变好；全章最后一两句改完不如原来勾人，也算。${options.proofread ? '改对了错字病句、删掉了重复啰嗦，都算变好。' : ''}${overused.length > 0 ? `「${overused.join('」「')}」是全书用滥了特意换掉的，换掉本身算变好。` : ''}\n${pairs
+          .map(([line, now]) => `段 ${line + 1}\n原文：${lines[line].trim()}\n改后：${now.trim()}`)
+          .join('\n')}`,
+      ];
+    });
+    for (const line of verdict.keepOriginal) {
+      // 作者点名不要的词已经换掉了，就不退回去
+      const removedBanned = customCliches.some((w) => lines[line]?.includes(w) && !revised.get(line)?.includes(w));
+      if (!removedBanned) revised.delete(line);
+    }
+    keepChapterLength(lines, revised);
+
+    // 留下的改稿和没动的段落用这次的点评，退回原文的段落用改之前的点评
+    const findings = new Map<string, SentenceFinding>(beforeReport.sentences.filter((s) => s.riskScore > 0).map((s) => [s.text, s]));
+    draftSentences.forEach(({ text: sentence }, index) => {
+      const issue = verdict.issues.get(index);
+      if (issue) findings.set(sentence, issue);
+      else findings.delete(sentence);
+    });
+    const finalText = render();
+    const finalSentences = listSentences(finalText);
+    const issues = new Map(
+      finalSentences.flatMap(({ text: sentence }, index) => {
+        const issue = findings.get(sentence);
+        return issue ? [[index, issue] as const] : [];
+      }),
+    );
+    if (revised.size > 0) {
+      afterReport = buildReport(finalText, finalSentences, { ...verdict, score: Math.min(verdict.score, beforeReport.overallScore), issues }, customCliches);
     }
   }
 
-  return buildLocalResult();
+  const rewrittenText = render();
+  const kept = targets.length - revised.size;
+  return {
+    originalText,
+    rewrittenText,
+    beforeReport,
+    afterReport,
+    scoreDelta: afterReport.overallScore - beforeReport.overallScore,
+    wordCountDeltaPct: computeWordCountDeltaPct(originalText, rewrittenText),
+    changedCount: revised.size,
+    keptCount: kept,
+    diff: lines.flatMap((line, i): DeAiDiffLine[] => {
+      if (line.trim().length === 0) return [];
+      const next = revised.get(i);
+      return next === undefined
+        ? [{ type: 'same', text: line }]
+        : [{ type: 'removed', text: line }, { type: 'added', text: next }];
+    }),
+  };
+}
+
+/** 满 4000 字的章不能被改到 4000 字以下：从删得最多的段落开始退回原文 */
+function keepChapterLength(lines: readonly string[], revised: Map<number, string>): void {
+  const total = (): number => lines.reduce((sum, line, i) => sum + countChars(revised.get(i) ?? line), 0);
+  if (countChars(lines.join('')) < CHAPTER_MIN_CHARS) return;
+  const byLoss = [...revised]
+    .map(([line, now]) => ({ line, loss: countChars(lines[line]) - countChars(now) }))
+    .sort((a, b) => b.loss - a.loss);
+  for (const { line, loss } of byLoss) {
+    if (loss <= 0 || total() >= CHAPTER_MIN_CHARS) return;
+    revised.delete(line);
+  }
 }

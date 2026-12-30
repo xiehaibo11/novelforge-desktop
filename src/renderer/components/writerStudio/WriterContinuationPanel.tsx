@@ -15,6 +15,7 @@ export type WriterContinuationPanelProps = Pick<
   | 'injectFusionDna'
   | 'setInjectFusionDna'
   | 'generatingMode'
+  | 'isWriting'
   | 'activeFusionDna'
   | 'dynamicFusionChips'
   | 'handleGenerate'
@@ -30,6 +31,7 @@ export function WriterContinuationPanel({
   injectFusionDna,
   setInjectFusionDna,
   generatingMode,
+  isWriting,
   activeFusionDna,
   dynamicFusionChips,
   handleGenerate,
@@ -43,7 +45,7 @@ export function WriterContinuationPanel({
             value={customContinuePrompt}
             onChange={(e) => setCustomContinuePrompt(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && generatingMode === null) {
+              if (e.key === 'Enter' && !isWriting) {
                 e.preventDefault();
                 void handleGenerate('continue');
               }
@@ -70,7 +72,7 @@ export function WriterContinuationPanel({
         <button
           type="button"
           onClick={() => void handleGenerate('continue')}
-          disabled={generatingMode !== null}
+          disabled={isWriting}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50 shrink-0"
         >
           {generatingMode === 'continue' ? (

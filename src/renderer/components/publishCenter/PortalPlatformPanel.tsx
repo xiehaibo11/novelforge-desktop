@@ -1,4 +1,4 @@
-import { Globe, LogOut, QrCode, RefreshCw } from 'lucide-react';
+import { Globe, LogOut, Maximize2, Minimize2, QrCode, RefreshCw } from 'lucide-react';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { PLATFORM_ORDER } from './constants';
 import { CREATOR_PLATFORMS } from '@shared/constants';
@@ -14,6 +14,8 @@ export interface PortalPlatformPanelProps {
   readonly openOrSyncPortalView: (platform: CreatorPlatformId, customUrl?: string) => Promise<void>;
   readonly refreshAllPortalAuth: () => Promise<void>;
   readonly reloadCreatorPortal: () => Promise<unknown>;
+  readonly wide: boolean;
+  readonly onToggleWide: () => void;
 }
 
 export function PortalPlatformPanel({
@@ -26,6 +28,8 @@ export function PortalPlatformPanel({
   openOrSyncPortalView,
   refreshAllPortalAuth,
   reloadCreatorPortal,
+  wide,
+  onToggleWide,
 }: PortalPlatformPanelProps): ReactElement {
   return (
     <div className="p-3.5 rounded-2xl bg-surface border border-border space-y-3">
@@ -114,6 +118,14 @@ export function PortalPlatformPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleWide}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 text-[11px] font-semibold"
+          >
+            {wide ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+            {wide ? '显示复制栏' : '放大后台'}
+          </button>
           <button
             type="button"
             onClick={() =>

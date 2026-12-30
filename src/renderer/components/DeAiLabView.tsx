@@ -1,10 +1,13 @@
+import { useMemo } from 'react';
 import type { ReactElement } from 'react';
+import { findOverusedPhrases } from '@shared/bookRepetition';
 import type { DesktopApi } from '@shared/ipc';
-import type { ChapterItem, NovelProject } from '@shared/types';
+import type { ChapterItem, CharacterCard, NovelProject, StoryLedger } from '@shared/types';
 import { DeAiActionBar } from './deAiLab/DeAiActionBar';
 import { DeAiBookScanPanel } from './deAiLab/DeAiBookScanPanel';
 import { DeAiEditorPane } from './deAiLab/DeAiEditorPane';
 import { DeAiLabHeader } from './deAiLab/DeAiLabHeader';
+import { DeAiOverusedStrip } from './deAiLab/DeAiOverusedStrip';
 import { DeAiResultPane } from './deAiLab/DeAiResultPane';
 import { buildMetricCards, getRiskMeta } from './deAiLab/deAiLabFormat';
 import { useDeAiAnalysisActions } from './deAiLab/useDeAiAnalysisActions';
@@ -15,6 +18,8 @@ export interface DeAiLabViewProps {
   api: DesktopApi;
   project: NovelProject;
   chapters: ChapterItem[];
+  characters: CharacterCard[];
+  storyLedger: StoryLedger;
   linkedChapterId: string | null;
   hasLlmConfigured: boolean;
   resetVersion?: number;
@@ -23,6 +28,8 @@ export interface DeAiLabViewProps {
   onSelectLinkedChapter: (chapterId: string | null) => void;
   onWriteBackToChapter: (chapterId: string, content: string, aiScore?: number) => Promise<void>;
   onProjectDraftSynced: (project: NovelProject) => void;
+  /** AI 给这一章打了分（正文没变时已存盘），同步到界面 */
+  onChapterScored: (chapterId: string, content: string, aiScore: number) => void;
   onNotify: (message: string, level?: 'success' | 'info' | 'error') => void;
 }
 
@@ -30,6 +37,8 @@ export function DeAiLabView({
   api,
   project,
   chapters,
+  characters,
+  storyLedger,
   linkedChapterId,
   hasLlmConfigured,
   resetVersion = 0,
@@ -38,10 +47,15 @@ export function DeAiLabView({
   onSelectLinkedChapter,
   onWriteBackToChapter,
   onProjectDraftSynced,
+  onChapterScored,
   onNotify,
 }: DeAiLabViewProps): ReactElement {
   const state = useDeAiLabState(chapters, linkedChapterId, editorText, project.id, resetVersion, project.styles);
-  const analysisActions = useDeAiAnalysisActions({ api, project, editorText, onNotify, state });
+  const overusedPhrases = useMemo(
+    () => findOverusedPhrases(chapters, { project, characters, storyLedger }),
+    [chapters, project, characters, storyLedger],
+  );
+  const analysisActions = useDeAiAnalysisActions({ api, project, chapters, editorText, overusedPhrases, onChapterScored, onNotify, state });
   const draftActions = useDeAiDraftActions({
     api,
     project,
@@ -63,19 +77,6 @@ export function DeAiLabView({
   const busy = detecting || rewriting;
   const metricCards = activeReport ? buildMetricCards(activeReport.metrics) : [];
   const riskMeta = activeReport ? getRiskMeta(activeReport.riskLevel) : null;
-  const wordDeltaPct =
-    rewriteResult === null
-      ? null
-      : typeof rewriteResult.wordCountDeltaPct === 'number'
-        ? rewriteResult.wordCountDeltaPct
-        : rewriteResult.originalText.replace(/\s+/g, '').length > 0
-          ? Math.round(
-              ((rewriteResult.rewrittenText.replace(/\s+/g, '').length -
-                rewriteResult.originalText.replace(/\s+/g, '').length) /
-                rewriteResult.originalText.replace(/\s+/g, '').length) *
-                100,
-            )
-          : 0;
 
   return (
     <div className="p-6 max-w-[1560px] mx-auto space-y-5">
@@ -88,9 +89,10 @@ export function DeAiLabView({
       />
 
       {/* Whole-Book Batch AI Health Scan Panel */}
-      {bookScanList && bookScanList.length > 0 && (
+      {bookScanList && (bookScanList.length > 0 || state.scanningBook) && (
         <DeAiBookScanPanel
           bookScanList={bookScanList}
+          scanningBook={state.scanningBook}
           linkedChapterId={linkedChapterId}
           setBookScanList={state.setBookScanList}
           handleLoadChapter={draftActions.handleLoadChapter}
@@ -102,9 +104,12 @@ export function DeAiLabView({
         {...state}
         {...draftActions}
         {...analysisActions}
-        hasLlmConfigured={hasLlmConfigured}
         busy={busy}
       />
+
+      {overusedPhrases.length > 0 && (
+        <DeAiOverusedStrip phrases={overusedPhrases} editorText={editorText} />
+      )}
 
       {/* Dual-Pane Workbench */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
@@ -124,7 +129,7 @@ export function DeAiLabView({
           adoptLabel={adoptLabel}
           riskMeta={riskMeta}
           metricCards={metricCards}
-          wordDeltaPct={wordDeltaPct}
+          wordDeltaPct={rewriteResult?.wordCountDeltaPct ?? null}
         />
       </div>
     </div>

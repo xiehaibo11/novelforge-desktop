@@ -2,9 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_PUBLISH_CONFIG, DEFAULT_SETTINGS } from '@shared/constants';
-import type { ChapterItem, LlmConfig } from '@shared/types';
-import { DeAiService } from '../../src/main/services/deAiService';
+import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
+import type { ChapterItem } from '@shared/types';
 import { PublishService } from '../../src/main/services/publishService';
 import { StorageService } from '../../src/main/services/storageService';
 import type { SecretCipher } from '../../src/main/services/storageService';
@@ -28,10 +27,6 @@ afterEach(async () => {
     if (dir) await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 });
-
-function unconfiguredLlm(): LlmConfig {
-  return { ...DEFAULT_SETTINGS.llm, apiKey: '' };
-}
 
 function chapter(id: string, no: number, title: string, body = '正文内容'.repeat(20)): ChapterItem {
   return {
@@ -70,8 +65,7 @@ async function setup(): Promise<{ storage: StorageService; service: PublishServi
       webhookToken: 'tok-secret-987',
     },
   });
-  const deAi = new DeAiService(async () => unconfiguredLlm());
-  return { storage, service: new PublishService(storage, deAi) };
+  return { storage, service: new PublishService(storage) };
 }
 
 describe('publishChapters 发布结果合并与质检', () => {

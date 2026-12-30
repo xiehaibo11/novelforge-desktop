@@ -8,35 +8,36 @@ import { callOpenAiCompatible } from './openAiCompatible';
 import { callGeminiCli } from './geminiCli';
 import { resolveModel, withCurrentModel, withThinkingRoom } from './modelFollow';
 
-function callHttpProvider(config: LlmConfig, messages: ChatMessage[], maxTokens?: number): Promise<string> {
+function callHttpProvider(config: LlmConfig, messages: ChatMessage[], maxTokens?: number, signal?: AbortSignal): Promise<string> {
   if (config.providerPreset === 'gemini') {
-    return callGeminiNative(config, messages, maxTokens);
+    return callGeminiNative(config, messages, maxTokens, signal);
   }
   if (config.providerPreset === 'anthropic') {
-    return callAnthropicNative(config, messages, maxTokens);
+    return callAnthropicNative(config, messages, maxTokens, signal);
   }
-  return callOpenAiCompatible(config, messages, maxTokens);
+  return callOpenAiCompatible(config, messages, maxTokens, signal);
 }
 
 export async function callLlmChat(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (!isLlmConfigured(config)) {
     throw new Error('LLM 尚未配置完成，请填写有效的密钥或完成会员账号登录');
   }
 
   if (config.providerPreset === 'claude-code') {
-    return callClaudeCodeCli(config, messages, maxTokens);
+    return callClaudeCodeCli(config, messages, maxTokens, { signal });
   }
   if (config.providerPreset === 'openai-oauth') {
-    return callOpenAiCodexCli(config, messages, maxTokens);
+    return callOpenAiCodexCli(config, messages, maxTokens, { signal });
   }
   if (config.providerPreset === 'gemini-oauth') {
-    return callGeminiCli(config, messages, maxTokens);
+    return callGeminiCli(config, messages, maxTokens, { signal });
   }
-  return withCurrentModel(config, (ready) => callHttpProvider(ready, messages, withThinkingRoom(ready, maxTokens)));
+  return withCurrentModel(config, (ready) => callHttpProvider(ready, messages, withThinkingRoom(ready, maxTokens), signal));
 }
 
 export async function testLlmConfig(

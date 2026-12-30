@@ -1,5 +1,5 @@
 import type { ChapterItem } from '@shared/types';
-import { buildNextOutlineRequest, mergePlannedOutline } from './writerStudioHelpers';
+import { buildNextOutlineRequest, mergePlannedOutline, replaceWith } from './writerStudioHelpers';
 import type { ChapterListActions, WriterStudioShared } from './writerStudioTypes';
 
 /** 还没定标题的章：开写前自动规划标题与细纲并落盘。没规划成时返回 null，调用方不要开写 */
@@ -7,10 +7,12 @@ export async function planBlankChapter(
   ctx: WriterStudioShared & ChapterListActions,
   chapter: ChapterItem,
   targetWords: number,
+  /** 套路细纲不当成作者定好的内容，全部重新规划 */
+  keepDraftOutline = true,
 ): Promise<ChapterItem | null> {
   const {
     api, project, characters, foreshadows, premiseDraft, ledgerDraft, useLlm, hasLlmConfigured, onNotify, isMountedRef, projectIdRef,
-    chaptersRef, activeChapterIdRef, persistChapterList, setGeneratingMode, setGenWarning, setWriterProgress,
+    stopRequestedRef, chaptersRef, activeChapterIdRef, persistChapterList, setGeneratingMode, setGenWarning, setWriterProgress,
     setDraftTitle, setDraftHook, setDraftConflict, setDraftPayoff, setDraftMeme,
   } = ctx;
   const originProjectId = projectIdRef.current;
@@ -40,12 +42,16 @@ export async function planBlankChapter(
         characters,
         foreshadows,
         storyLedger: ledgerDraft,
-        draftOutline: chapter,
+        ...(keepDraftOutline ? { draftOutline: chapter } : {}),
         useLlm,
       }),
     );
     // 规划期间换了书：章节列表已经是另一本的，不能再落盘
     if (!isMountedRef.current || projectIdRef.current !== originProjectId) return null;
+    if (stopRequestedRef.current) {
+      onNotify(`已停止，第 ${chapter.chapterNo} 章还没开写；点「四幕写满」可以接着写`, 'info');
+      return null;
+    }
     if (!res.ok) {
       onNotify(`规划第 ${chapter.chapterNo} 章细纲失败：${res.error.message}。还没开写，再点一次写作按钮可重试`, 'error');
       return null;
@@ -56,10 +62,7 @@ export async function planBlankChapter(
       return null;
     }
     const saved = mergePlannedOutline(chapter, res.data.chapter);
-    const list = chaptersRef.current.some((c) => c.id === saved.id)
-      ? chaptersRef.current.map((c) => (c.id === saved.id ? saved : c))
-      : [...chaptersRef.current, saved];
-    if (!(await persistChapterList(list, `已规划「${saved.title}」，开始写正文`, originProjectId))) return null;
+    if (!(await persistChapterList(replaceWith(saved), `已规划「${saved.title}」，开始写正文`, originProjectId))) return null;
     if (projectIdRef.current !== originProjectId) return null;
     if (activeChapterIdRef.current === saved.id) {
       setDraftTitle(saved.title);

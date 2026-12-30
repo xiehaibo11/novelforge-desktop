@@ -34,7 +34,9 @@ export function formatFusionDnaBlock(dna?: WriterFusionDna): string {
       lines.push(`- 融书核心外挂/爽点闭环：${cleanGf}`);
     }
   }
-  if (dna.fusionTraits.length > 0) {
+  // 卖点和节奏摘自参考书，带着对方的招式名与场面；本书已有自己的世界观和金手指时不再给模型看
+  const hasOwnSetting = lines.length >= 2;
+  if (!hasOwnSetting && dna.fusionTraits.length > 0) {
     const cleanedTraits = dna.fusionTraits
       .slice(0, 6)
       .map((t) => sanitizeProseConcept(t))
@@ -47,7 +49,7 @@ export function formatFusionDnaBlock(dna?: WriterFusionDna): string {
       );
     }
   }
-  if (dna.pacingGuidance && dna.pacingGuidance.length > 0) {
+  if (!hasOwnSetting && dna.pacingGuidance && dna.pacingGuidance.length > 0) {
     lines.push(`- 参考长线节奏节拍：${dna.pacingGuidance.slice(0, 4).join(' ｜ ')}`);
   }
   if (dna.dialogueStyleGuide && dna.dialogueStyleGuide.length > 0) {

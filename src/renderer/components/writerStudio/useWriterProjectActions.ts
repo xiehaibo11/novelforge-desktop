@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import type { LaunchFromBlueprintRequest } from '@shared/types';
 import type { WriterStudioShared, ChapterListActions, ProjectActions } from './writerStudioTypes';
-import { buildNextOutlineRequest } from './writerStudioHelpers';
+import { buildNextOutlineRequest, replaceWith } from './writerStudioHelpers';
 
 export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListActions): ProjectActions {
   const [savingWriterSkills, setSavingWriterSkills] = useState<boolean>(false);
   const {
     api, project, chapters, characters, foreshadows, onLaunchFromBlueprint, onResetProjectMemory, onSelectChapterId, onProjectUpdated,
-    onNotify, isMountedRef, projectIdRef, useLlm, setShowLaunchModal, setLaunchingBp, setGeneratingNextOutline, activeChapter,
-    premiseDraft, ledgerDraft, generatingMode, confirmingResetMemory, setConfirmingResetMemory, setResettingMemory, isDirty, buildUpdatedActiveChapter,
+    onNotify, isMountedRef, projectIdRef, useLlm, setShowLaunchModal, setLaunchingBp, setGeneratingNextOutline,
+    premiseDraft, ledgerDraft, writingChapterId, confirmingResetMemory, setConfirmingResetMemory, setResettingMemory, isDirty, buildUpdatedActiveChapter,
     persistChapterList, handleImportFromBlueprint,
   } = ctx;
 
@@ -58,16 +58,15 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
   }
 
   async function handleGenerateNextOutline(): Promise<void> {
-    if (generatingMode !== null) {
-      onNotify('当前正在生成本章正文，请等待完成后再续推下一章细纲', 'info');
+    if (writingChapterId !== null) {
+      onNotify('AI 正在写作，点「停止」后再续推下一章细纲', 'info');
       return;
     }
     const originProjectId = projectIdRef.current;
     setGeneratingNextOutline(true);
     try {
-      const baseList = isDirty
-        ? chapters.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
-        : [...chapters];
+      const draft = isDirty ? buildUpdatedActiveChapter() : null;
+      const baseList = draft ? replaceWith(draft)(chapters) : chapters;
       const nextNo = baseList.length + 1;
       const res = await api.generateNextChapterOutline(
         buildNextOutlineRequest({
@@ -85,7 +84,7 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
       if (res.ok) {
         const created = res.data.chapter;
         const ok = await persistChapterList(
-          [...baseList, created],
+          (latest) => [...(draft ? replaceWith(draft)(latest) : latest), created],
           `已自动续推「${created.title}」四拍细纲（${res.data.modeUsed === 'llm' ? 'LLM' : '本地引擎'}）`,
           originProjectId,
         );

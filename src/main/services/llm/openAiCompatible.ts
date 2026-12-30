@@ -12,6 +12,7 @@ export async function callOpenAiCompatible(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  signal?: AbortSignal,
 ): Promise<string> {
   const presetMeta = LLM_PROVIDER_PRESETS[config.providerPreset];
   const baseUrl = (config.baseUrl.trim() || presetMeta?.baseUrl || '').replace(/\/+$/, '');
@@ -55,7 +56,7 @@ export async function callOpenAiCompatible(
   }, timeoutMs);
 
   try {
-    const response = await postJsonAdaptive(httpFetch, endpoint, { headers, signal: controller.signal }, requestBody);
+    const response = await postJsonAdaptive(httpFetch, endpoint, { headers, signal: AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]) }, requestBody);
 
     const rawText = await response.text();
     let parsed: unknown = null;

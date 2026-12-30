@@ -65,12 +65,14 @@ export function parsePublishChapterRequest(raw: unknown): PublishChapterRequest 
   }
   if (raw.scheduledAt !== undefined && typeof raw.scheduledAt !== 'string') return null;
   if (raw.bypassQualityGate !== undefined && typeof raw.bypassQualityGate !== 'boolean') return null;
+  if (raw.usedAi !== undefined && typeof raw.usedAi !== 'boolean') return null;
   return {
     chapterIds: raw.chapterIds,
     connector: raw.connector,
     mode: raw.mode,
     ...(raw.scheduledAt ? { scheduledAt: raw.scheduledAt.trim() } : {}),
     ...(raw.bypassQualityGate !== undefined ? { bypassQualityGate: raw.bypassQualityGate } : {}),
+    ...(raw.usedAi !== undefined ? { usedAi: raw.usedAi } : {}),
   };
 }
 

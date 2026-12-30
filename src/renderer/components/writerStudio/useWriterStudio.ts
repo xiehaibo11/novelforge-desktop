@@ -2,6 +2,7 @@
 import { useChapterGenerateActions } from './useChapterGenerateActions';
 import { useChapterListActions } from './useChapterListActions';
 import { useChapterQualityActions } from './useChapterQualityActions';
+import { useContinuousWriting } from './useContinuousWriting';
 import { useLedgerActions } from './useLedgerActions';
 import { useStoryBibleActions } from './useStoryBibleActions';
 import { useWriterFusionContext } from './useWriterFusionContext';
@@ -29,11 +30,8 @@ export function useWriterStudio(props: WriterStudioViewProps): WriterStudioAll {
   const listActions = useChapterListActions(shared);
   const ledgerActions = useLedgerActions({ ...shared, ...listActions });
   const qualityActions = useChapterQualityActions({ ...shared, ...listActions });
-  const generateActions = useChapterGenerateActions({
-    ...shared,
-    ...listActions,
-    ...ledgerActions,
-  });
+  const writing = { ...shared, ...listActions, ...ledgerActions };
+  const generateActions = useContinuousWriting({ ...writing, ...useChapterGenerateActions(writing) });
   const projectActions = useWriterProjectActions({ ...shared, ...listActions });
   const bibleActions = useStoryBibleActions(shared);
 

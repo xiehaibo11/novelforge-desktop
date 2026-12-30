@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROJECT } from '@shared/constants';
 import type { FusionBlueprint, WriterProgressEvent } from '@shared/types';
-import { DeAiService } from '../../src/main/services/deAiService';
 import { StorageService } from '../../src/main/services/storageService';
 import { WriterService } from '../../src/main/services/writerService';
 import { createUnconfiguredLlm, createConfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHADOWS } from './fixtures';
@@ -21,8 +20,7 @@ describe('WriterService LLM 调用与四幕接力', () => {
   });
 
   it('uses LLM mode when configured and falls back cleanly when unconfigured', async () => {
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const unconfiguredWriter = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const unconfiguredWriter = new WriterService(async () => createUnconfiguredLlm());
     const fallback = await unconfiguredWriter.generateChapterText({
       mode: 'expand',
       chapter: SAMPLE_CHAPTER,
@@ -52,7 +50,7 @@ describe('WriterService LLM 调用与四幕接力', () => {
         ),
       ),
     );
-    const llmWriter = new WriterService(async () => createConfiguredLlm(), deAi);
+    const llmWriter = new WriterService(async () => createConfiguredLlm());
     const llmOut = await llmWriter.generateChapterText({
       mode: 'expand',
       chapter: SAMPLE_CHAPTER,
@@ -66,8 +64,7 @@ describe('WriterService LLM 调用与四幕接力', () => {
   });
 
   it('generates a 4000-word chapter via 4-act LLM relay with live progress and tail continuity', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     const capturedPrompts: string[] = [];
     const progressEvents: WriterProgressEvent[] = [];
 
@@ -168,8 +165,7 @@ describe('WriterService LLM 调用与四幕接力', () => {
     expect(launched.characters.some((c) => c.role === 'mentor')).toBe(true);
 
     // Chapter 1 LLM prompt enforces opening premise grounding + organic new cast expansion
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     const capturedUserPrompts: string[] = [];
     vi.stubGlobal(
       'fetch',

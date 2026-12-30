@@ -23,8 +23,10 @@ export function usePublishCenter(options: PublishCenterViewProps): PublishCenter
   const form = usePublishFormState(options);
   const sync = usePublishSync(options, form);
   const portal = usePortalSync(options, form);
-  const { pubConfig } = form;
+  const { pubConfig, portalAuthMap } = form;
+  const fanqieLoggedIn = Boolean(portalAuthMap.fanqie?.loggedIn);
   const connectorConfigured = useMemo(() => {
+    if (pubConfig.activeConnector === 'fanqie') return fanqieLoggedIn;
     if (pubConfig.activeConnector === 'webhook') {
       return /^https?:\/\//i.test(pubConfig.webhookUrl.trim());
     }
@@ -40,7 +42,7 @@ export function usePublishCenter(options: PublishCenterViewProps): PublishCenter
       pubConfig.githubRepo.trim().length > 0 &&
       pubConfig.githubToken.trim().length > 0
     );
-  }, [pubConfig]);
+  }, [pubConfig, fanqieLoggedIn]);
   const schedule = useScheduleActions(options, form);
   const publish = usePublishActions(options, form);
   const portalActions = usePortalActions(options, form, portal);

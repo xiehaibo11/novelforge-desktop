@@ -1,5 +1,6 @@
 import type { ChapterItem } from '@shared/types';
-import { buildNeighborContext } from './writerStudioHelpers';
+import { buildAvoidRepeatNote } from '@shared/bookRepetition';
+import { buildNeighborContext, replaceWith } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions, QualityActions } from './writerStudioTypes';
 
 export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListActions): QualityActions {
@@ -28,6 +29,10 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
         storyLedger: ledgerDraft,
         ...buildNeighborContext(originChapters, current.id),
+        avoidRepeatNote: buildAvoidRepeatNote(
+          originChapters.filter((c) => c.chapterNo < current.chapterNo),
+          { project, characters, storyLedger: ledgerDraft },
+        ),
         useLlm,
       });
       if (!isMountedRef.current) return;
@@ -40,15 +45,11 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
         const updatedChapter: ChapterItem = {
           ...latestChapter,
           sceneBeats: beats,
+          ...(res.data.skillIds ? { skillIds: res.data.skillIds } : {}),
           updatedAt: new Date().toISOString(),
         };
-        const baseChapters =
-          projectIdRef.current === originProjectId ? chaptersRef.current : originChapters;
-        const nextList = baseChapters.map((ch) =>
-          ch.id === updatedChapter.id ? updatedChapter : ch,
-        );
         await persistChapterList(
-          nextList,
+          projectIdRef.current === originProjectId ? replaceWith(updatedChapter) : replaceWith(updatedChapter)(originChapters),
           `已锁定本章 ${beats.length} 幕分场剧本（首幕场景：${beats[0]?.location || '已锚定'} · ${res.data.modeUsed === 'llm' ? 'LLM' : '本地'}）`,
           originProjectId,
         );
@@ -157,10 +158,7 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           status: 'polished',
           updatedAt: new Date().toISOString(),
         };
-        const nextList = baseChapters.map((ch) =>
-          ch.id === savedChapter.id ? savedChapter : ch,
-        );
-        await persistChapterList(nextList, res.data.fixedSummary, originProjectId);
+        await persistChapterList(stillSameProject ? replaceWith(savedChapter) : replaceWith(savedChapter)(originChapters), res.data.fixedSummary, originProjectId);
         if (res.data.warning) {
           onNotify(res.data.warning, 'info');
         }

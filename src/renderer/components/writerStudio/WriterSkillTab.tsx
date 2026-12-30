@@ -1,13 +1,13 @@
 // 设定集「技能」页：纯展示组件（不直接调用 desktopApi，状态落盘与外链打开全部由回调注入）。
 import { useState, type ReactElement } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, RotateCcw, Settings2, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, ExternalLink, RotateCcw, Settings2, X } from 'lucide-react';
 import type { NovelProject, SkillSettingsConfig, WriterSkillModule, WriterSkillStage } from '@shared/types';
 import {
   WRITER_SKILL_STAGE_SHORT_LABELS,
   WRITER_SKILL_TAB_ORDER,
   getAllSkillModules,
-  matchGenreSkills,
   resolveWriterSkillIds,
+  withChapterSkills,
 } from '@shared/writerSkills';
 import { CLASSROOM_COURSES, COURSE_SNAPSHOT_DATE } from '@shared/writerSkills/courses';
 import { buildWriterSkillBlock } from '@shared/writerSkills/prompt';
@@ -20,6 +20,8 @@ export interface WriterSkillTabProps {
   readonly onOpenExternalUrl: (url: string) => void;
   readonly onJumpToSkillSettings?: () => void;
   readonly chapterNo: number;
+  /** AI 为当前章挑的技能 */
+  readonly chapterSkillIds?: readonly string[];
 }
 
 export function WriterSkillTab({
@@ -30,6 +32,7 @@ export function WriterSkillTab({
   onOpenExternalUrl,
   onJumpToSkillSettings,
   chapterNo,
+  chapterSkillIds,
 }: WriterSkillTabProps): ReactElement {
   const [query, setQuery] = useState('');
   const [stage, setStage] = useState<WriterSkillStage>('chapter');
@@ -46,9 +49,15 @@ export function WriterSkillTab({
   );
 
   const enabled = new Set(resolveWriterSkillIds(project, skillSettings));
-  const preview = buildWriterSkillBlock(project, stage, chapterNo, skillSettings);
-  const autoGenreCount =
-    project.writerSkillIds === undefined ? matchGenreSkills(project.styles, skillSettings).length : 0;
+  const auto = project.writerSkillIds === undefined;
+  const picked = new Set(auto ? chapterSkillIds : undefined);
+  const pickedTitles = catalog.filter((m) => picked.has(m.id)).map((m) => m.title);
+  const preview = buildWriterSkillBlock(
+    stage === 'chapter' ? withChapterSkills(project, chapterSkillIds, skillSettings) : project,
+    stage,
+    chapterNo,
+    skillSettings,
+  );
   const injectableCount = catalog.filter((m) => m.stages.length > 0).length;
 
   function toggle(skill: WriterSkillModule): void {
@@ -62,13 +71,13 @@ export function WriterSkillTab({
     <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 flex flex-col gap-2">
       <div className="flex items-center justify-between text-[11px] text-slate-400">
         <span>
-          {project.writerSkillIds === undefined ? '自动匹配' : '手动选择'}{' '}
-          <span className="text-cyber font-mono tabular-nums">{enabled.size}</span>/
-          <span className="font-mono tabular-nums">{injectableCount}</span> 项
-          {autoGenreCount > 0 && (
-            <span className="block text-[10px] text-slate-500">
-              含按本书题材自动匹配 <span className="font-mono tabular-nums">{autoGenreCount}</span> 项
-            </span>
+          {auto ? (
+            <span className="text-cyber">AI 自动选择</span>
+          ) : (
+            <>
+              手动选择 <span className="text-cyber font-mono tabular-nums">{enabled.size}</span>/
+              <span className="font-mono tabular-nums">{injectableCount}</span> 项
+            </>
           )}
         </span>
         <div className="flex items-center gap-2">
@@ -84,14 +93,14 @@ export function WriterSkillTab({
           )}
           <button
             type="button"
-            disabled={savingSkills}
+            disabled={savingSkills || auto}
             onClick={() =>
-              void onSaveWriterSkills(undefined, '已恢复默认技能，并按本书题材自动匹配')
+              void onSaveWriterSkills(undefined, '已交给 AI：写每一章前自动挑选技能')
             }
             className="inline-flex shrink-0 items-center gap-1 text-slate-400 hover:text-slate-100 disabled:opacity-50"
           >
             <RotateCcw className="w-3 h-3" />
-            恢复自动
+            交给 AI 选
           </button>
         </div>
       </div>
@@ -101,7 +110,16 @@ export function WriterSkillTab({
           作家课堂 · <span className="font-mono tabular-nums">{CLASSROOM_COURSES.length}</span> 课 ·{' '}
           <span className="font-mono tabular-nums">{COURSE_SNAPSHOT_DATE}</span>
         </div>
-        <div>大模型按阶段加载。仅查阅项及课程原文不进入提示词。</div>
+        <div className="rounded-lg bg-panel p-2 text-slate-300">
+          {!auto
+            ? '现在只用你勾选的技能。想省事就点右上角「交给 AI 选」。'
+            : pickedTitles.length > 0
+              ? `第 ${chapterNo} 章 AI 挑了：${pickedTitles.join('、')}`
+              : '写每一章前，AI 会按这章的内容自动挑技能，不用你选。下面勾着的是没挑成时的备用；你一动勾选，就改为只用你选的。'}
+        </div>
+        <div>
+          带 <BookOpen className="inline w-3 h-3 text-slate-500" aria-hidden /> 的是平台规则，点标题查看就行，不用选。
+        </div>
         <details className="rounded-lg bg-panel p-2">
           <summary className="cursor-pointer text-cyber">
             预览第 <span className="font-mono tabular-nums">{chapterNo}</span> 章技能指令
@@ -154,6 +172,7 @@ export function WriterSkillTab({
                 key={skill.id}
                 skill={skill}
                 checked={enabled.has(skill.id)}
+                pickedByAi={picked.has(skill.id)}
                 disabled={savingSkills}
                 expanded={expandedId === skill.id}
                 onToggle={() => toggle(skill)}
@@ -171,6 +190,7 @@ export function WriterSkillTab({
 interface SkillRowProps {
   readonly skill: WriterSkillModule;
   readonly checked: boolean;
+  readonly pickedByAi: boolean;
   readonly disabled: boolean;
   readonly expanded: boolean;
   readonly onToggle: () => void;
@@ -178,28 +198,36 @@ interface SkillRowProps {
   readonly onOpenSource: (url: string) => void;
 }
 
-function SkillRow({ skill, checked, disabled, expanded, onToggle, onExpand, onOpenSource }: SkillRowProps): ReactElement {
-  const stageText =
-    skill.stages.length > 0
-      ? skill.stages.map((s) => WRITER_SKILL_STAGE_SHORT_LABELS[s]).join('·')
-      : '仅查阅';
+function SkillRow({ skill, checked, pickedByAi, disabled, expanded, onToggle, onExpand, onOpenSource }: SkillRowProps): ReactElement {
+  // 签约、稿费这类平台规则不参与写作，不画勾选框，免得像是坏了点不动
+  const readOnly = skill.stages.length === 0;
+  const stageText = readOnly
+    ? '平台规则 · 点开查看'
+    : skill.stages.map((s) => WRITER_SKILL_STAGE_SHORT_LABELS[s]).join('·');
   return (
     <div className="rounded-lg border border-border bg-panel px-2 py-1.5 text-[11px]">
       <div className="flex items-start gap-1.5">
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={disabled || skill.stages.length === 0 || skill.mandatory === true}
-          onChange={onToggle}
-          aria-label={`启用技能：${skill.title}`}
-          className="mt-0.5 accent-cyber"
-        />
+        {readOnly ? (
+          <BookOpen className="mt-0.5 w-[13px] h-[13px] shrink-0 text-slate-500" aria-hidden />
+        ) : (
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={disabled || skill.mandatory === true}
+            onChange={onToggle}
+            aria-label={`启用技能：${skill.title}`}
+            className="mt-0.5 accent-cyber"
+          />
+        )}
         <button type="button" onClick={onExpand} className="flex-1 text-left min-w-0">
           <span className="flex items-center gap-1 font-semibold text-slate-100">
             {expanded ? <ChevronDown className="w-3 h-3 shrink-0" /> : <ChevronRight className="w-3 h-3 shrink-0" />}
             <span className="truncate">{skill.title}</span>
             {skill.mandatory && (
               <span className="shrink-0 px-1 rounded border border-accent/40 text-[10px] text-accent">自动必选</span>
+            )}
+            {pickedByAi && (
+              <span className="shrink-0 px-1 rounded border border-cyber/40 text-[10px] text-cyber">AI 已选</span>
             )}
           </span>
           <span className="block text-slate-400 leading-snug">{skill.summary}</span>

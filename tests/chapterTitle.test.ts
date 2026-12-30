@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatChapterTitle, isPlaceholderChapterTitle } from '@shared/chapterTitle';
+import { formatChapterTitle, isDuplicateChapterTitle, isPlaceholderChapterTitle } from '@shared/chapterTitle';
 
 describe('章节标题格式', () => {
   it('按章节号统一序号前缀，纠正 AI 写错的序号', () => {
@@ -21,5 +21,11 @@ describe('章节标题格式', () => {
     expect(isPlaceholderChapterTitle('第4章：新章节待拟标题')).toBe(true);
     expect(isPlaceholderChapterTitle('第4章')).toBe(true);
     expect(isPlaceholderChapterTitle('第3章：借火点炮仗，一丸炸穿一品坊')).toBe(false);
+  });
+
+  it('认得出和别的章撞标题的套路细纲', () => {
+    const chapters = [{ id: 'a', title: '第19章：同一个标题' }, { id: 'b', title: '第21章：同一个标题' }, { id: 'c', title: '第22章：独一份' }];
+    expect(isDuplicateChapterTitle(chapters[1], chapters)).toBe(true);
+    expect(isDuplicateChapterTitle(chapters[2], chapters)).toBe(false);
   });
 });

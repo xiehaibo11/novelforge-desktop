@@ -1,8 +1,10 @@
 // IPC 入参校验：章节、故事账本、人物与伏笔。
 
+import { pickOtherVersion } from '../../../shared/chapterPolish';
+import { parseFactDoubts } from '../../../shared/factDoubts';
 import type { ChapterItem, ChapterSceneBeat, CharacterCard, ForeshadowItem, StoryLedger, StoryLedgerEvent } from '../../../shared/types';
 import { CHAPTER_PUBLISH_STATUSES, CHAPTER_STATUSES, CHARACTER_ROLES, FORESHADOW_STATUSES } from '../allowlists';
-import { isFiniteNumber, isOneOf, isRecord, isStringArray } from '../guards';
+import { isFiniteNumber, isOneOf, isRecord, isStringArray, pickChapterSkillIds } from '../guards';
 
 export function parseSceneBeatItem(raw: unknown, fallbackActNo: number): ChapterSceneBeat | null {
   if (!isRecord(raw)) return null;
@@ -99,6 +101,8 @@ export function parseChapterItem(raw: unknown): ChapterItem | null {
     content: raw.content,
     status: raw.status,
     updatedAt: raw.updatedAt,
+    ...pickChapterSkillIds(raw),
+    ...pickOtherVersion(raw),
   };
   if (raw.sceneBeats !== undefined) {
     if (!Array.isArray(raw.sceneBeats)) return null;
@@ -156,6 +160,8 @@ export function parseChapterItem(raw: unknown): ChapterItem | null {
     if (!isFiniteNumber(raw.aiScore)) return null;
     parsed.aiScore = Math.min(100, Math.max(0, Math.round(raw.aiScore)));
   }
+  const factDoubts = parseFactDoubts(raw.factDoubts);
+  if (factDoubts.length > 0) parsed.factDoubts = factDoubts;
   return parsed;
 }
 

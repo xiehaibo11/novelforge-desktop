@@ -6,9 +6,9 @@ import { WriterAiToolbar } from './WriterAiToolbar';
 import { WriterGenerationStatus } from './WriterGenerationStatus';
 import type { WriterStudioAll } from './writerStudioTypes';
 
-export type WriterChapterEditorPaneProps = Pick<WriterStudioAll, 'project' | 'characters' | 'foreshadows' | 'fusionHistory' | 'hasLlmConfigured' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'onJumpToVideoDrama' | 'onJumpToPublish' | 'userToggledLlmRef' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'showOutlineCard' | 'setShowOutlineCard' | 'showFusionOptions' | 'setShowFusionOptions' | 'useLlm' | 'setUseLlm' | 'direction' | 'setDirection' | 'customContinuePrompt' | 'setCustomContinuePrompt' | 'injectFusionDna' | 'setInjectFusionDna' | 'targetChapterWords' | 'setTargetChapterWords' | 'setShowLaunchModal' | 'writerProgress' | 'activeChapter' | 'draftTitle' | 'setDraftTitle' | 'draftStatus' | 'setDraftStatus' | 'draftHook' | 'setDraftHook' | 'draftConflict' | 'setDraftConflict' | 'draftPayoff' | 'setDraftPayoff' | 'draftMeme' | 'setDraftMeme' | 'draftSceneBeats' | 'setDraftSceneBeats' | 'draftContent' | 'setDraftContent' | 'premiseDraft' | 'setPremiseDraft' | 'savingPremise' | 'autoPlanBeats' | 'setAutoPlanBeats' | 'planningBeats' | 'reviewingChapter' | 'revisingChapter' | 'reviewReport' | 'setReviewReport' | 'extractingLedger' | 'savingChapter' | 'generatingMode' | 'genElapsedSec' | 'genWarning' | 'resettingMemory' | 'hasResidualMemory' | 'activeFusionDna' | 'dynamicFusionChips' | 'isDirty' | 'currentChapterWords' | 'targetPct' | 'chapterGoalReached' | 'chapterBloated' | 'remainingWordsToTarget' | 'previousChapter' | 'nextChapter' | 'handleSaveCurrentChapter' | 'handleWriteNextChapter' | 'handleAddChapter' | 'handleImportFromBlueprint' | 'handleSendToDeAi' | 'handleExtractLedger' | 'handlePlanSceneBeats' | 'handleReviewChapter' | 'handleReviseByReview' | 'handleGenerate' | 'handleTriggerResetMemory' | 'handleSaveOpeningPremise'>;
+export type WriterChapterEditorPaneProps = Pick<WriterStudioAll, 'chapters' | 'handleSwitchChapter' | 'writingChapterId' | 'project' | 'characters' | 'foreshadows' | 'fusionHistory' | 'hasLlmConfigured' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'onJumpToVideoDrama' | 'onJumpToPublish' | 'userToggledLlmRef' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'showOutlineCard' | 'setShowOutlineCard' | 'showFusionOptions' | 'setShowFusionOptions' | 'useLlm' | 'setUseLlm' | 'direction' | 'setDirection' | 'customContinuePrompt' | 'setCustomContinuePrompt' | 'injectFusionDna' | 'setInjectFusionDna' | 'targetChapterWords' | 'setTargetChapterWords' | 'setShowLaunchModal' | 'writerProgress' | 'activeChapter' | 'draftTitle' | 'setDraftTitle' | 'draftStatus' | 'setDraftStatus' | 'draftHook' | 'setDraftHook' | 'draftConflict' | 'setDraftConflict' | 'draftPayoff' | 'setDraftPayoff' | 'draftMeme' | 'setDraftMeme' | 'draftSceneBeats' | 'setDraftSceneBeats' | 'draftContent' | 'setDraftContent' | 'premiseDraft' | 'setPremiseDraft' | 'savingPremise' | 'autoPlanBeats' | 'setAutoPlanBeats' | 'planningBeats' | 'reviewingChapter' | 'revisingChapter' | 'reviewReport' | 'setReviewReport' | 'extractingLedger' | 'savingChapter' | 'generatingMode' | 'genElapsedSec' | 'genWarning' | 'resettingMemory' | 'hasResidualMemory' | 'activeFusionDna' | 'dynamicFusionChips' | 'isDirty' | 'currentChapterWords' | 'targetPct' | 'chapterGoalReached' | 'chapterBloated' | 'remainingWordsToTarget' | 'previousChapter' | 'nextChapter' | 'handleSaveCurrentChapter' | 'handleWriteNextChapter' | 'isWriting' | 'handleStopWriting' | 'autoNextChapter' | 'handleToggleAutoNext' | 'handleAddChapter' | 'handleImportFromBlueprint' | 'handleSendToDeAi' | 'handleExtractLedger' | 'handlePlanSceneBeats' | 'handleReviewChapter' | 'handleReviseByReview' | 'handleDismissFactDoubts' | 'handleGenerate' | 'handleTriggerResetMemory' | 'handleSaveOpeningPremise'>;
 
-export function WriterChapterEditorPane({ project, characters, foreshadows, fusionHistory, hasLlmConfigured, onLaunchFromBlueprint, onResetProjectMemory, onJumpToVideoDrama, onJumpToPublish, userToggledLlmRef, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, showOutlineCard, setShowOutlineCard, showFusionOptions, setShowFusionOptions, useLlm, setUseLlm, direction, setDirection, customContinuePrompt, setCustomContinuePrompt, injectFusionDna, setInjectFusionDna, targetChapterWords, setTargetChapterWords, setShowLaunchModal, writerProgress, activeChapter, draftTitle, setDraftTitle, draftStatus, setDraftStatus, draftHook, setDraftHook, draftConflict, setDraftConflict, draftPayoff, setDraftPayoff, draftMeme, setDraftMeme, draftSceneBeats, setDraftSceneBeats, draftContent, setDraftContent, premiseDraft, setPremiseDraft, savingPremise, autoPlanBeats, setAutoPlanBeats, planningBeats, reviewingChapter, revisingChapter, reviewReport, setReviewReport, extractingLedger, savingChapter, generatingMode, genElapsedSec, genWarning, resettingMemory, hasResidualMemory, activeFusionDna, dynamicFusionChips, isDirty, currentChapterWords, targetPct, chapterGoalReached, chapterBloated, remainingWordsToTarget, previousChapter, nextChapter, handleSaveCurrentChapter, handleWriteNextChapter, handleAddChapter, handleImportFromBlueprint, handleSendToDeAi, handleExtractLedger, handlePlanSceneBeats, handleReviewChapter, handleReviseByReview, handleGenerate, handleTriggerResetMemory, handleSaveOpeningPremise }: WriterChapterEditorPaneProps): ReactElement {
+export function WriterChapterEditorPane({ chapters, handleSwitchChapter, writingChapterId, project, characters, foreshadows, fusionHistory, hasLlmConfigured, onLaunchFromBlueprint, onResetProjectMemory, onJumpToVideoDrama, onJumpToPublish, userToggledLlmRef, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, showOutlineCard, setShowOutlineCard, showFusionOptions, setShowFusionOptions, useLlm, setUseLlm, direction, setDirection, customContinuePrompt, setCustomContinuePrompt, injectFusionDna, setInjectFusionDna, targetChapterWords, setTargetChapterWords, setShowLaunchModal, writerProgress, activeChapter, draftTitle, setDraftTitle, draftStatus, setDraftStatus, draftHook, setDraftHook, draftConflict, setDraftConflict, draftPayoff, setDraftPayoff, draftMeme, setDraftMeme, draftSceneBeats, setDraftSceneBeats, draftContent, setDraftContent, premiseDraft, setPremiseDraft, savingPremise, autoPlanBeats, setAutoPlanBeats, planningBeats, reviewingChapter, revisingChapter, reviewReport, setReviewReport, extractingLedger, savingChapter, generatingMode, genElapsedSec, genWarning, resettingMemory, hasResidualMemory, activeFusionDna, dynamicFusionChips, isDirty, currentChapterWords, targetPct, chapterGoalReached, chapterBloated, remainingWordsToTarget, previousChapter, nextChapter, handleSaveCurrentChapter, handleWriteNextChapter, isWriting, handleStopWriting, autoNextChapter, handleToggleAutoNext, handleAddChapter, handleImportFromBlueprint, handleSendToDeAi, handleExtractLedger, handlePlanSceneBeats, handleReviewChapter, handleReviseByReview, handleDismissFactDoubts, handleGenerate, handleTriggerResetMemory, handleSaveOpeningPremise }: WriterChapterEditorPaneProps): ReactElement {
   return (
     <section className="flex-1 min-w-0 w-full lg:h-full bg-surface border border-border rounded-2xl p-3.5 flex flex-col gap-2.5 min-h-0 overflow-y-auto">
       {!activeChapter ? (
@@ -102,6 +102,10 @@ export function WriterChapterEditorPane({ project, characters, foreshadows, fusi
             remainingWordsToTarget={remainingWordsToTarget}
             nextChapter={nextChapter}
             handleWriteNextChapter={handleWriteNextChapter}
+            isWriting={isWriting}
+            handleStopWriting={handleStopWriting}
+            autoNextChapter={autoNextChapter}
+            handleToggleAutoNext={handleToggleAutoNext}
             handleSendToDeAi={handleSendToDeAi}
             handleExtractLedger={handleExtractLedger}
             handleReviewChapter={handleReviewChapter}
@@ -109,6 +113,9 @@ export function WriterChapterEditorPane({ project, characters, foreshadows, fusi
           />
           <WriterGenerationStatus
             writerProgress={writerProgress}
+            chapters={chapters}
+            activeChapter={activeChapter}
+            handleSwitchChapter={handleSwitchChapter}
             revisingChapter={revisingChapter}
             reviewReport={reviewReport}
             setReviewReport={setReviewReport}
@@ -116,13 +123,14 @@ export function WriterChapterEditorPane({ project, characters, foreshadows, fusi
             genElapsedSec={genElapsedSec}
             genWarning={genWarning}
             handleReviseByReview={handleReviseByReview}
+            handleDismissFactDoubts={handleDismissFactDoubts}
           />
           {/* Main Novel Prose Textarea (Fills Remaining Full Height) */}
           <textarea
             value={draftContent}
             onChange={(e) => setDraftContent(e.target.value)}
-            // AI 写作或记账期间锁定：这两个流程结束时会用开始时的正文快照回填，期间打的字会被冲掉
-            readOnly={generatingMode !== null || extractingLedger}
+            // 只锁 AI 正在写或记账的这一章：这两个流程结束时会用开始时的正文快照回填，期间打的字会被冲掉
+            readOnly={writingChapterId === activeChapter.id || (extractingLedger && writingChapterId === null)}
             placeholder={`在此撰写本章正文，或点击上方「四幕写满 ${targetChapterWords} 字」按四幕起承转合结构直接成章；若已有试写开篇，可点「一键补满至 ${targetChapterWords} 字」无缝续足全章…`}
             className="flex-1 min-h-[280px] w-full p-4 rounded-xl bg-canvas border border-border text-[15px] leading-8 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyber/60 resize-none font-sans overflow-y-auto read-only:cursor-wait read-only:opacity-80"
           />

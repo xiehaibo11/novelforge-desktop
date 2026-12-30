@@ -1,12 +1,12 @@
 import { DEFAULT_PUBLISH_CONFIG } from '../../../shared/constants';
 import type { PublishApiConfig } from '../../../shared/types';
-import type { DeAiService } from '../deAiService';
 import type { StorageService } from '../storageService';
+import type { FanqiePage } from './fanqieSession';
 
-/** 发布服务的共享依赖（存储与去 AI 味检测）。 */
+/** 发布服务的共享依赖（存储、打开番茄后台窗口）。 */
 export interface PublishContext {
   readonly storage: StorageService;
-  readonly deAi: DeAiService;
+  readonly openFanqiePage: () => FanqiePage;
 }
 
 export async function getPublishConfig(ctx: PublishContext): Promise<PublishApiConfig> {

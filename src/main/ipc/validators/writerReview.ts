@@ -68,6 +68,7 @@ export function parsePlanSceneBeatsRequest(raw: unknown): PlanSceneBeatsRequest 
       ? { previousChapterSummary: raw.previousChapterSummary.slice(0, 3000) }
       : {}),
     ...(typeof raw.nextChapterOutline === 'string' ? { nextChapterOutline: raw.nextChapterOutline.slice(0, 1200) } : {}),
+    ...(typeof raw.avoidRepeatNote === 'string' ? { avoidRepeatNote: raw.avoidRepeatNote.slice(0, 1500) } : {}),
     useLlm: raw.useLlm,
   };
 }

@@ -1,11 +1,16 @@
 import { Check, CheckCircle2, CheckSquare, Copy, Send, Square } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { CREATOR_PLATFORMS } from '@shared/constants';
+import { FanqiePublishBox } from './FanqiePublishBox';
+import type { UsedAiSelectProps } from './FanqiePublishBox';
 import { cleanTextForCopy, countWords } from './publishHelpers';
 import type { ChapterItem, CreatorPlatformId, PublishApiConfig } from '@shared/types';
 import type { Dispatch, SetStateAction } from 'react';
 
-export interface PortalQueueAsideProps {
+export interface PortalQueueAsideProps extends UsedAiSelectProps {
+  readonly fanqieLoggedIn: boolean;
+  readonly publishingBatch: boolean;
+  readonly handlePublishToFanqie: (chapterId: string) => Promise<void>;
   readonly chapters: ChapterItem[];
   readonly activePortalChapter: ChapterItem | null;
   readonly setPortalChapterId: Dispatch<SetStateAction<string>>;
@@ -29,9 +34,14 @@ export function PortalQueueAside({
   setAiDisclosureChecked,
   handleCopyText,
   handleMarkChapterPublished,
+  fanqieLoggedIn,
+  publishingBatch,
+  handlePublishToFanqie,
+  usedAi,
+  setUsedAi,
 }: PortalQueueAsideProps): ReactElement {
   return (
-    <aside className="lg:col-span-4 bg-surface border border-border rounded-2xl p-4 space-y-3.5 flex flex-col">
+    <aside className="bg-surface border border-border rounded-2xl p-4 space-y-3.5 flex flex-col">
       <div className="space-y-1">
         <h3 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
           <Send className="w-3.5 h-3.5 text-accent" />
@@ -83,6 +93,17 @@ export function PortalQueueAside({
               ) || '（本章暂无正文，请先回写作工坊扩写 4000 字）'}
             </div>
           </div>
+
+          {activePlatform === 'fanqie' && (
+            <FanqiePublishBox
+              chapter={activePortalChapter}
+              loggedIn={fanqieLoggedIn}
+              publishing={publishingBatch}
+              onPublish={handlePublishToFanqie}
+              usedAi={usedAi}
+              setUsedAi={setUsedAi}
+            />
+          )}
 
           {/* Step-by-step 1-click copy buttons */}
           <div className="space-y-2">

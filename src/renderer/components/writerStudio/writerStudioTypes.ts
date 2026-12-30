@@ -41,10 +41,20 @@ export interface WriterStudioViewProps {
 export interface WriterStudioBaseState {
   readonly isMountedRef: RefObject<boolean>;
   readonly generatingChapterIdRef: RefObject<string | null>;
+  /** 作者点了「停止」：连续写作的每一步开始前都要看它 */
+  readonly stopRequestedRef: RefObject<boolean>;
   readonly userToggledLlmRef: RefObject<boolean>;
   readonly projectIdRef: RefObject<string>;
   readonly latestBpHeadRef: RefObject<string>;
-  readonly prevSyncedChapterIdRef: RefObject<string | null>;
+  readonly prevSyncedChapterRef: RefObject<ChapterItem | null>;
+  /** 编辑器最近一次送去保存的内容：存好后原样传回来的不算新内容，不能盖掉保存期间又打的字 */
+  readonly lastSentDraftRef: RefObject<ChapterItem | null>;
+  /** 编辑器里的草稿属于哪一章；切章后的头一轮渲染里它还是上一章 */
+  readonly draftChapterId: string | null;
+  readonly setDraftChapterId: Dispatch<SetStateAction<string | null>>;
+  /** AI 正在写（或写完正在记账）的章，不一定是正在看的章 */
+  readonly writingChapterId: string | null;
+  readonly setWritingChapterId: Dispatch<SetStateAction<string | null>>;
   readonly bibleTab: BibleTab;
   readonly setBibleTab: Dispatch<SetStateAction<BibleTab>>;
   readonly showChapterRail: boolean;
@@ -191,9 +201,11 @@ export interface WriterStudioDerivedState {
 
 export interface ChapterListActions {
   readonly buildUpdatedActiveChapter: () => ChapterItem | null;
-  readonly persistChapterList: (nextList: ChapterItem[], successMsg?: string, targetProjectId?: string) => Promise<boolean>;
+  /** 保存按先后排队；传函数时拿到的是轮到它时的最新列表，后台写作和作者同时保存不会互相覆盖 */
+  readonly persistChapterList: (next: ChapterItem[] | ((latest: ChapterItem[]) => ChapterItem[]), successMsg?: string, targetProjectId?: string) => Promise<boolean>;
   readonly handleSaveCurrentChapter: () => Promise<void>;
   readonly handleSwitchChapter: (targetId: string) => Promise<void>;
+  readonly handleDismissFactDoubts: () => Promise<void>;
   readonly handleAddChapter: () => Promise<void>;
   readonly handleDeleteChapter: (chapterIds: readonly string[]) => Promise<void>;
   readonly handleImportFromBlueprint: () => Promise<void>;
@@ -204,7 +216,7 @@ export interface ChapterListActions {
 export interface LedgerActions {
   readonly handleLedgerDraftChange: (next: StoryLedger) => void;
   readonly autoSyncCastAndLedger: (savedChapter: ChapterItem, originProjectId: string) => Promise<void>;
-  readonly handleExtractLedger: () => Promise<ChapterItem[] | null>;
+  readonly handleExtractLedger: (chapter?: ChapterItem) => Promise<boolean>;
 }
 
 export interface QualityActions {
@@ -213,9 +225,22 @@ export interface QualityActions {
   readonly handleReviseByReview: () => Promise<void>;
 }
 
-export interface GenerateActions {
-  readonly handleGenerate: (action: 'expand' | 'fill' | 'continue', chapterOverride?: ChapterItem, targetWordsOverride?: number, ledgerOverride?: StoryLedger) => Promise<void>;
+export type GenerateArgs = [action: 'expand' | 'fill' | 'continue', chapterOverride?: ChapterItem, targetWordsOverride?: number, ledgerOverride?: StoryLedger, requireLlm?: boolean];
+
+export interface ChapterGenerateAction {
+  /** 写一章；整章由大模型完整写完并保存成功时返回这一章的 id，否则返回 null */
+  readonly generateChapter: (...args: GenerateArgs) => Promise<string | null>;
+}
+
+export interface ContinuousWritingActions {
+  readonly handleGenerate: (...args: GenerateArgs) => Promise<void>;
   readonly handleWriteNextChapter: () => Promise<void>;
+  /** 正在写正文，或正在记账、切章准备写下一章 */
+  readonly isWriting: boolean;
+  readonly handleStopWriting: () => Promise<void>;
+  /** 写完自动下一章 */
+  readonly autoNextChapter: boolean;
+  readonly handleToggleAutoNext: (on: boolean) => void;
 }
 
 export interface ProjectActions {
@@ -241,5 +266,5 @@ export type WriterFusionInput = Pick<WriterStudioViewProps, 'project' | 'foresha
   readonly deconstructedBooks: DeconstructedBook[];
 };
 export type WriterStudioShared = WriterStudioViewProps & WriterStudioBaseState & WriterStudioFusionState & WriterStudioDerivedState;
-export type WriterStudioAll = WriterStudioShared & ChapterListActions & LedgerActions & QualityActions & GenerateActions & ProjectActions & BibleActions;
+export type WriterStudioAll = WriterStudioShared & ChapterListActions & LedgerActions & QualityActions & ContinuousWritingActions & ProjectActions & BibleActions;
 

@@ -1,9 +1,11 @@
 import { Loader2, Rocket } from 'lucide-react';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import type { PublishActionMode, PublishApiConfig, PublishApiConnectorId } from '@shared/types';
+import { UsedAiSelect } from './FanqiePublishBox';
+import type { UsedAiSelectProps } from './FanqiePublishBox';
 import type { PublishSubTab } from './types';
 
-export interface PublishFooterProps {
+export interface PublishFooterProps extends UsedAiSelectProps {
   readonly bypassGate: boolean;
   readonly setBypassGate: Dispatch<SetStateAction<boolean>>;
   readonly connectorConfigured: boolean;
@@ -29,11 +31,14 @@ export function PublishFooter({
   publishingBatch,
   selectedIds,
   setSubTab,
+  usedAi,
+  setUsedAi,
 }: PublishFooterProps): ReactElement {
+  const toFanqie = pubConfig.activeConnector === 'fanqie';
   return (
   <div className="pt-3 border-t border-border/80 flex flex-wrap items-center justify-between gap-3">
     <div className="flex flex-wrap items-center gap-2.5 text-xs">
-      <span className="text-slate-400">开放 API 通道：</span>
+      <span className="text-slate-400">发到：</span>
       <select
         value={pubConfig.activeConnector}
         onChange={(e) =>
@@ -44,6 +49,7 @@ export function PublishFooter({
         }
         className="px-2.5 py-1.5 rounded-lg bg-panel border border-border text-slate-100"
       >
+        <option value="fanqie">番茄小说</option>
         <option value="webhook">开放 Webhook / REST API</option>
         <option value="wordpress">WordPress REST API</option>
         <option value="github">GitHub 开源连载仓库</option>
@@ -55,9 +61,13 @@ export function PublishFooter({
         className="px-2.5 py-1.5 rounded-lg bg-panel border border-border text-slate-100"
       >
         <option value="publish">立即发布</option>
-        <option value="schedule">按章节排期定时发</option>
+        <option value="schedule" disabled={toFanqie}>
+          {toFanqie ? '定时发（番茄暂不支持）' : '按章节排期定时发'}
+        </option>
         <option value="draft">先推送到草稿箱</option>
       </select>
+
+      {toFanqie && <UsedAiSelect usedAi={usedAi} setUsedAi={setUsedAi} />}
 
       <label className="inline-flex items-center gap-1.5 text-slate-400 cursor-pointer">
         <input
@@ -72,10 +82,10 @@ export function PublishFooter({
       {!connectorConfigured && (
         <button
           type="button"
-          onClick={() => setSubTab('connectors')}
+          onClick={() => setSubTab(toFanqie ? 'portal' : 'connectors')}
           className="text-amber-300 hover:underline font-medium"
         >
-          尚未填写接口密钥 → 去配置
+          {toFanqie ? '番茄还没登录 → 去扫码登录' : '尚未填写接口密钥 → 去配置'}
         </button>
       )}
     </div>
@@ -92,8 +102,12 @@ export function PublishFooter({
         <Rocket className="w-4 h-4" />
       )}
       {publishingBatch
-        ? '正在调用开放接口批量发布…'
-        : `一键 API 发布已选 ${selectedIds.length} 章`}
+        ? toFanqie
+          ? '正在发布，请看弹出的番茄窗口…'
+          : '正在调用开放接口批量发布…'
+        : toFanqie
+          ? `一键发布到番茄（${selectedIds.length} 章）`
+          : `一键 API 发布已选 ${selectedIds.length} 章`}
     </button>
   </div>
   );

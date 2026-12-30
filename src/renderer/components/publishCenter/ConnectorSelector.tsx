@@ -21,7 +21,7 @@ export function ConnectorSelector({
         <div className="flex items-center gap-2">
           <Webhook className="w-4 h-4 text-accent" />
           <h2 className="text-sm font-semibold text-slate-100">
-            开放标准一键发布 API 配置（密钥系统级加密存储）
+            一键发布到哪里（密钥系统级加密存储）
           </h2>
         </div>
         <button
@@ -35,9 +35,14 @@ export function ConnectorSelector({
       </div>
 
       {/* Connector Selector Pills */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {(
           [
+            {
+              id: 'fanqie',
+              title: '番茄小说',
+              desc: '用扫码登录的番茄作家账号自动填稿、检测并提交，不用填密钥',
+            },
             {
               id: 'webhook',
               title: '通用 Webhook / REST',

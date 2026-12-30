@@ -2,7 +2,6 @@ import type {
   AiDetectionReport,
   ApplyProjectProposalRequest,
   AppSettings,
-  ChapterAiSummary,
   ChapterGenerateRequest,
   ChapterGenerateResponse,
   ChapterItem,
@@ -21,6 +20,7 @@ import type {
   CreatorPortalAuthStatus,
   CustomWriterSkill,
   DeAiOptions,
+  ChapterPolishResult,
   DeAiResult,
   DeconstructRequest,
   DeconstructedBook,
@@ -88,6 +88,7 @@ export const IPC_CHANNELS = {
   STORY_LEDGER_SAVE: 'writer:saveStoryLedger',
   WRITER_GENERATE: 'writer:generate',
   WRITER_PROGRESS: 'writer:progress',
+  WRITER_STOP: 'writer:stop',
   WRITER_PLAN_SCENE_BEATS: 'writer:planSceneBeats',
   WRITER_REVIEW_CHAPTER: 'writer:reviewChapter',
   WRITER_REVISE_CHAPTER: 'writer:reviseChapter',
@@ -95,7 +96,6 @@ export const IPC_CHANNELS = {
   WRITER_LAUNCH_FROM_BLUEPRINT: 'writer:launchFromBlueprint',
   WRITER_RESET_PROJECT_MEMORY: 'writer:resetProjectMemory',
   WRITER_GENERATE_NEXT_OUTLINE: 'writer:generateNextOutline',
-  WRITER_SCAN_BOOK_AI: 'writer:scanBookAi',
   TITLE_CHECK_UNIQUENESS: 'title:checkUniqueness',
   TITLE_REPLACE_DUPLICATE: 'title:replaceDuplicate',
   FANQIE_FETCH_RANKING: 'fanqie:fetchRanking',
@@ -112,6 +112,8 @@ export const IPC_CHANNELS = {
   FUSION_CLEAR_HISTORY: 'fusion:clearHistory',
   DEAI_DETECT: 'deai:detect',
   DEAI_REWRITE: 'deai:rewrite',
+  DEAI_POLISH_CHAPTER: 'deai:polishChapter',
+  DEAI_SWAP_POLISHED: 'deai:swapPolished',
   SETTINGS_SAVE: 'settings:save',
   SETTINGS_TEST_LLM: 'settings:testLlm',
   LLM_LIST_MODELS: 'llm:listModels',
@@ -172,6 +174,7 @@ export interface DesktopApi {
   saveStoryLedger: (ledger: StoryLedger, projectId?: string) => Promise<Result<StoryLedger>>;
   generateChapterText: (req: ChapterGenerateRequest) => Promise<Result<ChapterGenerateResponse>>;
   onWriterProgress: (listener: (event: WriterProgressEvent) => void) => () => void;
+  stopWriting: () => Promise<Result<void>>;
   planChapterSceneBeats: (req: PlanSceneBeatsRequest) => Promise<Result<PlanSceneBeatsResponse>>;
   reviewChapter: (req: ChapterReviewRequest) => Promise<Result<ChapterReviewReport>>;
   reviseChapterByReview: (req: ChapterReviseRequest) => Promise<Result<ChapterReviseResponse>>;
@@ -181,7 +184,6 @@ export interface DesktopApi {
   generateNextChapterOutline: (
     req: NextChapterOutlineRequest,
   ) => Promise<Result<NextChapterOutlineResponse>>;
-  scanBookAiHealth: (customCliches?: string[]) => Promise<Result<ChapterAiSummary[]>>;
   checkTitlesUniqueness: (
     titles: string[],
     forceRefresh?: boolean,
@@ -204,8 +206,13 @@ export interface DesktopApi {
   generateFusion: (req: FusionRequest) => Promise<Result<FusionBlueprint>>;
   removeFusionBlueprint: (id: string) => Promise<Result<FusionBlueprint[]>>;
   clearFusionHistory: () => Promise<Result<FusionBlueprint[]>>;
-  detectAiFlavor: (text: string, customCliches?: string[]) => Promise<Result<AiDetectionReport>>;
+  /** 传了 chapterId 且正文没变时，分数顺手存到那一章 */
+  detectAiFlavor: (text: string, customCliches?: string[], chapterId?: string) => Promise<Result<AiDetectionReport>>;
   rewriteDeAi: (text: string, options: DeAiOptions) => Promise<Result<DeAiResult>>;
+  /** 一键精修一章，改好直接存回，原文留在 otherVersion */
+  polishChapter: (projectId: string, chapterId: string) => Promise<Result<ChapterPolishResult>>;
+  /** 在精修版和原文之间换 */
+  swapPolishedChapter: (projectId: string, chapterId: string) => Promise<Result<ChapterItem>>;
   saveSettings: (settings: AppSettings) => Promise<Result<AppSettings>>;
   testLlmConnection: (settings: AppSettings) => Promise<Result<{ latencyMs: number; model: string; preview: string }>>;
   listLlmModels: (settings: AppSettings) => Promise<Result<ProviderModelList>>;

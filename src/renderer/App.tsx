@@ -15,6 +15,7 @@ import { ToastStack } from './app/ToastStack';
 import { WorkspaceErrorScreen, WorkspaceLoadingScreen } from './app/WorkspaceStatusScreens';
 import { useAppSession } from './app/useAppSession';
 import { useAppearance } from './app/useAppearance';
+import { useBatchPolish } from './app/useBatchPolish';
 import { useDeAiBridge } from './app/useDeAiBridge';
 import { useExportProject } from './app/useExportProject';
 import { useInlineTitleEdit } from './app/useInlineTitleEdit';
@@ -85,12 +86,13 @@ export function App(): ReactElement {
     handleCommitInlineTitle,
     handleInlineTitleKeyDown,
   } = useInlineTitleEdit(api, session, notify, handleProjectUpdated);
-  const { handleSendChapterToDeAi, handleWriteBackToChapter, handleSendToDeAi } = useDeAiBridge(
+  const { handleSendChapterToDeAi, handleWriteBackToChapter, handleChapterScored, handleSendToDeAi } = useDeAiBridge(
     api,
     session,
     notify,
     handleChaptersSaved,
   );
+  const polish = useBatchPolish(api, session, notify);
   const { currentThemeId, currentAccentId, handleQuickAppearanceChange } = useAppearance(
     api,
     session,
@@ -118,8 +120,9 @@ export function App(): ReactElement {
       : activeAccentPreset.hex;
 
   const hasLlmConfigured = isLlmReady(workspace.settings);
-  const navItems = buildNavItems(workspace, writerBgStatus, videoBgStatus);
+  const navItems = buildNavItems(workspace, writerBgStatus, videoBgStatus, polish.running ? `精修中 · ${polish.done}/${polish.total} 章` : null);
   const actions: TabActions = {
+    polish,
     handleProjectUpdated,
     applyNewWorkspaceSnapshot,
     handleApplyProjectTitle,
@@ -140,7 +143,7 @@ export function App(): ReactElement {
     handleSendChapterToDeAi,
     handleDramaEpisodesUpdated,
     handleSettingsSaved,
-    handleWriteBackToChapter,
+    handleWriteBackToChapter, handleChapterScored,
     handleQuickAppearanceChange,
   };
 

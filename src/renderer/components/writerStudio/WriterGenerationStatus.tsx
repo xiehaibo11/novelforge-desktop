@@ -1,11 +1,16 @@
 import type { ReactElement } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
+import { openFactDoubts } from '@shared/factDoubts';
 import { ChapterReviewPanel } from './ChapterReviewPanel';
+import { FactDoubtsNote } from './FactDoubtsNote';
 import type { WriterStudioAll } from './writerStudioTypes';
 
-export type WriterGenerationStatusProps = Pick<WriterStudioAll, 'writerProgress' | 'revisingChapter' | 'reviewReport' | 'setReviewReport' | 'generatingMode' | 'genElapsedSec' | 'genWarning' | 'handleReviseByReview'>;
+export type WriterGenerationStatusProps = Pick<WriterStudioAll, 'writerProgress' | 'chapters' | 'activeChapter' | 'handleSwitchChapter' | 'revisingChapter' | 'reviewReport' | 'setReviewReport' | 'generatingMode' | 'genElapsedSec' | 'genWarning' | 'handleReviseByReview' | 'handleDismissFactDoubts'>;
 
-export function WriterGenerationStatus({ writerProgress, revisingChapter, reviewReport, setReviewReport, generatingMode, genElapsedSec, genWarning, handleReviseByReview }: WriterGenerationStatusProps): ReactElement {
+export function WriterGenerationStatus({ writerProgress, chapters, activeChapter, handleSwitchChapter, revisingChapter, reviewReport, setReviewReport, generatingMode, genElapsedSec, genWarning, handleReviseByReview, handleDismissFactDoubts }: WriterGenerationStatusProps): ReactElement {
+  const writing = chapters.find((ch) => ch.id === writerProgress?.chapterId);
+  const elsewhere = writing && writing.id !== activeChapter?.id ? writing : null;
+  const doubts = activeChapter && writing?.id !== activeChapter.id ? openFactDoubts(activeChapter) : [];
   return (
     <>
       {writerProgress && generatingMode !== null && (
@@ -14,9 +19,15 @@ export function WriterGenerationStatus({ writerProgress, revisingChapter, review
             <span className="inline-flex items-center gap-2 font-semibold text-cyber">
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
               <span>
+                {elsewhere && `正在写第 ${elsewhere.chapterNo} 章 `}
                 [{writerProgress.stageIndex}/{writerProgress.totalStages}]{' '}
                 {writerProgress.stageTitle}
               </span>
+              {elsewhere && (
+                <button type="button" onClick={() => void handleSwitchChapter(elsewhere.id)} className="underline shrink-0 hover:text-slate-100">
+                  去看这一章
+                </button>
+              )}
             </span>
             <span className="font-mono tabular-nums text-slate-200 font-semibold flex items-center gap-2">
               <span className="text-[11px] text-cyber/90">已耗时 {genElapsedSec}s</span>
@@ -52,6 +63,8 @@ export function WriterGenerationStatus({ writerProgress, revisingChapter, review
           <span>{genWarning}</span>
         </div>
       )}
+
+      {doubts.length > 0 && <FactDoubtsNote doubts={doubts} onDismiss={() => void handleDismissFactDoubts()} />}
 
       {reviewReport && (
         <div className="shrink-0">

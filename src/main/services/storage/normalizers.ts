@@ -1,3 +1,5 @@
+import { pickOtherVersion } from '../../../shared/chapterPolish';
+import { parseFactDoubts } from '../../../shared/factDoubts';
 import type {
   ChapterItem,
   CharacterCard,
@@ -143,6 +145,9 @@ export function normalizeChapterItem(raw: unknown, fallbackNo: number): ChapterI
     outlinePayoff: typeof raw.outlinePayoff === 'string' ? raw.outlinePayoff : '',
     memeLine: typeof raw.memeLine === 'string' ? raw.memeLine : '',
     ...(normalizeSceneBeatList(raw.sceneBeats) ? { sceneBeats: normalizeSceneBeatList(raw.sceneBeats) } : {}),
+    ...(Array.isArray(raw.skillIds) && raw.skillIds.length > 0
+      ? { skillIds: raw.skillIds.filter((id: unknown): id is string => typeof id === 'string') }
+      : {}),
     ...(typeof raw.chapterSummary === 'string' && raw.chapterSummary.trim().length > 0
       ? { chapterSummary: raw.chapterSummary.trim().slice(0, 260) }
       : {}),
@@ -162,6 +167,8 @@ export function normalizeChapterItem(raw: unknown, fallbackNo: number): ChapterI
     ...(typeof raw.aiScore === 'number' && Number.isFinite(raw.aiScore)
       ? { aiScore: Math.min(100, Math.max(0, Math.round(raw.aiScore))) }
       : {}),
+    ...(parseFactDoubts(raw.factDoubts).length > 0 ? { factDoubts: parseFactDoubts(raw.factDoubts) } : {}),
+    ...pickOtherVersion(raw),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
 }

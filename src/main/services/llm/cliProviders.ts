@@ -12,6 +12,12 @@ function isExplicitModel(model: string): boolean {
   return model.length > 0 && model !== 'auto' && model !== 'default';
 }
 
+/** 时限设得比这还短，说明作者要的是快速失败，超时不重试 */
+const MIN_RETRY_TIMEOUT_MS = 30000;
+
+/** 旧版命令行没有 --effort；碰到过一次就不再带，也不再靠它重试 */
+let effortSupported = true;
+
 export async function callClaudeCodeCli(
   config: LlmConfig,
   messages: ChatMessage[],
@@ -48,6 +54,9 @@ export async function callClaudeCodeCli(
   if (explicitModel) {
     args.push('--model', model);
   }
+  if (config.cliEffort && effortSupported) {
+    args.push('--effort', config.cliEffort);
+  }
   if (systemText.length > 0) {
     args.push('--system-prompt', systemText);
   }
@@ -61,11 +70,19 @@ export async function callClaudeCodeCli(
   });
 
   if (result.timedOut) {
+    // 多半是想得太久：降到低深度再试一次。已经吐出正文的不重来，免得接成两份
+    if (effortSupported && config.cliEffort !== 'low' && result.stdout.length === 0 && timeoutMs >= MIN_RETRY_TIMEOUT_MS) {
+      return callClaudeCodeCli({ ...config, cliEffort: 'low' }, messages, maxTokens, options);
+    }
     throw new Error(`Claude Code 会员调用超时（超过 ${formatTimeoutSeconds(timeoutMs)}）`);
   }
   if (result.code !== 0) {
     if (explicitModel && /issue with the selected model/i.test(`${result.stdout}\n${result.stderr}`)) {
       return callClaudeCodeCli({ ...config, model: 'default' }, messages, maxTokens, options);
+    }
+    if (args.includes('--effort') && /unknown option.*--effort/i.test(result.stderr)) {
+      effortSupported = false;
+      return callClaudeCodeCli(config, messages, maxTokens, options);
     }
     const detail = (result.stderr || result.stdout).trim().slice(0, 240);
     if (/not logged in|login|auth/i.test(detail)) {

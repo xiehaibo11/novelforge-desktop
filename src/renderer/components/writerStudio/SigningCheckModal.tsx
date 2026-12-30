@@ -42,7 +42,7 @@ const LIANZAI_RULES: readonly string[] = [
   '编辑看：题材、节奏、人设、开篇、代入感、主线，以及有没有低俗、语句不通、故事性弱、侵权。签约后写到 8 万字可开启推荐。',
 ];
 
-/** 签约前体检：基础检查本地即时算，AI 味复用发布中心的质检（按已保存的章节） */
+/** 签约前体检：基础检查本地即时算，AI 味看章节上存的 AI 检测分 */
 export function SigningCheckModal({ api, chapters, mode, onModeChange, progress, onOpenCreatorPortal, onClose }: SigningCheckModalProps): ReactElement {
   const basics = useMemo(() => checkSigningBasics(chapters, progress.totalWords, mode), [chapters, progress.totalWords, mode]);
   const thresholds = SIGNING_MODES[mode].thresholds;
@@ -62,15 +62,18 @@ export function SigningCheckModal({ api, chapters, mode, onModeChange, progress,
           return;
         }
         const flagged = res.data.filter((r) => r.issues.some((i) => i.startsWith('AI 味')));
+        const untested = res.data.filter((r) => r.wordCount > 0 && r.aiScore === undefined).length;
         setAiCheck({
           status: 'done',
           item: {
             id: 'ai',
             label: 'AI 味不超标',
-            status: flagged.length === 0 ? 'pass' : 'warn',
+            status: flagged.length === 0 && untested === 0 ? 'pass' : 'warn',
             detail:
               flagged.length === 0
-                ? '每章 AI 味评分都在发布中心设定的阈值内'
+                ? untested === 0
+                  ? '每章 AI 味评分都在发布中心设定的阈值内'
+                  : `还有 ${untested} 章没检测，去「去AI味与检测」点「全书章节 AI 体检」`
                 : `${flagged.slice(0, 6).map((r) => `第${r.chapterNo}章（${r.aiScore}分）`).join('、')} 偏高，建议先用「去AI味精修」`,
           },
         });

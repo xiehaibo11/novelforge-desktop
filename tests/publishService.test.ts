@@ -2,9 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_PUBLISH_CONFIG, DEFAULT_SETTINGS } from '@shared/constants';
-import type { ChapterItem, LlmConfig } from '@shared/types';
-import { DeAiService } from '../src/main/services/deAiService';
+import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
+import type { ChapterItem } from '@shared/types';
 import {
   PublishService,
   chapterTextToHtml,
@@ -19,10 +18,6 @@ vi.mock('electron', () => ({
 }));
 
 import { isAllowedCreatorPortalUrl } from '../src/main/services/creatorPortalService';
-
-function createUnconfiguredLlm(): LlmConfig {
-  return { ...DEFAULT_SETTINGS.llm, apiKey: '' };
-}
 
 function createFakeCipher(): SecretCipher {
   return {
@@ -171,8 +166,7 @@ describe('PublishService, Serialization Storage & CreatorPortal Allowlist', () =
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'novelforge-pub-flow-'));
     tempDirs.push(tmpDir);
     const storage = new StorageService(tmpDir, createFakeCipher());
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const publishService = new PublishService(storage, deAi);
+    const publishService = new PublishService(storage);
 
     const ch1 = buildLongChapter('ch-pub-1', 1, '第1章：开局连载测试');
     await storage.saveChapters([ch1]);
@@ -182,6 +176,11 @@ describe('PublishService, Serialization Storage & CreatorPortal Allowlist', () =
     expect(quality).toHaveLength(1);
     expect(quality[0].passed).toBe(true);
     expect(quality[0].wordCount).toBeGreaterThan(2000);
+    // 没用 AI 检测过：不拦发布，也不编一个分数；检测过且超标才拦
+    expect(quality[0].aiScore).toBeUndefined();
+    await storage.saveChapters([{ ...ch1, aiScore: 80 }]);
+    expect((await publishService.checkChaptersQuality([ch1.id]))[0]).toMatchObject({ passed: false, aiScore: 80 });
+    await storage.saveChapters([ch1]);
 
     // 2. Webhook publish
     const defaults = await storage.getSettings();

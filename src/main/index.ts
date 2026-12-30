@@ -12,6 +12,7 @@ import { FanqieService } from './services/fanqieService';
 import { FusionService } from './services/fusionService';
 import { renderHtmlToPngBuffer } from './services/offscreenPngRenderer';
 import { ProjectAgentService } from './services/projectAgentService';
+import { openFanqieWindow } from './services/publish/fanqieWindow';
 import { PublishService } from './services/publishService';
 import { ReaderViewService } from './services/readerViewService';
 import { StorageService } from './services/storageService';
@@ -63,8 +64,8 @@ void app.whenReady().then(async () => {
   });
   const fusion = new FusionService(async () => (await storage.getSettings()).llm);
   const deAi = new DeAiService(async () => (await storage.getSettings()).llm);
-  const writer = new WriterService(async () => (await storage.getSettings()).llm, deAi);
-  const publish = new PublishService(storage, deAi);
+  const writer = new WriterService(async () => (await storage.getSettings()).llm);
+  const publish = new PublishService(storage, openFanqieWindow);
   const videoDrama = new VideoDramaService({
     storage,
     getLlmConfig: async () => (await storage.getSettings()).llm,
@@ -107,9 +108,10 @@ void app.whenReady().then(async () => {
   mainWindow = createMainWindow(windowEnv, handleMainWindowClosed, appIcon, initialBg);
 
   app.on('activate', () => {
-    if (!isSmokeTest && BrowserWindow.getAllWindows().length === 0) {
+    // 番茄发布窗口可能还开着，所以看主窗口在不在，不数窗口
+    if (!isSmokeTest && !mainWindow) {
       void storage.getSettings().then((latestSettings) => {
-        if (BrowserWindow.getAllWindows().length === 0) {
+        if (!mainWindow) {
           mainWindow = createMainWindow(
             windowEnv,
             handleMainWindowClosed,

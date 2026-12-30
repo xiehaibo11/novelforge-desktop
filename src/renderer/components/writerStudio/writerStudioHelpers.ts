@@ -1,4 +1,4 @@
-import type { CharacterCard, ChapterItem, DraftOutline, ForeshadowItem, NextChapterOutlineRequest, NovelProject, StoryLedger } from '@shared/types';
+import type { CharacterCard, ChapterItem, DraftOutline, ForeshadowItem, NextChapterOutlineRequest, NovelProject, StoryLedger, WriterProgressEvent } from '@shared/types';
 import { formatChapterTitle, isPlaceholderChapterTitle, PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
 import { ROLE_LABELS, STATUS_META } from './constants';
 
@@ -85,6 +85,16 @@ export function compileBookMarkdown(
     ...chLines,
     '',
   ].join('\n');
+}
+
+/** AI 写作途中编辑器该显示的正文：续写时接在原文后面 */
+export function liveChapterText(progress: WriterProgressEvent, baseText: string): string {
+  return progress.mode === 'continue' && baseText.trim() ? `${baseText.trimEnd()}\n\n${progress.partialText}` : progress.partialText;
+}
+
+/** 只替换这一章，其余章节保持最新 */
+export function replaceWith(updated: ChapterItem): (latest: ChapterItem[]) => ChapterItem[] {
+  return (latest) => latest.map((ch) => (ch.id === updated.id ? updated : ch));
 }
 
 /** 待规划的空白章：标题是占位，四幕开写前会先按前文规划标题与细纲 */

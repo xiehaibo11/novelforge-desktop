@@ -1,4 +1,5 @@
 // 写作生成结果回写章节的纯函数：续写拼接、分场剧本优先级、大纲转草稿与标题兜底。
+import { factDoubtsAfterWriting } from '../../../shared/factDoubts';
 import type { ChapterGenerateRequest, ChapterGenerateResponse, ChapterItem } from '../../../shared/types';
 
 export function buildGeneratedChapterPatch(
@@ -25,6 +26,8 @@ export function buildGeneratedChapterPatch(
     content: nextContent,
     status: prevCh.status === 'outline' ? ('draft' as const) : prevCh.status,
     ...(nextBeats && nextBeats.length > 0 ? { sceneBeats: nextBeats } : {}),
+    ...(result.skillIds ? { skillIds: result.skillIds } : {}),
+    factDoubts: factDoubtsAfterWriting(req.mode, prevCh, result.factDoubts),
     updatedAt: new Date().toISOString(),
   };
 }

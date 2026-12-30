@@ -6,8 +6,8 @@ import type {
   CreatorPortalAuthStatus,
   ReaderBounds,
 } from '../../shared/types';
-import { CREATOR_PORTAL_PARTITION, CREATOR_USER_AGENT, isAllowedCreatorPortalUrl, matchesDomainList } from './publish/creatorPortalAllowlist';
-import { isAbortError, toClampedBounds } from './publish/creatorPortalHelpers';
+import { CREATOR_PORTAL_PARTITION, CREATOR_USER_AGENT, guardPortalNavigation, isAllowedCreatorPortalUrl, matchesDomainList } from './publish/creatorPortalAllowlist';
+import { fitPortalZoom, isAbortError, toClampedBounds } from './publish/creatorPortalHelpers';
 
 export { CREATOR_PORTAL_PARTITION, isAllowedCreatorPortalUrl } from './publish/creatorPortalAllowlist';
 
@@ -53,15 +53,7 @@ export class CreatorPortalService {
       return { action: 'deny' };
     });
 
-    // 重定向与 iframe 内导航同样要过白名单，否则可被 30x 或子框架绕过
-    const guardNavigation = (event: Electron.Event, targetUrl: string): void => {
-      if (!isAllowedCreatorPortalUrl(this.activePlatform, targetUrl)) {
-        event.preventDefault();
-      }
-    };
-    view.webContents.on('will-navigate', (event, targetUrl) => guardNavigation(event, targetUrl));
-    view.webContents.on('will-redirect', (event, targetUrl) => guardNavigation(event, targetUrl));
-    view.webContents.on('will-frame-navigate', (event) => guardNavigation(event, event.url));
+    guardPortalNavigation(view.webContents, () => this.activePlatform);
 
     view.webContents.on('did-finish-load', () => {
       try {
@@ -72,6 +64,8 @@ export class CreatorPortalService {
     });
 
     view.webContents.on('did-navigate', () => {
+      // 缩放按域名记，跳到别的域名会变回 100%，每次跳转后重设
+      view.webContents.setZoomFactor(fitPortalZoom(view.getBounds().width));
       try {
         session.fromPartition(CREATOR_PORTAL_PARTITION).flushStorageData();
       } catch {
@@ -122,7 +116,7 @@ export class CreatorPortalService {
 
     this.activePlatform = platform;
     const view = this.ensureView(win);
-    view.setBounds(toClampedBounds(win, bounds));
+    this.place(view, win, bounds);
 
     const seq = this.loadSeq + 1;
     this.loadSeq = seq;
@@ -151,7 +145,13 @@ export class CreatorPortalService {
     if (this.hostWindow !== win) {
       return;
     }
-    this.view.setBounds(toClampedBounds(win, bounds));
+    this.place(this.view, win, bounds);
+  }
+
+  private place(view: WebContentsView, win: BrowserWindow, bounds: ReaderBounds): void {
+    const rect = toClampedBounds(win, bounds);
+    view.setBounds(rect);
+    view.webContents.setZoomFactor(fitPortalZoom(rect.width));
   }
 
   public reload(): void {

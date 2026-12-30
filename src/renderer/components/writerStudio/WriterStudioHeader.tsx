@@ -3,9 +3,9 @@ import { BookOpen, Download, GitMerge, Loader2, Maximize2, Minimize2, Trash2 } f
 import type { WriterStudioAll } from './writerStudioTypes';
 import { SigningProgressChip } from './SigningProgressChip';
 
-export type WriterStudioHeaderProps = Pick<WriterStudioAll, 'api' | 'project' | 'onOpenCreatorPortal' | 'chapters' | 'fusionHistory' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'setShowLaunchModal' | 'setLaunchModalInitialMode' | 'savingChapter' | 'generatingMode' | 'exportingType' | 'confirmingResetMemory' | 'resettingMemory' | 'hasResidualMemory' | 'totalBookWords' | 'openForeshadowCount' | 'handleImportFromBlueprint' | 'handleExportBook' | 'handleTriggerResetMemory'>;
+export type WriterStudioHeaderProps = Pick<WriterStudioAll, 'api' | 'project' | 'onOpenCreatorPortal' | 'chapters' | 'fusionHistory' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'setShowLaunchModal' | 'setLaunchModalInitialMode' | 'savingChapter' | 'isWriting' | 'exportingType' | 'confirmingResetMemory' | 'resettingMemory' | 'hasResidualMemory' | 'totalBookWords' | 'openForeshadowCount' | 'handleImportFromBlueprint' | 'handleExportBook' | 'handleTriggerResetMemory'>;
 
-export function WriterStudioHeader({ api, project, onOpenCreatorPortal, chapters, fusionHistory, onLaunchFromBlueprint, onResetProjectMemory, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, setShowLaunchModal, setLaunchModalInitialMode, savingChapter, generatingMode, exportingType, confirmingResetMemory, resettingMemory, hasResidualMemory, totalBookWords, openForeshadowCount, handleImportFromBlueprint, handleExportBook, handleTriggerResetMemory }: WriterStudioHeaderProps): ReactElement {
+export function WriterStudioHeader({ api, project, onOpenCreatorPortal, chapters, fusionHistory, onLaunchFromBlueprint, onResetProjectMemory, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, setShowLaunchModal, setLaunchModalInitialMode, savingChapter, isWriting, exportingType, confirmingResetMemory, resettingMemory, hasResidualMemory, totalBookWords, openForeshadowCount, handleImportFromBlueprint, handleExportBook, handleTriggerResetMemory }: WriterStudioHeaderProps): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
       <div className="min-w-0">
@@ -77,7 +77,7 @@ export function WriterStudioHeader({ api, project, onOpenCreatorPortal, chapters
           <button
             type="button"
             onClick={() => void handleTriggerResetMemory(false)}
-            disabled={resettingMemory || generatingMode !== null}
+            disabled={resettingMemory || isWriting}
             title="一键彻底清空本书的旧正文、角色卡、伏笔、记忆账本、旧设定与短剧缓存"
             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors disabled:opacity-45 ${
               confirmingResetMemory

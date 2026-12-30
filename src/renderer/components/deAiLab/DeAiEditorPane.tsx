@@ -8,7 +8,6 @@ export interface DeAiEditorPaneProps {
   readonly onEditorTextChange: (text: string) => void;
   readonly charCount: number;
   readonly sentenceEstimate: number;
-  readonly mode: 'local' | 'llm';
   readonly hasLlmConfigured: boolean;
   readonly syncingDraft: boolean;
   readonly exporting: boolean;
@@ -21,7 +20,6 @@ export function DeAiEditorPane({
   onEditorTextChange,
   charCount,
   sentenceEstimate,
-  mode,
   hasLlmConfigured,
   syncingDraft,
   exporting,
@@ -59,9 +57,9 @@ export function DeAiEditorPane({
 
           <div className="px-4 py-3 border-t border-border/80 bg-panel/40 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-slate-500">
-              {mode === 'llm' && !hasLlmConfigured
-                ? '未配置 LLM 密钥，将自动使用本地规则引擎'
-                : '默认预载高 AI 味示例草稿，可直接一键体验'}
+              {hasLlmConfigured
+                ? '检测和改写都由 AI 完成，一章约 1 分钟'
+                : '还没连接大模型，请先到「设置」里连接'}
             </span>
             <div className="flex items-center gap-2">
               <button

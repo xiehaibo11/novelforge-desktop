@@ -48,6 +48,7 @@ export function usePublishFormState(options: PublishCenterViewProps): PublishFor
     settings.publishing?.defaultMode ?? 'publish',
   );
   const [bypassGate, setBypassGate] = useState<boolean>(false);
+  const [usedAi, setUsedAi] = useState<boolean>(true);
   const [publishingBatch, setPublishingBatch] = useState<boolean>(false);
   const [lastPublishResults, setLastPublishResults] = useState<PublishChapterItemResult[]>([]);
   const [exportingBundle, setExportingBundle] = useState<string | null>(null);
@@ -113,6 +114,8 @@ export function usePublishFormState(options: PublishCenterViewProps): PublishFor
     setPublishMode,
     bypassGate,
     setBypassGate,
+    usedAi,
+    setUsedAi,
     publishingBatch,
     setPublishingBatch,
     lastPublishResults,

@@ -30,6 +30,8 @@ export interface PublishChapterRequest {
   readonly mode: PublishActionMode;
   readonly scheduledAt?: string;
   readonly bypassQualityGate?: boolean;
+  /** 番茄发布设置里的「是否使用AI」，不传按「是」申报 */
+  readonly usedAi?: boolean;
 }
 
 export interface ChapterQualityGateResult {
@@ -37,7 +39,8 @@ export interface ChapterQualityGateResult {
   readonly chapterNo: number;
   readonly title: string;
   readonly wordCount: number;
-  readonly aiScore: number;
+  /** AI 检测的分数；这一章还没检测过就没有 */
+  readonly aiScore?: number;
   readonly passed: boolean;
   readonly issues: readonly string[];
 }

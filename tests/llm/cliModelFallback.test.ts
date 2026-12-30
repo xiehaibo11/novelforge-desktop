@@ -48,4 +48,33 @@ describe('会员命令行的型号停用或未开放', () => {
     expect(await callClaudeCodeCli(configOf('claude-code', 'claude-old'), say)).toBe('正文');
     expect(modelArgs('--model')).toEqual(['claude-old', '默认']);
   });
+
+  it('Claude 想太久超时：降到低深度再试一次；已经低了、已有正文或时限很短就直接报错', async () => {
+    const timedOut = { code: null, stdout: '', stderr: '', timedOut: true };
+    const claude = configOf('claude-code', 'opus');
+    vi.mocked(runCliProcess).mockResolvedValueOnce(timedOut).mockResolvedValueOnce({ code: 0, stdout: '细纲', stderr: '', timedOut: false });
+    expect(await callClaudeCodeCli(claude, say)).toBe('细纲');
+    expect(modelArgs('--effort')).toEqual(['默认', 'low']);
+
+    vi.mocked(runCliProcess).mockReset().mockResolvedValue(timedOut);
+    await expect(callClaudeCodeCli({ ...claude, cliEffort: 'medium' }, say)).rejects.toThrow('超时');
+    expect(modelArgs('--effort')).toEqual(['medium', 'low']);
+    await expect(callClaudeCodeCli({ ...claude, timeoutMs: 2000 }, say)).rejects.toThrow('超时');
+    expect(runCliProcess).toHaveBeenCalledTimes(3);
+
+    vi.mocked(runCliProcess).mockReset().mockResolvedValue({ ...timedOut, stdout: '写了一半' });
+    await expect(callClaudeCodeCli(claude, say)).rejects.toThrow('超时');
+    expect(runCliProcess).toHaveBeenCalledTimes(1);
+  });
+
+  it('Claude 按需带上低思考深度；命令行太旧不认识这个参数时去掉重试', async () => {
+    vi.mocked(runCliProcess).mockImplementation(async (_bin, args) =>
+      args.includes('--effort')
+        ? { code: 1, stdout: '', stderr: "error: unknown option '--effort'", timedOut: false }
+        : { code: 0, stdout: '正文', stderr: '', timedOut: false });
+    expect(await callClaudeCodeCli({ ...configOf('claude-code', 'opus'), cliEffort: 'low' }, say)).toBe('正文');
+    expect(await callClaudeCodeCli({ ...configOf('claude-code', 'opus'), cliEffort: 'low' }, say)).toBe('正文');
+    // 试出来不认识之后就不再带
+    expect(modelArgs('--effort')).toEqual(['low', '默认', '默认']);
+  });
 });

@@ -1,6 +1,5 @@
 import type { ChapterItem, ChapterQualityGateResult, PublishApiConfig } from '../../../shared/types';
 import { cleanChapterForPublish } from '../../../shared/textFormat';
-import type { DeAiService } from '../deAiService';
 import { getPublishConfig } from './publishContext';
 import type { PublishContext } from './publishContext';
 import { countNonWsChars } from './publishFormat';
@@ -9,15 +8,12 @@ import { countNonWsChars } from './publishFormat';
 export function evaluateChapterQuality(
   ch: ChapterItem,
   config: PublishApiConfig,
-  deAi: DeAiService,
 ): ChapterQualityGateResult {
   const cleaned = cleanChapterForPublish(ch.content, {
     autoCleanFormat: config.autoCleanFormat,
     indentParagraphs: false,
   });
   const wordCount = countNonWsChars(cleaned);
-  const report = wordCount > 0 ? deAi.detectAiFlavor(cleaned) : null;
-  const aiScore = report ? report.overallScore : 0;
   const issues: string[] = [];
 
   if (wordCount === 0) {
@@ -25,8 +21,9 @@ export function evaluateChapterQuality(
   } else if (config.minWordCountGate > 0 && wordCount < config.minWordCountGate) {
     issues.push(`字数不足（当前 ${wordCount} 字 < 门禁 ${config.minWordCountGate} 字）`);
   }
-  if (wordCount > 0 && aiScore > config.maxAiScoreGate) {
-    issues.push(`AI 味评分偏高（${aiScore} 分 > 阈值 ${config.maxAiScoreGate} 分，建议先精修）`);
+  // 只认 AI 检测存下的分数；没检测过的不拦
+  if (wordCount > 0 && ch.aiScore !== undefined && ch.aiScore > config.maxAiScoreGate) {
+    issues.push(`AI 味评分偏高（${ch.aiScore} 分 > 阈值 ${config.maxAiScoreGate} 分，建议先精修）`);
   }
   if (!ch.title.trim() || /待拟标题/.test(ch.title)) {
     issues.push('章节标题尚未正式拟定');
@@ -37,7 +34,7 @@ export function evaluateChapterQuality(
     chapterNo: ch.chapterNo,
     title: ch.title,
     wordCount,
-    aiScore,
+    ...(ch.aiScore !== undefined ? { aiScore: ch.aiScore } : {}),
     passed: issues.length === 0,
     issues,
   };
@@ -54,5 +51,5 @@ export async function checkChaptersQuality(
   const idSet = new Set(chapterIds);
   const targets = chapterIds.length > 0 ? chapters.filter((c) => idSet.has(c.id)) : chapters;
 
-  return targets.map((ch) => evaluateChapterQuality(ch, config, ctx.deAi));
+  return targets.map((ch) => evaluateChapterQuality(ch, config));
 }

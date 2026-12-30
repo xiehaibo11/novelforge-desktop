@@ -19,24 +19,35 @@ export function createConfiguredLlm(): LlmConfig {
   };
 }
 
-export const HUMAN_WEB_NOVEL_SAMPLE = `大殿里静得连根针掉地上都听得见。
-林默揉着发酸的后颈爬起身，拍掉裤腿上的灰，乐了。
-“掌门，先别急着拍桌子。”他顺手挠了挠乱糟糟的头发，抬手指着头顶直冒黑烟的剑阵，“这玩意儿是我上周三凌晨两点赶稿随手糊弄的，里面压根没写退出条件。你再往里灌灵力，整座山头三分钟内就得炸上天。”
-玄霄子胡子气得直翘，刚要指着鼻子开骂，头顶阵盘“滋啦”一声冒出大片蓝火花。
-全殿修士齐刷刷抬头。
-半空里飘出一行血红大字——【灵石余额不足，请尽快联系作者打补丁。】
-行吧，这草台班子修仙界，看来真得靠他亲手热更新了。`;
+export type AiStep = 'detect' | 'proofread' | 'rewrite' | 'recheck';
 
-/** 模拟 LLM 原样返回“待改写原文”的 fetch 桩，调用次数可通过返回值 mock.calls 读取 */
-export function createEchoRewriteFetch(): ReturnType<typeof vi.fn> {
-  return vi.fn(async (_url: string, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { messages: { content: string }[] };
-    const prompt = body.messages[body.messages.length - 1]?.content ?? '';
-    const marker = '待改写原文：\n';
-    const source = prompt.slice(prompt.indexOf(marker) + marker.length);
-    return new Response(JSON.stringify({ choices: [{ message: { content: source } }] }), {
+/** 假 AI：按提示词分清是检测、校改、改写还是复查，交给对应的函数作答；prompts 里记下每次收到的提示词 */
+export function stubAi(answers: Partial<Record<AiStep, (prompt: string) => string>>): { step: AiStep; prompt: string }[] {
+  const prompts: { step: AiStep; prompt: string }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { messages: { content: string }[] };
+    const prompt = body.messages.at(-1)?.content ?? '';
+    const step: AiStep = prompt.includes('要改的段落：') ? 'rewrite' : prompt.includes('这章刚去过 AI 味') ? 'recheck' : prompt.includes('找出发布前该改的句子') ? 'proofread' : 'detect';
+    prompts.push({ step, prompt });
+    const content = answers[step]?.(prompt) ?? verdict(20);
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
+  }));
+  return prompts;
+}
+
+export interface FakeIssue {
+  readonly n: number;
+  readonly score?: number;
+  readonly words?: readonly string[];
+}
+
+export function verdict(score: number, issues: readonly FakeIssue[] = [], extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    score, rhythm: 60, cliche: 30, preachy: 10, action: 70, colloquial: 65, flags: [],
+    issues: issues.map((i) => ({ score: 60, words: [], reason: '套话', fix: '换成具体动作', ...i })),
+    ...extra,
   });
 }

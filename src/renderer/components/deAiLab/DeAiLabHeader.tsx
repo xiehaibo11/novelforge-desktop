@@ -32,7 +32,7 @@ export function DeAiLabHeader({
             一键去 AI 味 & 小说检测实验室
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            六维网文特征量化检测、逐句热力图定位套话与说教，一键分档改写并呈现红绿 Diff 对照。
+            AI 逐句找出像 AI 写的地方，只改点名的段落，再和原文比一遍，没变好的自动留用原文。
           </p>
         </div>
 
@@ -55,7 +55,8 @@ export function DeAiLabHeader({
           <button
             type="button"
             onClick={() => void handleScanEntireBook()}
-            disabled={scanningBook || chapters.length === 0}
+            disabled={chapters.length === 0}
+            title="AI 逐章检测有正文的章节，分数会存到章节上；中途可以停"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50"
           >
             {scanningBook ? (
@@ -63,7 +64,7 @@ export function DeAiLabHeader({
             ) : (
               <ScanSearch className="w-3.5 h-3.5" />
             )}
-            全书章节 AI 体检
+            {scanningBook ? '停止体检' : '全书章节 AI 体检'}
           </button>
           <button
             type="button"

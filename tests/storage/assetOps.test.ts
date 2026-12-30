@@ -74,6 +74,21 @@ describe('章节与分集的项目归属（B9 / B11 / E2 / E8）', () => {
     expect(chapters.map((c) => c.content)).toEqual(['ONE', 'TWO']);
   });
 
+  it('正文改了，旧的 AI 味分数作废；同时存了新分数或只改标题的保留', async () => {
+    const storage = await newStorage();
+    const a = await storage.createProject({ title: '《书A》' });
+    const scored = (id: string, no: number): ChapterItem => ({ ...chapter(id, no, '旧正文'), aiScore: 40 });
+    await storage.saveChapters([scored('c1', 1), scored('c2', 2), scored('c3', 3), scored('c4', 4)], a.project.id);
+
+    await storage.updateChapter(a.project.id, 'c1', () => ({ content: '重写的正文' }));
+    const [c1, c2, c3, c4] = await storage.getActiveChapters(a.project.id);
+    const saved = await storage.saveChapters(
+      [c1, { ...c2, content: '手改的正文' }, { ...c3, content: '去味后的正文', aiScore: 20 }, { ...c4, title: '新标题' }],
+      a.project.id,
+    );
+    expect(saved.map((c) => c.aiScore)).toEqual([undefined, undefined, 20, 40]);
+  });
+
   it('B11：章节不存在时返回 null 且不写入', async () => {
     const storage = await newStorage();
     const a = await storage.createProject({ title: '《书A》' });

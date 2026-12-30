@@ -167,6 +167,7 @@ export function WriterBiblePane({
       {bibleTab === 'skills' ? (
         <WriterSkillTab
           chapterNo={activeChapter?.chapterNo ?? 1}
+          chapterSkillIds={activeChapter?.skillIds}
           project={project}
           skillSettings={skillSettings}
           savingSkills={savingWriterSkills}

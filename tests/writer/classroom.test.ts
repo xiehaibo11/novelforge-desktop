@@ -5,6 +5,7 @@ import { CLASSROOM_COURSES } from '@shared/writerSkills/courses';
 import { buildWriterSkillBlock } from '@shared/writerSkills/prompt';
 import { WriterService } from '../../src/main/services/writerService';
 import { FusionService } from '../../src/main/services/fusionService';
+import { stubAi, verdict } from '../deAi/fixtures';
 import { DeAiService } from '../../src/main/services/deAiService';
 import { createEmptyStoryLedger } from '../../src/main/services/writer/storyLedger';
 import { parseDeAiOptions } from '../../src/main/ipc/validators/deai';
@@ -64,7 +65,7 @@ describe('作家课堂目录与自动加载', () => {
 
 const config = async () => createConfiguredLlm();
 const deAi = new DeAiService(config);
-const writer = new WriterService(config, deAi);
+const writer = new WriterService(config);
 const project = { ...DEFAULT_PROJECT, styles: ['悬疑'] };
 const base = {
   project, characters: [], openForeshadows: [], useLlm: true,
@@ -120,13 +121,15 @@ describe('核对发给模型的实际请求，不访问外网', () => {
     await writer.reviewChapter(base);
     await writer.extractChapterLedger({ ...base, currentLedger: createEmptyStoryLedger() });
     const options = parseDeAiOptions({
-      mode: 'llm', intensity: 'light', preserveDialogue: true, styleTags: [], writerSkillIds: ['fq-voice-truth'],
+      intensity: 'light', preserveDialogue: true, styleTags: [], writerSkillIds: ['fq-voice-truth'],
     });
     if (!options) throw new Error('选项解析失败');
-    await deAi.rewriteDeAi(base.chapter.content, options);
+    const deAiPrompts = stubAi({ detect: () => verdict(70, [{ n: 1, score: 80 }]) });
+    await deAi.rewriteDeAi(base.chapter.content, options).catch(() => undefined);
+    const rewritePrompt = deAiPrompts.find((p) => p.step === 'rewrite')?.prompt;
     expect(prompts[0]).toContain(buildWriterSkillBlock(project, 'review', 4));
     expect(prompts[1]).toContain(buildWriterSkillBlock(project, 'ledger', 4));
-    expect(prompts[2]).toContain('生活细节与人物声音');
-    expect(prompts[2]).not.toContain('场景动作与情绪描写');
+    expect(rewritePrompt).toContain('生活细节与人物声音');
+    expect(rewritePrompt).not.toContain('场景动作与情绪描写');
   });
 });

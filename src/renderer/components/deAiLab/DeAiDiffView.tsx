@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { Loader2, Sparkles, Wand2 } from 'lucide-react';
 import type { DeAiResult } from '@shared/types';
+import { describeRewrite } from './deAiLabFormat';
+import { DiffLines } from './DiffLines';
 
 export interface DeAiDiffViewProps {
   readonly rewriteResult: DeAiResult | null;
@@ -23,7 +25,7 @@ export function DeAiDiffView({
                   {!rewriteResult ? (
                     <div className="py-12 text-center rounded-xl border border-dashed border-border bg-panel/30 space-y-3">
                       <p className="text-xs text-slate-400">
-                        当前仅执行了检测，尚未生成改写 Diff 对照。
+                        现在只做了检测，还没有改写。点下面的按钮，改完会在这里逐段对比。
                       </p>
                       <button
                         type="button"
@@ -37,17 +39,7 @@ export function DeAiDiffView({
                   ) : (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs text-slate-400">应用规则：</span>
-                          {rewriteResult.appliedRules.map((rule) => (
-                            <span
-                              key={rule}
-                              className="px-2 py-0.5 rounded-md text-[11px] bg-cyber/15 text-cyber border border-cyber/30"
-                            >
-                              {rule}
-                            </span>
-                          ))}
-                        </div>
+                        <p className="text-xs text-slate-300">{describeRewrite(rewriteResult)}</p>
 
                         <button
                           type="button"
@@ -64,49 +56,7 @@ export function DeAiDiffView({
                         </button>
                       </div>
 
-                      <div className="rounded-xl border border-border bg-canvas overflow-hidden max-h-[370px] overflow-y-auto divide-y divide-border/40 font-sans text-xs leading-6">
-                        {rewriteResult.diff.map((line, idx) => {
-                          if (line.type === 'removed') {
-                            return (
-                              <div
-                                key={`diff-${idx}`}
-                                className="flex items-start gap-2.5 px-3.5 py-2 bg-rose-500/10 text-rose-200 border-l-2 border-rose-500"
-                              >
-                                <span className="font-mono font-bold text-rose-400 select-none shrink-0">
-                                  -
-                                </span>
-                                <span className="whitespace-pre-wrap break-words line-through decoration-rose-400/50">
-                                  {line.text}
-                                </span>
-                              </div>
-                            );
-                          }
-                          if (line.type === 'added') {
-                            return (
-                              <div
-                                key={`diff-${idx}`}
-                                className="flex items-start gap-2.5 px-3.5 py-2 bg-emerald-500/10 text-emerald-100 border-l-2 border-emerald-400"
-                              >
-                                <span className="font-mono font-bold text-emerald-400 select-none shrink-0">
-                                  +
-                                </span>
-                                <span className="whitespace-pre-wrap break-words">{line.text}</span>
-                              </div>
-                            );
-                          }
-                          return (
-                            <div
-                              key={`diff-${idx}`}
-                              className="flex items-start gap-2.5 px-3.5 py-2 text-slate-400 border-l-2 border-transparent"
-                            >
-                              <span className="font-mono text-slate-600 select-none shrink-0">
-                                &nbsp;
-                              </span>
-                              <span className="whitespace-pre-wrap break-words">{line.text}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <DiffLines diff={rewriteResult.diff} />
                     </>
                   )}
                 </div>

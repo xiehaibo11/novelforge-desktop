@@ -54,7 +54,15 @@ export function ProjectTitleView({
   const projectIdRef = useRef<string>(project.id);
   projectIdRef.current = project.id;
 
-  const draft = useProjectDraft(project, resetVersion);
+  /** 标签一点就存：要另外点「保存」时，作者以为勾上了，写章却没用上 */
+  async function saveStyles(styles: string[]): Promise<void> {
+    const res = await api.updateProject({ styles }, project.id);
+    if (!isMountedRef.current) return;
+    if (!res.ok) onNotify(`风格标签没存上：${res.error.message}`, 'error');
+    else if (projectIdRef.current === res.data.id) onProjectUpdated(res.data);
+  }
+
+  const draft = useProjectDraft(project, resetVersion, (styles) => void saveStyles(styles));
   const checks = useTitleChecks({ api, draft, isMountedRef, onNotify });
   const save = useProjectSave({
     api,

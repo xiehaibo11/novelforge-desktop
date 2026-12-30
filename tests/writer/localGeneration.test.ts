@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROJECT, DEFAULT_SETTINGS } from '@shared/constants';
-import { DeAiService } from '../../src/main/services/deAiService';
 import { WriterService } from '../../src/main/services/writerService';
 import { createConfiguredLlm, createUnconfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHADOWS } from './fixtures';
 
@@ -17,8 +16,7 @@ describe('WriterService 本地创作与续写', () => {
   });
 
   it('本地开篇不把写作指令、题材说明或半截梗概抄进正文', async () => {
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createUnconfiguredLlm());
     const { text } = await writer.generateChapterText({
       mode: 'expand',
       chapter: { ...SAMPLE_CHAPTER, outlineHook: '300字内切入主角迫在眉睫的困境与身份反差' },
@@ -35,8 +33,7 @@ describe('WriterService 本地创作与续写', () => {
   });
 
   it('expands a chapter outline locally weaving character cards and open foreshadows, and supports all 4 continuation directions', async () => {
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createUnconfiguredLlm());
 
     const expanded = await writer.generateChapterText({
       mode: 'expand',
@@ -69,8 +66,7 @@ describe('WriterService 本地创作与续写', () => {
   });
 
   it('scales local offline expand toward 4000 words and generates next-chapter outlines cleanly', async () => {
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createUnconfiguredLlm());
 
     const local4k = await writer.generateChapterText({
       mode: 'expand',
@@ -100,8 +96,7 @@ describe('WriterService 本地创作与续写', () => {
   });
 
   it('LLM 续推细纲：纠正 AI 给错的章节序号', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     const reply = {
       title: '第五章 四篆上门抄家',
       outlineHook: '钩子',
@@ -126,8 +121,7 @@ describe('WriterService 本地创作与续写', () => {
   });
 
   it('injects deconstructed/fused book DNA and custom instruction into fusion-auto continuation', async () => {
-    const deAi = new DeAiService(async () => ({ ...DEFAULT_SETTINGS.llm, apiKey: '' }));
-    const writer = new WriterService(async () => ({ ...DEFAULT_SETTINGS.llm, apiKey: '' }), deAi);
+    const writer = new WriterService(async () => ({ ...DEFAULT_SETTINGS.llm, apiKey: '' }));
 
     const res = await writer.generateChapterText({
       mode: 'continue',
@@ -160,8 +154,7 @@ describe('WriterService 本地创作与续写', () => {
   });
 
   it('never leaks fusion meta-analysis labels (e.g. 世界观与核心冲突 / 参考样本 / 权重) into local prose', async () => {
-    const deAi = new DeAiService(async () => createUnconfiguredLlm());
-    const writer = new WriterService(async () => createUnconfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createUnconfiguredLlm());
 
     const cont = await writer.generateChapterText({
       mode: 'continue',

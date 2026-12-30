@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROJECT } from '@shared/constants';
-import { DeAiService } from '../../src/main/services/deAiService';
 import { WriterService } from '../../src/main/services/writerService';
 import { cleanChapterChunk } from '../../src/main/services/writer/actRelay';
 import { createConfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHADOWS } from './fixtures';
@@ -19,8 +18,7 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
   });
 
   it('A6: 目标 2200–2999 字时首幕配额不再只有约 34%', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     const prompts: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -47,9 +45,28 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     expect(Number(match?.[1])).toBeGreaterThanOrEqual(1200);
   });
 
+  it('写最后一幕时看得到第一幕全文，不会重复报信、前后改口', async () => {
+    const writer = new WriterService(async () => createConfiguredLlm());
+    const prompts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { messages?: Array<{ role: string; content: string }> };
+        prompts.push(body.messages?.find((m) => m.role === 'user')?.content ?? '');
+        const filler = '场景展开。'.repeat(100);
+        return jsonReply(prompts.length === 1 ? `${filler}新规明天才下发。${filler}` : filler.repeat(2));
+      }),
+    );
+    await writer.generateChapterText({
+      mode: 'expand', chapter: { ...SAMPLE_CHAPTER, content: '' }, project: DEFAULT_PROJECT, characters: SAMPLE_CHARACTERS,
+      openForeshadows: SAMPLE_FORESHADOWS, targetWords: 4000, useLlm: true,
+    });
+    expect(prompts.length).toBeGreaterThanOrEqual(4);
+    expect(prompts[3]).toContain('新规明天才下发');
+  });
+
   it('A16: 第 2 章起首幕要求紧接上章结尾，不复述上章、不重新介绍主角', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     const prompts: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -74,8 +91,7 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
   });
 
   it('A11: 超长章精修下半章失败时保留上半章精修结果，只回退下半段并给出 warning', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     let callIdx = 0;
     vi.stubGlobal(
       'fetch',
@@ -106,12 +122,11 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     expect(out.warning).toBeTruthy();
   });
 
-  it('A13: 精修稿写短（截断或删稿）不覆盖正文，回退本地精修并提示', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+  it('A13: 精修稿两次都写短（截断或删稿）就报错，不返回残稿', async () => {
+    const writer = new WriterService(async () => createConfiguredLlm());
     vi.stubGlobal('fetch', vi.fn(async () => jsonReply('他推开门，看了一眼。'.repeat(150))));
     const content = '他推开院门，把背篓搁在石阶上，抬头看了眼天色，转身去井边打水。\n'.repeat(130);
-    const out = await writer.reviseChapterByReview({
+    const revise = writer.reviseChapterByReview({
       chapter: { ...SAMPLE_CHAPTER, chapterNo: 3, content, status: 'draft' },
       project: DEFAULT_PROJECT,
       characters: SAMPLE_CHARACTERS,
@@ -120,14 +135,11 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       targetWords: 4000,
       useLlm: true,
     });
-    expect(out.modeUsed).toBe('local');
-    expect(out.warning).toContain('疑似截断');
-    expect(out.revisedContent.replace(/\s+/g, '').length).toBeGreaterThanOrEqual(4000);
+    await expect(revise).rejects.toThrow('正文没有改动');
   });
 
   it('A14: 精修稿第一次写短会重试一次，重试够字数就采用大模型精修稿', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     const full = '他把剑横在膝上，盯着门外的雨看了很久，才慢慢站起身来走出去。\n'.repeat(140);
     let calls = 0;
     vi.stubGlobal('fetch', vi.fn(async () => {
@@ -149,8 +161,7 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
   });
 
   it('A15: 四幕写完不够 4000 字会继续补字，直到达到单章目标（最多补两轮）', async () => {
-    const deAi = new DeAiService(async () => createConfiguredLlm());
-    const writer = new WriterService(async () => createConfiguredLlm(), deAi);
+    const writer = new WriterService(async () => createConfiguredLlm());
     // 每次只回约 700 字：四幕约 2800 字，旧逻辑补一轮停在约 3500 字
     vi.stubGlobal('fetch', vi.fn(async () => jsonReply('他握紧刀柄，雨水顺着屋檐砸在青石板上，远处又滚过一声闷雷。'.repeat(25))));
     const out = await writer.generateChapterText({

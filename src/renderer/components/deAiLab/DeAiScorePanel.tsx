@@ -48,24 +48,9 @@ export function DeAiScorePanel({
                           )}
                           {riskMeta.label}
                         </span>
-                        {rewriteResult && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] bg-surface text-slate-400 border border-border">
-                            {rewriteResult.modeUsed === 'llm' ? 'LLM 精修' : '本地引擎'}
-                          </span>
-                        )}
                       </div>
                       <p className="text-xs font-mono tabular-nums text-slate-400">
                         共分析 {activeReport.charCount} 字 · {activeReport.sentenceCount} 句
-                        {typeof activeReport.repetitionScore === 'number' && (
-                          <span className="ml-2 text-cyber">
-                            结构重复度 {Math.round(activeReport.repetitionScore)}
-                          </span>
-                        )}
-                        {rewriteResult?.chunksProcessed && rewriteResult.chunksProcessed > 1 && (
-                          <span className="ml-2 text-emerald-300">
-                            分 {rewriteResult.chunksProcessed} 段精修
-                          </span>
-                        )}
                       </p>
                     </div>
                   </div>

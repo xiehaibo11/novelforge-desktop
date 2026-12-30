@@ -1,12 +1,57 @@
-import type { AiDetectionReport, AiMetricsBreakdown, DeAiIntensity, DeAiResult, RiskLevel } from '@shared/types';
+import type { AiDetectionReport, AiMetricsBreakdown, DeAiDiffLine, DeAiIntensity, DeAiResult, RiskLevel } from '@shared/types';
 
 export type ResultTab = 'heatmap' | 'diff' | 'result';
 
 export const INTENSITY_OPTIONS: ReadonlyArray<{ value: DeAiIntensity; label: string; hint: string }> = [
-  { value: 'light', label: '轻度', hint: '清除高频套话与冗余连接词' },
-  { value: 'medium', label: '标准', hint: '平衡节奏变化、网文口语化与原意保留' },
-  { value: 'hardcore', label: '硬核', hint: '深度重塑句式、加动作穿插与强网感' },
+  { value: 'light', label: '轻度', hint: '只改问题最重的句子' },
+  { value: 'medium', label: '标准', hint: 'AI 点名的句子都改，其余不动' },
+  { value: 'hardcore', label: '硬核', hint: 'AI 点名的段落整段重写，其余不动' },
 ];
+
+/** 全书体检里的一行 */
+export interface ChapterScanRow {
+  readonly chapterId: string;
+  readonly title: string;
+  readonly report: AiDetectionReport;
+}
+
+/** 一句话说清楚改了多少、留了多少 */
+export function describeRewrite(result: DeAiResult): string {
+  if (result.changedCount + result.keptCount === 0) return 'AI 看完全文，没有需要改的地方，原文没动。';
+  const kept = result.keptCount > 0 ? `，${result.keptCount} 段改了没变好，已自动留用原文` : '';
+  return `AI 点名 ${result.changedCount + result.keptCount} 段，改好 ${result.changedCount} 段${kept}。没点名的段落一字未动。`;
+}
+
+/** 段落一一对应的两版正文逐段对照；段落数不一样就对不上，返回 null */
+export function diffByLine(before: string, after: string): DeAiDiffLine[] | null {
+  const next = after.split('\n');
+  const lines = before.split('\n');
+  if (lines.length !== next.length) return null;
+  return lines.flatMap((line, i): DeAiDiffLine[] => {
+    if (line === next[i]) return line.trim() ? [{ type: 'same', text: line }] : [];
+    return [{ type: 'removed', text: line }, { type: 'added', text: next[i] }];
+  });
+}
+
+/** 连着没改的段落折成一行，只看改过的地方 */
+export function foldSameLines(diff: readonly DeAiDiffLine[]): DeAiDiffLine[] {
+  const rows: DeAiDiffLine[] = [];
+  let same = 0;
+  const flush = (): void => {
+    if (same > 0) rows.push({ type: 'same', text: `${same} 段原文没动` });
+    same = 0;
+  };
+  for (const line of diff) {
+    if (line.type === 'same') {
+      same += 1;
+    } else {
+      flush();
+      rows.push(line);
+    }
+  }
+  flush();
+  return rows;
+}
 
 export const LARGE_TEXT_THRESHOLD = 10000;
 export const PRESET_CUSTOM_CLICHES: readonly string[] = [
@@ -28,7 +73,7 @@ export function formatDetectionReportMarkdown(
     .filter((s) => s.riskScore >= 20 || s.matchedCliches.length > 0)
     .map(
       (s) =>
-        `- **#${s.index + 1}（${Math.round(s.riskScore)} 分）**：${s.text}\n  - 命中：${s.matchedCliches.join('、') || '句式节奏问题'}\n  - 建议：${s.suggestion}`,
+        `- **#${s.index + 1}（${Math.round(s.riskScore)} 分）**：${s.text}\n  - 命中：${s.matchedCliches.join('、') || s.reasons.join('、')}\n  - 建议：${s.suggestion}`,
     );
 
   return [
@@ -50,9 +95,6 @@ export function formatDetectionReportMarkdown(
     `- 对话占比：${Math.round(m.dialogueRatio)}%`,
     `- 动作穿插：${Math.round(m.actionWeaveScore)}`,
     `- 口语网感：${Math.round(m.colloquialScore)}`,
-    ...(typeof report.repetitionScore === 'number'
-      ? [`- 句首/短语结构重复度：${Math.round(report.repetitionScore)}`]
-      : []),
     '',
     '## 主要风险标记',
     ...(report.topFlags.length > 0 ? report.topFlags.map((f) => `- ${f}`) : ['- 未发现高风险 AI 特征']),

@@ -12,6 +12,7 @@ export async function callGeminiNative(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  signal?: AbortSignal,
 ): Promise<string> {
   const baseUrl = (config.baseUrl.trim() || LLM_PROVIDER_PRESETS.gemini.baseUrl).replace(/\/+$/, '');
   const model = config.model.trim() || LLM_PROVIDER_PRESETS.gemini.defaultModel;
@@ -25,6 +26,7 @@ export async function callGeminiNative(
       { ...config, baseUrl, model },
       messages,
       maxTokens,
+      signal,
     );
   }
 
@@ -69,7 +71,7 @@ export async function callGeminiNative(
           'Content-Type': 'application/json',
           'x-goog-api-key': trimmedKey,
         },
-        signal: controller.signal,
+        signal: AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]),
       },
       requestBody,
     );
@@ -108,6 +110,7 @@ export async function callAnthropicNative(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
+  signal?: AbortSignal,
 ): Promise<string> {
   const baseUrl = (config.baseUrl.trim() || LLM_PROVIDER_PRESETS.anthropic.baseUrl).replace(/\/+$/, '');
   const model = config.model.trim() || LLM_PROVIDER_PRESETS.anthropic.defaultModel;
@@ -156,7 +159,7 @@ export async function callAnthropicNative(
           'x-api-key': trimmedKey,
           'anthropic-version': '2023-06-01',
         },
-        signal: controller.signal,
+        signal: AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]),
       },
       requestBody,
     );

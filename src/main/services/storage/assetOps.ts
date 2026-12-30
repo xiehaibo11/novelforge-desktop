@@ -49,6 +49,19 @@ export async function getActiveProjectAndChapters(ctx: StorageContext, projectId
   return { project: target, chapters: assets.chapters };
 }
 
+/** 正文改过之后，按旧正文打的 AI 味分数作废（同时存了新分数的除外） */
+function dropStaleAiScore(prev: ChapterItem | undefined, next: ChapterItem): ChapterItem {
+  if (!prev || next.aiScore === undefined || next.aiScore !== prev.aiScore || next.content === prev.content) return next;
+  const { aiScore: _stale, ...rest } = next;
+  return rest;
+}
+
+/** 正文没变、只动了别的（记账、标记发布）：精修时间跟着走，仍算精修过，免得下次重修把原文底稿顶掉 */
+function keepPolishedMark(prev: ChapterItem | undefined, next: ChapterItem): ChapterItem {
+  if (!prev || !next.otherVersion || next.content !== prev.content || prev.otherVersion?.polishedAt !== prev.updatedAt) return next;
+  return { ...next, otherVersion: { ...next.otherVersion, polishedAt: next.updatedAt } };
+}
+
 export async function saveChapters(ctx: StorageContext, chapters: ChapterItem[], projectId?: string): Promise<ChapterItem[]> {
   const registry = await loadOrSeedProjectRegistry(ctx);
   const target = resolveProjectFromRegistry(registry, projectId);
@@ -56,7 +69,11 @@ export async function saveChapters(ctx: StorageContext, chapters: ChapterItem[],
     throw new Error(MISSING_PROJECT_MESSAGE);
   }
   const assets = await loadOrSeedProjectAssets(ctx, target);
-  const normalized = normalizeChapterList(chapters);
+  const prevById = new Map(assets.chapters.map((c) => [c.id, c]));
+  const normalized = normalizeChapterList(chapters).map((c) => {
+    const prev = prevById.get(c.id);
+    return keepPolishedMark(prev, dropStaleAiScore(prev, c));
+  });
   await writeEnvelope(ctx, 
     assetsFileName(target.id),
     { ...assets, chapters: normalized },
@@ -83,7 +100,11 @@ export async function updateChapter(
     return null;
   }
   const prev = assets.chapters[idx];
-  const next = assets.chapters.map((c, i) => (i === idx ? { ...prev, ...patch(prev) } : c));
+  const change = patch(prev);
+  const merged = { ...prev, ...change };
+  // 改动里自带分数的，分数就是按新正文打的，哪怕碰巧和旧分一样
+  const updated = keepPolishedMark(prev, 'aiScore' in change ? merged : dropStaleAiScore(prev, merged));
+  const next = assets.chapters.map((c, i) => (i === idx ? updated : c));
   const normalized = normalizeChapterList(next);
   await writeEnvelope(ctx, assetsFileName(target.id), { ...assets, chapters: normalized }, true);
   return normalized.find((c) => c.id === chapterId) ?? null;

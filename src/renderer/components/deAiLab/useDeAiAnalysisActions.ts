@@ -1,12 +1,18 @@
+import { useRef } from 'react';
 import type { DesktopApi } from '@shared/ipc';
-import type { NovelProject } from '@shared/types';
-import { formatDetectionReportMarkdown } from './deAiLabFormat';
+import type { ChapterItem, NovelProject } from '@shared/types';
+import type { OverusedPhrase } from '@shared/bookRepetition';
+import { describeRewrite, formatDetectionReportMarkdown } from './deAiLabFormat';
+import type { ChapterScanRow } from './deAiLabFormat';
 import type { DeAiLabState, DeAiNotify } from './useDeAiLabState';
 
 export interface DeAiAnalysisDeps {
   readonly api: DesktopApi;
   readonly project: NovelProject;
+  readonly chapters: readonly ChapterItem[];
   readonly editorText: string;
+  readonly overusedPhrases: readonly OverusedPhrase[];
+  readonly onChapterScored: (chapterId: string, content: string, aiScore: number) => void;
   readonly onNotify: DeAiNotify;
   readonly state: DeAiLabState;
 }
@@ -19,14 +25,13 @@ export interface DeAiAnalysisActions {
 }
 
 export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActions {
-  const { api, project, editorText, onNotify, state } = deps;
+  const { api, project, chapters, editorText, overusedPhrases, onChapterScored, onNotify, state } = deps;
+  const scanRunRef = useRef<number>(0);
   const {
     isMountedRef,
     intensity,
-    mode,
     genreProfile,
     preserveDialogue,
-    chunkLongText,
     customCliches,
     activeReport,
     rewriteResult,
@@ -39,6 +44,7 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
     setEditableRewritten,
     setHeatmapSource,
     setActiveSubTab,
+    scanningBook,
     setScanningBook,
     setBookScanList,
     setRewriteSource,
@@ -81,12 +87,15 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
     }
 
     const originProjectId = project.id;
+    // 编辑框里就是这一章存着的正文时，分数一并存到章节上
+    const scoredChapterId = linkedChapter?.content === editorText ? linkedChapter.id : undefined;
     setDetecting(true);
     setErrorMsg(null);
     try {
       const res = await api.detectAiFlavor(
         editorText,
         customCliches.length > 0 ? customCliches : undefined,
+        scoredChapterId,
       );
       if (!isMountedRef.current) {
         return;
@@ -96,6 +105,7 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
         return;
       }
       if (res.ok) {
+        if (scoredChapterId) onChapterScored(scoredChapterId, editorText, res.data.overallScore);
         setDetectReport(res.data);
         setRewriteResult(null);
         setActiveSubTab('heatmap');
@@ -130,15 +140,14 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
     setErrorMsg(null);
     try {
       const res = await api.rewriteDeAi(editorText, {
-        mode,
-        intensity,
+            intensity,
         preserveDialogue,
         styleTags: project.styles,
         writerSkillIds: project.writerSkillIds,
         genreProfile,
         customCliches: customCliches.length > 0 ? customCliches : undefined,
-        chunkLongText,
-      });
+        overusedPhrases: overusedPhrases.map((p) => p.phrase),
+          });
       if (!isMountedRef.current) {
         return;
       }
@@ -153,14 +162,7 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
         setEditableRewritten(res.data.rewrittenText);
         setHeatmapSource('after');
         setActiveSubTab('diff');
-        const delta = Math.round(res.data.scoreDelta);
-        const deltaText =
-          delta < 0
-            ? `AI 味下降 ${Math.abs(delta)} 分`
-            : delta > 0
-              ? `AI 味上升 ${delta} 分`
-              : '润色已完成（AI 味持平）';
-        onNotify(`一键去 AI 味完成！${deltaText}`, 'success');
+        onNotify(describeRewrite(res.data), 'success');
       } else {
         setErrorMsg(res.error.message);
         onNotify(`去 AI 味失败：${res.error.message}`, 'error');
@@ -179,33 +181,52 @@ export function useDeAiAnalysisActions(deps: DeAiAnalysisDeps): DeAiAnalysisActi
     }
   }
 
+  /** 逐章检测，出一章显示一章；检测中再点一次就停，已出的结果留着 */
   async function handleScanEntireBook(): Promise<void> {
-    const originProjectId = project.id;
-    setScanningBook(true);
-    try {
-      const res = await api.scanBookAiHealth(
-        customCliches.length > 0 ? customCliches : undefined,
-      );
-      if (!isMountedRef.current) return;
-      if (isStaleOrigin(originProjectId)) {
-        onNotify(STALE_HINT, 'info');
-        return;
-      }
-      if (res.ok) {
-        setBookScanList(res.data);
-        const highCount = res.data.filter((item) => item.riskLevel === 'high').length;
-        onNotify(
-          `全书 ${res.data.length} 章体检完成：${highCount > 0 ? `发现 ${highCount} 个高 AI 味风险章` : '整体 AI 味可控'}`,
-          highCount > 0 ? 'info' : 'success',
-        );
-      } else {
-        onNotify(`全书体检失败：${res.error.message}`, 'error');
-      }
-    } finally {
-      if (isMountedRef.current) {
-        setScanningBook(false);
-      }
+    const run = (scanRunRef.current += 1);
+    if (scanningBook) {
+      setScanningBook(false);
+      onNotify('已停止体检，检测过的章节分数已保存', 'info');
+      return;
     }
+    const originProjectId = project.id;
+    const queue = chapters.filter((ch) => ch.content.trim().length > 0);
+    if (queue.length === 0) {
+      onNotify('还没有写好正文的章节', 'info');
+      return;
+    }
+    const order = queue.map((ch) => ch.id);
+    const rows: ChapterScanRow[] = [];
+    let failure: string | null = null;
+    const active = (): boolean => isMountedRef.current && scanRunRef.current === run && !isStaleOrigin(originProjectId);
+    const worker = async (): Promise<void> => {
+      for (let ch = queue.shift(); ch && active() && !failure; ch = queue.shift()) {
+        const res = await api.detectAiFlavor(ch.content, customCliches.length > 0 ? customCliches : undefined, ch.id);
+        if (!active()) return;
+        if (!res.ok) {
+          failure = res.error.message;
+          return;
+        }
+        onChapterScored(ch.id, ch.content, res.data.overallScore);
+        rows.push({ chapterId: ch.id, title: ch.title, report: res.data });
+        setBookScanList([...rows].sort((x, y) => order.indexOf(x.chapterId) - order.indexOf(y.chapterId)));
+      }
+    };
+    setBookScanList([]);
+    setScanningBook(true);
+    // 同时跑 3 章：每章都要开一个 AI 进程，再多会拖慢电脑
+    await Promise.all([worker(), worker(), worker()]);
+    if (!active()) return;
+    setScanningBook(false);
+    if (failure) {
+      onNotify(`体检停在第 ${rows.length + 1} 章：${failure}。再点一次会接着测`, 'error');
+      return;
+    }
+    const highCount = rows.filter((row) => row.report.riskLevel === 'high').length;
+    onNotify(
+      `全书 ${rows.length} 章体检完成：${highCount > 0 ? `${highCount} 章 AI 味偏重` : '没有 AI 味偏重的章节'}`,
+      highCount > 0 ? 'info' : 'success',
+    );
   }
 
   return { handleExportReport, handleDetect, handleRewrite, handleScanEntireBook };

@@ -3,7 +3,7 @@ import type {
   ChapterReviewReport,
   ChapterReviewRequest,
 } from '../../../shared/types';
-import type { DeAiService } from '../deAiService';
+import { computeDialogueRatio } from '../deAi/textUtils';
 import { targetChapterHint } from './reviewNormalize';
 import { clamp, countChars } from './textUtils';
 import { extractTitleLocationAndKeywords, isPlaceholderCharacterName } from './titleAnchors';
@@ -23,7 +23,6 @@ export const SENSORY_DETAIL_MARKERS = [
 
 export function buildLocalChapterReview(
   req: ChapterReviewRequest,
-  deAi: DeAiService,
 ): ChapterReviewReport {
   const content = req.chapter.content.trim();
   const reviewedAt = new Date().toISOString();
@@ -157,24 +156,14 @@ export function buildLocalChapterReview(
     });
   }
 
-  // 4. AI 味与对话比例检查
-  const aiReport = deAi.detectAiFlavor(content);
-  if (aiReport.overallScore >= 55) {
-    detailScore -= 18;
-    issues.push({
-      category: 'detail',
-      severity: aiReport.overallScore >= 70 ? 'high' : 'medium',
-      excerpt: aiReport.topFlags[0] ?? `AI 味指数 ${aiReport.overallScore}`,
-      problem: `AI 腔模板偏重（检测得分 ${aiReport.overallScore}/100），容易显得套路化、缺乏网文鲜活感。`,
-      fixSuggestion: '点击下方「一键按意见精修」或送往「去 AI 味实验室」洗掉书面套话并拉高短句张力。',
-    });
-  }
-  if (wordCount >= 1000 && aiReport.metrics.dialogueRatio < 18) {
+  // 4. 对话比例检查
+  const dialogueRatio = computeDialogueRatio(content);
+  if (wordCount >= 1000 && dialogueRatio < 18) {
     detailScore -= 12;
     issues.push({
       category: 'pacing',
       severity: 'low',
-      excerpt: `对话占比仅 ${aiReport.metrics.dialogueRatio}%`,
+      excerpt: `对话占比仅 ${dialogueRatio}%`,
       problem: '旁白叙述偏满、人物对话占比偏低，手机端网文阅读容易产生大段压迫感。',
       fixSuggestion: '将部分心理总结改成人物短促对白与微动作交锋，把对话占比拉到 25%–50%。',
     });

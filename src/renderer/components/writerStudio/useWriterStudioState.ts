@@ -11,10 +11,12 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
   } = props;
   const isMountedRef = useRef<boolean>(true);
   const generatingChapterIdRef = useRef<string | null>(null);
+  const stopRequestedRef = useRef<boolean>(false);
   const userToggledLlmRef = useRef<boolean>(false);
   const projectIdRef = useRef<string>(project.id);
   const latestBpHeadRef = useRef<string>(fusionHistory[0]?.id ?? '');
-  const prevSyncedChapterIdRef = useRef<string | null>(null);
+  const prevSyncedChapterRef = useRef<ChapterItem | null>(null);
+  const lastSentDraftRef = useRef<ChapterItem | null>(null);
   projectIdRef.current = project.id;
   const [bibleTab, setBibleTab] = useState<BibleTab>('characters');
   const [showChapterRail, setShowChapterRail] = useState<boolean>(true);
@@ -52,6 +54,7 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
     return chapters.find((c) => c.id === activeChapterId) ?? chapters[0];
   }, [activeChapterId, chapters]);
   // Local editable buffer for currently selected chapter
+  const [draftChapterId, setDraftChapterId] = useState<string | null>(activeChapter?.id ?? null);
   const [draftTitle, setDraftTitle] = useState<string>(activeChapter?.title ?? '');
   const [draftStatus, setDraftStatus] = useState<ChapterStatus>(activeChapter?.status ?? 'outline');
   const [draftHook, setDraftHook] = useState<string>(activeChapter?.outlineHook ?? '');
@@ -90,6 +93,7 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
 
   const [savingChapter, setSavingChapter] = useState<boolean>(false);
   const [generatingMode, setGeneratingMode] = useState<'expand' | 'fill' | 'continue' | null>(null);
+  const [writingChapterId, setWritingChapterId] = useState<string | null>(null);
   const [genElapsedSec, setGenElapsedSec] = useState<number>(0);
   const [exportingType, setExportingType] = useState<'txt' | 'md' | null>(null);
   const [genWarning, setGenWarning] = useState<string | null>(null);
@@ -152,10 +156,16 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
   return {
     isMountedRef,
     generatingChapterIdRef,
+    stopRequestedRef,
     userToggledLlmRef,
     projectIdRef,
     latestBpHeadRef,
-    prevSyncedChapterIdRef,
+    prevSyncedChapterRef,
+    lastSentDraftRef,
+    draftChapterId,
+    setDraftChapterId,
+    writingChapterId,
+    setWritingChapterId,
     bibleTab,
     setBibleTab,
     showChapterRail,

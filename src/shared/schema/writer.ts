@@ -1,5 +1,4 @@
 // 写作工作室契约：章节、故事账本、人物卡、伏笔、生成与审阅。
-import type { RiskLevel } from './ai';
 import type { ContinuationDirection, NovelProject, WriterFusionDna } from './project';
 
 export type ChapterStatus = 'outline' | 'draft' | 'polished';
@@ -25,6 +24,8 @@ export interface ChapterItem {
   outlinePayoff: string;
   memeLine: string;
   sceneBeats?: ChapterSceneBeat[];
+  /** AI 为这一章挑的写作技能 ID；作者手动选过技能时不用 */
+  skillIds?: string[];
   chapterSummary?: string;
   content: string;
   authorNote?: string;
@@ -34,7 +35,25 @@ export interface ChapterItem {
   publishedAt?: string;
   publishedPlatforms?: string[];
   aiScore?: number;
+  /** 核对时发现前后对不上、但要作者自己定的地方 */
+  factDoubts?: FactDoubt[];
+  /** 一键精修前的正文，随时能换回来 */
+  otherVersion?: ChapterOtherVersion;
   updatedAt: string;
+}
+
+export interface FactDoubt {
+  /** 正文里的原句 */
+  quote: string;
+  why: string;
+}
+
+/** 精修时留的底稿。换回原文后，这里反过来存精修版，两版可以来回换 */
+export interface ChapterOtherVersion {
+  content: string;
+  aiScore?: number;
+  /** 正文现在是精修版时，记精修完成的时间；和 updatedAt 相同就说明之后没再改过 */
+  polishedAt?: string;
 }
 
 export interface StoryLedgerEvent {
@@ -103,6 +122,8 @@ export interface ChapterGenerateRequest {
   previousChapterSummary?: string;
   /** 下一章已定的标题与细纲，让章末悬念能对上 */
   nextChapterOutline?: string;
+  /** 最近章节写滥的说法和收尾方式，本章要避开 */
+  avoidRepeatNote?: string;
   targetWords?: number;
   useLlm: boolean;
   /** 自动写下一章时为 true：大模型一个字都没写出来就报错，不拿本地模板顶替 */
@@ -115,6 +136,14 @@ export interface ChapterGenerateResponse {
   addedChars: number;
   segmentsGenerated?: number;
   generatedSceneBeats?: ChapterSceneBeat[];
+  /** AI 新挑的本章技能 ID */
+  skillIds?: string[];
+  /** 写完核对前文时改正的地方，如「松风上房 → 鹤鸣上房」 */
+  factFixes?: string[];
+  /** 对不上、但没敢自动改的地方，留给作者看 */
+  factDoubts?: FactDoubt[];
+  /** 核对前文没查成（超时、额度用完等），正文是原稿 */
+  factCheckFailed?: boolean;
   warning?: string;
 }
 
@@ -126,11 +155,14 @@ export interface PlanSceneBeatsRequest {
   readonly storyLedger?: StoryLedger;
   readonly previousChapterSummary?: string;
   readonly nextChapterOutline?: string;
+  readonly avoidRepeatNote?: string;
   readonly useLlm: boolean;
 }
 
 export interface PlanSceneBeatsResponse {
   readonly sceneBeats: ChapterSceneBeat[];
+  /** AI 顺带为本章挑的写作技能 ID */
+  readonly skillIds?: string[];
   readonly modeUsed: 'local' | 'llm';
   readonly warning?: string;
 }
@@ -250,14 +282,4 @@ export interface NextChapterOutlineResponse {
   readonly chapter: ChapterItem;
   readonly modeUsed: 'local' | 'llm';
   readonly warning?: string;
-}
-
-export interface ChapterAiSummary {
-  chapterId: string;
-  chapterNo: number;
-  title: string;
-  charCount: number;
-  overallScore: number;
-  riskLevel: RiskLevel;
-  topFlag: string;
 }

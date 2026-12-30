@@ -77,6 +77,7 @@ const desktopApi: DesktopApi = {
       ipcRenderer.removeListener(IPC_CHANNELS.WRITER_PROGRESS, wrapped);
     };
   },
+  stopWriting: () => ipcRenderer.invoke(IPC_CHANNELS.WRITER_STOP),
   planChapterSceneBeats: (req: PlanSceneBeatsRequest) =>
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_PLAN_SCENE_BEATS, req),
   reviewChapter: (req: ChapterReviewRequest) =>
@@ -91,8 +92,6 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_RESET_PROJECT_MEMORY, projectId),
   generateNextChapterOutline: (req: NextChapterOutlineRequest) =>
     ipcRenderer.invoke(IPC_CHANNELS.WRITER_GENERATE_NEXT_OUTLINE, req),
-  scanBookAiHealth: (customCliches?: string[]) =>
-    ipcRenderer.invoke(IPC_CHANNELS.WRITER_SCAN_BOOK_AI, customCliches),
   checkTitlesUniqueness: (titles: string[], forceRefresh?: boolean) =>
     ipcRenderer.invoke(IPC_CHANNELS.TITLE_CHECK_UNIQUENESS, titles, forceRefresh),
   replaceDuplicateTitle: (req: TitleReplaceRequest) =>
@@ -119,10 +118,14 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke(IPC_CHANNELS.FUSION_REMOVE_BLUEPRINT, id),
   clearFusionHistory: () =>
     ipcRenderer.invoke(IPC_CHANNELS.FUSION_CLEAR_HISTORY),
-  detectAiFlavor: (text: string, customCliches?: string[]) =>
-    ipcRenderer.invoke(IPC_CHANNELS.DEAI_DETECT, text, customCliches),
+  detectAiFlavor: (text: string, customCliches?: string[], chapterId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DEAI_DETECT, text, customCliches, chapterId),
   rewriteDeAi: (text: string, options: DeAiOptions) =>
     ipcRenderer.invoke(IPC_CHANNELS.DEAI_REWRITE, text, options),
+  polishChapter: (projectId: string, chapterId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DEAI_POLISH_CHAPTER, projectId, chapterId),
+  swapPolishedChapter: (projectId: string, chapterId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DEAI_SWAP_POLISHED, projectId, chapterId),
   saveSettings: (settings: AppSettings) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SAVE, settings),
   testLlmConnection: (settings: AppSettings) =>

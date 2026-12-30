@@ -1,5 +1,4 @@
 import type {
-  ChapterAiSummary,
   ChapterGenerateRequest,
   ChapterGenerateResponse,
   ChapterItem,
@@ -16,8 +15,7 @@ import type {
   PlanSceneBeatsResponse,
   WriterProgressEvent,
 } from '../../shared/types';
-import type { DeAiService } from './deAiService';
-import { extractChapterLedger, scanBookAiHealth } from './writer/chapterAudit';
+import { extractChapterLedger } from './writer/chapterAudit';
 import { generateChapterText } from './writer/chapterGenerate';
 import { reviewChapter, reviseChapterByReview } from './writer/chapterRevise';
 import type { WriterDeps } from './writer/deps';
@@ -27,28 +25,27 @@ export { DEFAULT_CHAPTER_TARGET_WORDS, DEFAULT_CONTINUE_TARGET_WORDS } from './w
 
 export class WriterService {
   private readonly getLlmConfig: () => Promise<LlmConfig>;
-  private readonly deAi: DeAiService;
+  private stopper = new AbortController();
 
-  public constructor(getLlmConfig: () => Promise<LlmConfig>, deAi: DeAiService) {
+  public constructor(getLlmConfig: () => Promise<LlmConfig>) {
     this.getLlmConfig = getLlmConfig;
-    this.deAi = deAi;
   }
 
-  private deps(): WriterDeps {
-    return { getLlmConfig: this.getLlmConfig, deAi: this.deAi };
+  private deps(bookChapters?: readonly ChapterItem[]): WriterDeps {
+    return { getLlmConfig: this.getLlmConfig, signal: this.stopper.signal, bookChapters };
   }
 
-  public scanBookAiHealth(
-    chapters: readonly ChapterItem[],
-    customCliches?: readonly string[],
-  ): ChapterAiSummary[] {
-    return scanBookAiHealth(this.deps(), chapters, customCliches);
+  /** 停下正在跑的写作、规划和记账；之后新发起的不受影响 */
+  public stopWriting(): void {
+    this.stopper.abort();
+    this.stopper = new AbortController();
   }
 
   public async planChapterSceneBeats(
     req: PlanSceneBeatsRequest,
+    bookChapters?: readonly ChapterItem[],
   ): Promise<PlanSceneBeatsResponse> {
-    return planChapterSceneBeats(this.deps(), req);
+    return planChapterSceneBeats(this.deps(bookChapters), req);
   }
 
   public async reviewChapter(req: ChapterReviewRequest): Promise<ChapterReviewReport> {
@@ -66,9 +63,12 @@ export class WriterService {
   public async generateChapterText(
     req: ChapterGenerateRequest,
     onProgress?: (event: WriterProgressEvent) => void,
+    bookChapters?: readonly ChapterItem[],
   ): Promise<ChapterGenerateResponse> {
+    // 拆分场和写正文共用同一个停止信号，中途点停止两步都会停
+    const deps = this.deps(bookChapters);
     return generateChapterText(
-      { ...this.deps(), planSceneBeats: (r) => this.planChapterSceneBeats(r) },
+      { ...deps, planSceneBeats: (r) => planChapterSceneBeats(deps, r) },
       req,
       onProgress,
     );
@@ -76,7 +76,8 @@ export class WriterService {
 
   public async generateNextChapterOutline(
     req: NextChapterOutlineRequest,
+    bookChapters?: readonly ChapterItem[],
   ): Promise<NextChapterOutlineResponse> {
-    return generateNextChapterOutline(this.deps(), req);
+    return generateNextChapterOutline(this.deps(bookChapters), req);
   }
 }

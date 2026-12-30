@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type {
   AiDetectionReport,
-  ChapterAiSummary,
   ChapterItem,
   DeAiGenreProfile,
   DeAiIntensity,
@@ -10,7 +9,7 @@ import type {
 } from '@shared/types';
 import { inferDeAiGenreProfile } from '@shared/deAiGenre';
 import { estimateSentenceCount } from './deAiLabFormat';
-import type { ResultTab } from './deAiLabFormat';
+import type { ChapterScanRow, ResultTab } from './deAiLabFormat';
 
 export type DeAiNotify = (message: string, level?: 'success' | 'info' | 'error') => void;
 
@@ -24,16 +23,12 @@ export interface DeAiLabState {
   readonly isMountedRef: RefObject<boolean>;
   readonly intensity: DeAiIntensity;
   readonly setIntensity: Dispatch<SetStateAction<DeAiIntensity>>;
-  readonly mode: 'local' | 'llm';
-  readonly setMode: Dispatch<SetStateAction<'local' | 'llm'>>;
   readonly genreProfile: DeAiGenreProfile;
   /** 按本书题材标签自动选出的语感，用于提示当前是否为自动选择 */
   readonly autoGenreProfile: DeAiGenreProfile;
   readonly setGenreProfile: Dispatch<SetStateAction<DeAiGenreProfile>>;
   readonly preserveDialogue: boolean;
   readonly setPreserveDialogue: Dispatch<SetStateAction<boolean>>;
-  readonly chunkLongText: boolean;
-  readonly setChunkLongText: Dispatch<SetStateAction<boolean>>;
   readonly customCliches: string[];
   readonly setCustomCliches: Dispatch<SetStateAction<string[]>>;
   readonly customClicheInput: string;
@@ -64,8 +59,8 @@ export interface DeAiLabState {
   readonly setCopiedRewritten: Dispatch<SetStateAction<boolean>>;
   readonly scanningBook: boolean;
   readonly setScanningBook: Dispatch<SetStateAction<boolean>>;
-  readonly bookScanList: ChapterAiSummary[] | null;
-  readonly setBookScanList: Dispatch<SetStateAction<ChapterAiSummary[] | null>>;
+  readonly bookScanList: ChapterScanRow[] | null;
+  readonly setBookScanList: Dispatch<SetStateAction<ChapterScanRow[] | null>>;
   readonly writingBack: boolean;
   readonly setWritingBack: Dispatch<SetStateAction<boolean>>;
   readonly linkedChapter: ChapterItem | null;
@@ -88,11 +83,9 @@ export function useDeAiLabState(
 ): DeAiLabState {
   const isMountedRef = useRef<boolean>(true);
   const [intensity, setIntensity] = useState<DeAiIntensity>('medium');
-  const [mode, setMode] = useState<'local' | 'llm'>('local');
   const autoGenreProfile = inferDeAiGenreProfile(styles);
   const [genreProfile, setGenreProfile] = useState<DeAiGenreProfile>(autoGenreProfile);
   const [preserveDialogue, setPreserveDialogue] = useState<boolean>(true);
-  const [chunkLongText, setChunkLongText] = useState<boolean>(true);
   const [customCliches, setCustomCliches] = useState<string[]>([]);
   const [customClicheInput, setCustomClicheInput] = useState<string>('');
 
@@ -110,7 +103,7 @@ export function useDeAiLabState(
   const [heatmapSource, setHeatmapSource] = useState<'after' | 'before'>('after');
   const [copiedRewritten, setCopiedRewritten] = useState<boolean>(false);
   const [scanningBook, setScanningBook] = useState<boolean>(false);
-  const [bookScanList, setBookScanList] = useState<ChapterAiSummary[] | null>(null);
+  const [bookScanList, setBookScanList] = useState<ChapterScanRow[] | null>(null);
   const [writingBack, setWritingBack] = useState<boolean>(false);
   const [rewriteSource, setRewriteSource] = useState<DeAiRewriteSource | null>(null);
 
@@ -141,6 +134,7 @@ export function useDeAiLabState(
     setRewriteResult(null);
     setEditableRewritten('');
     setBookScanList(null);
+    setScanningBook(false);
     setRewriteSource(null);
     setCustomCliches([]);
     setCustomClicheInput('');
@@ -174,15 +168,11 @@ export function useDeAiLabState(
     isMountedRef,
     intensity,
     setIntensity,
-    mode,
-    setMode,
     genreProfile,
     autoGenreProfile,
     setGenreProfile,
     preserveDialogue,
     setPreserveDialogue,
-    chunkLongText,
-    setChunkLongText,
     customCliches,
     setCustomCliches,
     customClicheInput,

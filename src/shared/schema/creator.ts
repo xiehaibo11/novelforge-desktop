@@ -10,7 +10,7 @@ export type CreatorPlatformId =
   | 'jjwxc'
   | 'shuqi'
   | '17k';
-export type PublishApiConnectorId = 'webhook' | 'wordpress' | 'github';
+export type PublishApiConnectorId = 'fanqie' | 'webhook' | 'wordpress' | 'github';
 export type PublishActionMode = 'publish' | 'draft' | 'schedule';
 
 export interface CreatorPlatformMeta {

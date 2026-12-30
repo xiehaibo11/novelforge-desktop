@@ -14,6 +14,12 @@ export function ConnectorFormFields({
 }: ConnectorFormFieldsProps): ReactElement {
   return (
     <>
+      {pubConfig.activeConnector === 'fanqie' && (
+        <p className="p-3 rounded-xl bg-panel/60 border border-border text-xs text-slate-300 leading-relaxed">
+          先到「各大平台扫码登录」登录番茄作家，并在番茄建好同名的书。发布时会弹出番茄窗口，自动按章号顺序填稿、检测、提交；想停就关掉那个窗口。
+        </p>
+      )}
+
       {pubConfig.activeConnector === 'webhook' && (
         <div className="space-y-3 text-xs">
           <div>

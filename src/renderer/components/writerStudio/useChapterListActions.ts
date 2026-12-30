@@ -1,17 +1,20 @@
+import { useRef } from 'react';
 import type { ChapterItem } from '@shared/types';
-import { compileBookTxt, compileBookMarkdown, createPlaceholderChapter } from './writerStudioHelpers';
+import { compileBookTxt, compileBookMarkdown, createPlaceholderChapter, replaceWith } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions } from './writerStudioTypes';
 import { chapterTitleBody, formatChapterTitle } from '@shared/chapterTitle';
 
 export function useChapterListActions(ctx: WriterStudioShared): ChapterListActions {
   const {
     api, project, chapters, characters, foreshadows, fusionHistory, onSelectChapterId, onChaptersSaved,
-    onSendChapterToDeAi, onNotify, isMountedRef, projectIdRef, activeChapter, draftTitle, draftStatus, draftHook,
-    draftConflict, draftPayoff, draftMeme, draftSceneBeats, draftContent, setSavingChapter, generatingMode, setExportingType,
+    onSendChapterToDeAi, onNotify, isMountedRef, projectIdRef, activeChapter, draftChapterId, generatingChapterIdRef, activeChapterIdRef, lastSentDraftRef, setDraftTitle, draftTitle, draftStatus, draftHook,
+    draftConflict, draftPayoff, draftMeme, draftSceneBeats, draftContent, setSavingChapter, writingChapterId, setExportingType,
     chaptersRef, isDirty, selectedImportBlueprint,
   } = ctx;
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   function buildUpdatedActiveChapter(): ChapterItem | null {
     if (!activeChapter) return null;
+    if (draftChapterId !== activeChapter.id) return activeChapter;
     const next: ChapterItem = {
       ...activeChapter,
       title: draftTitle.trim() || `第${activeChapter.chapterNo}章`,
@@ -31,18 +34,30 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
     return next;
   }
 
-  async function persistChapterList(
-    nextList: ChapterItem[],
+  function persistChapterList(
+    next: ChapterItem[] | ((latest: ChapterItem[]) => ChapterItem[]),
     successMsg?: string,
     targetProjectId?: string,
   ): Promise<boolean> {
-    const saveProjectId = targetProjectId ?? projectIdRef.current;
+    const job = saveQueueRef.current.then(() => saveChapterList(next, successMsg, targetProjectId ?? projectIdRef.current));
+    saveQueueRef.current = job;
+    return job;
+  }
+
+  async function saveChapterList(
+    next: ChapterItem[] | ((latest: ChapterItem[]) => ChapterItem[]),
+    successMsg: string | undefined,
+    saveProjectId: string,
+  ): Promise<boolean> {
+    // 排队期间换了书：手上的最新列表已经是另一本的，不能拿来改
+    if (typeof next === 'function' && projectIdRef.current !== saveProjectId) return false;
     setSavingChapter(true);
     try {
-      const res = await api.saveChapters(nextList, saveProjectId);
+      const res = await api.saveChapters(typeof next === 'function' ? next(chaptersRef.current) : next, saveProjectId);
       if (!isMountedRef.current) return false;
       if (res.ok) {
         if (projectIdRef.current === saveProjectId) {
+          chaptersRef.current = res.data;
           onChaptersSaved(res.data);
         }
         if (successMsg) {
@@ -64,48 +79,52 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
     }
   }
 
+  /** 并入正在看的这一章没保存的改动；AI 正在写的章除外，那是写到一半的正文 */
+  function withDraft(latest: ChapterItem[]): ChapterItem[] {
+    const updated = isDirty && generatingChapterIdRef.current !== activeChapter?.id ? buildUpdatedActiveChapter() : null;
+    return updated ? replaceWith(updated)(latest) : latest;
+  }
+
   async function handleSaveCurrentChapter(): Promise<void> {
     const updated = buildUpdatedActiveChapter();
     if (!updated) return;
-    const nextList = chapters.map((ch) => (ch.id === updated.id ? updated : ch));
-    await persistChapterList(nextList, `已保存 ${updated.title}`);
+    if (generatingChapterIdRef.current === updated.id) {
+      onNotify('AI 正在写这一章，写完会自动保存', 'info');
+      return;
+    }
+    lastSentDraftRef.current = updated;
+    if (!(await persistChapterList(replaceWith(updated), `已保存 ${updated.title}`))) return;
+    // 标题保存时会整理格式，编辑器跟着换成存下来的样子
+    const stored = chaptersRef.current.find((ch) => ch.id === updated.id);
+    if (stored && activeChapterIdRef.current === stored.id) setDraftTitle((now) => (now === draftTitle ? stored.title : now));
+  }
+
+  async function handleDismissFactDoubts(): Promise<void> {
+    await persistChapterList((latest) => withDraft(latest).map((ch) => (ch.id === activeChapter?.id ? { ...ch, factDoubts: undefined } : ch)));
   }
 
   async function handleSwitchChapter(targetId: string): Promise<void> {
     if (targetId === activeChapter?.id) return;
-    if (generatingMode !== null) {
-      onNotify('当前正在四幕生成本章正文，请等待完成后再切换章节', 'info');
-      return;
-    }
-    if (isDirty) {
-      const updated = buildUpdatedActiveChapter();
-      if (updated) {
-        const nextList = chaptersRef.current.map((ch) => (ch.id === updated.id ? updated : ch));
-        if (!(await persistChapterList(nextList))) return;
-      }
-    }
+    if (isDirty && generatingChapterIdRef.current !== activeChapter?.id && !(await persistChapterList(withDraft))) return;
     onSelectChapterId(targetId);
   }
 
   async function handleAddChapter(): Promise<void> {
-    if (generatingMode !== null) {
-      onNotify('当前正在生成本章正文，请等待完成后再新建章节', 'info');
+    if (writingChapterId !== null) {
+      onNotify('AI 正在写作，点「停止」后再新建章节', 'info');
       return;
     }
-    const baseList = isDirty
-      ? chaptersRef.current.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
-      : [...chaptersRef.current];
-    const nextNo = baseList.length + 1;
+    const nextNo = chaptersRef.current.length + 1;
     const created = createPlaceholderChapter(nextNo);
-    const ok = await persistChapterList([...baseList, created], `已新建第 ${nextNo} 章`);
+    const ok = await persistChapterList((latest) => [...withDraft(latest), created], `已新建第 ${nextNo} 章`);
     if (ok) {
       onSelectChapterId(created.id);
     }
   }
 
   async function handleDeleteChapter(chapterIds: readonly string[]): Promise<void> {
-    if (generatingMode !== null) {
-      onNotify('当前正在生成本章正文，暂不可删除章节', 'info');
+    if (writingChapterId !== null) {
+      onNotify('AI 正在写作，点「停止」后再删除章节', 'info');
       return;
     }
     const doomed = new Set(chapterIds);
@@ -113,7 +132,7 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
     const removed = chaptersRef.current.length - remaining.length;
     if (removed === 0) return;
     const ok = await persistChapterList(
-      remaining,
+      (latest) => latest.filter((ch) => !doomed.has(ch.id)),
       remaining.length === 0
         ? `已删除 ${removed} 章，目录已清空，可随时新建空白章或导入融书蓝图`
         : `已删除 ${removed} 章`,
@@ -130,15 +149,12 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       return;
     }
     const existingTitles = new Set(chapters.map((c) => chapterTitleBody(c.title)));
-    const baseList = isDirty
-      ? chapters.map((ch) => (ch.id === activeChapter?.id ? buildUpdatedActiveChapter() ?? ch : ch))
-      : [...chapters];
     const additions: ChapterItem[] = [];
     for (const beat of latest.goldenThreeChapters) {
       if (existingTitles.has(chapterTitleBody(beat.title))) {
         continue;
       }
-      const chapterNo = baseList.length + additions.length + 1;
+      const chapterNo = chapters.length + additions.length + 1;
       additions.push({
         id: `ch-bp-${Date.now()}-${beat.chapterNo}-${Math.random().toString(36).slice(2, 5)}`,
         chapterNo,
@@ -158,7 +174,7 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       return;
     }
     const ok = await persistChapterList(
-      [...baseList, ...additions],
+      (latest) => [...withDraft(latest), ...additions],
       `已从融书蓝图一键导入 ${additions.length} 个细纲章节`,
     );
     if (ok && additions[0]) {
@@ -201,10 +217,7 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       onNotify('当前章节暂无正文，请先扩写或撰写后再送去 AI 味检测', 'error');
       return;
     }
-    if (isDirty) {
-      const nextList = chapters.map((ch) => (ch.id === current.id ? current : ch));
-      await persistChapterList(nextList);
-    }
+    if (isDirty) await persistChapterList(replaceWith(current));
     onSendChapterToDeAi(current);
   }
 
@@ -213,6 +226,7 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
     persistChapterList,
     handleSaveCurrentChapter,
     handleSwitchChapter,
+    handleDismissFactDoubts,
     handleAddChapter,
     handleDeleteChapter,
     handleImportFromBlueprint,

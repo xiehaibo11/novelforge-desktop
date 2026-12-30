@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { AlertCircle, AlertTriangle, Loader2, RefreshCw, ScanSearch, Wand2 } from 'lucide-react';
+import { AlertCircle, Loader2, RefreshCw, ScanSearch, Wand2 } from 'lucide-react';
 import type { AiDetectionReport, DeAiResult } from '@shared/types';
 import { getRiskMeta } from './deAiLabFormat';
 import type { MetricCardItem, ResultTab } from './deAiLabFormat';
@@ -85,18 +85,11 @@ export function DeAiResultPane({
             </div>
           )}
 
-          {rewriteResult?.warning && (
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <span>{rewriteResult.warning}</span>
-            </div>
-          )}
-
           {busy && !activeReport ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-slate-400">
               <Loader2 className="w-8 h-8 animate-spin text-cyber" />
               <p className="text-sm">
-                {rewriting ? '正在重塑句式并降低 AI 味评分…' : '正在逐句扫描套话、说教与节奏指标…'}
+                {rewriting ? 'AI 正在找问题、改写，再和原文逐段比较，约 1 分钟…' : 'AI 正在逐句检测，约 20 秒…'}
               </p>
             </div>
           ) : !activeReport || !riskMeta ? (
@@ -105,9 +98,9 @@ export function DeAiResultPane({
                 <ScanSearch className="w-6 h-6 text-cyber" />
               </div>
               <div className="space-y-1.5 max-w-md">
-                <p className="text-sm font-semibold text-slate-100">等待启动 AI 味诊断与去味引擎</p>
+                <p className="text-sm font-semibold text-slate-100">还没有检测</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  左侧已预载一篇典型高 AI 味示例草稿，点击下方即可立即查看 6 维量化体检报告，或直接一键去 AI 味查看红绿 Diff 降分效果。
+                  左侧载入正文后，可以先让 AI 检测，也可以直接一键去 AI 味，改完逐段和原文对比。
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -117,7 +110,7 @@ export function DeAiResultPane({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40"
                 >
                   <ScanSearch className="w-3.5 h-3.5" />
-                  立即检测示例稿
+                  检测 AI 味
                 </button>
                 <button
                   type="button"

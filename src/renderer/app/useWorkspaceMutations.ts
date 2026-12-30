@@ -5,7 +5,8 @@ import type { AppSession } from './useAppSession';
 export interface WorkspaceMutations {
   readonly handleProjectUpdated: (updated: NovelProject) => void;
   readonly applyNewWorkspaceSnapshot: (next: WorkspaceState) => void;
-  readonly handleChaptersSaved: (nextChapters: ChapterItem[]) => void;
+  /** 传了 projectId 时，只有当前还是那本书才更新，防止耗时任务的结果写进别的书 */
+  readonly handleChaptersSaved: (nextChapters: ChapterItem[], projectId?: string) => void;
   readonly handleCharactersSaved: (nextCharacters: CharacterCard[]) => void;
   readonly handleForeshadowsSaved: (nextForeshadows: ForeshadowItem[]) => void;
   readonly handleStoryLedgerSaved: (nextLedger: StoryLedger) => void;
@@ -53,9 +54,9 @@ export function useWorkspaceMutations(session: AppSession): WorkspaceMutations {
     setWorkspaceResetVersion((v) => v + 1);
     setProjectMenuOpen(false);
   }, []);
-  const handleChaptersSaved = useCallback((nextChapters: ChapterItem[]): void => {
+  const handleChaptersSaved = useCallback((nextChapters: ChapterItem[], projectId?: string): void => {
     setWorkspace((prev) => {
-      if (!prev) return prev;
+      if (!prev || (projectId && prev.project.id !== projectId)) return prev;
       const totalWords = nextChapters.reduce(
         (sum, ch) => sum + ch.content.replace(/\s+/g, '').length,
         0,

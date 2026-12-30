@@ -7,12 +7,17 @@ import type {
   PublishActionMode,
   PublishApiConfig,
 } from '@shared/types';
+import { openFactDoubts } from '@shared/factDoubts';
+import type { BatchPolish } from '../../app/useBatchPolish';
+import { PolishBar, PolishRowInfo } from './ChapterPolish';
 import { PUBLISH_STATUS_BADGE } from './constants';
+import type { UsedAiSelectProps } from './FanqiePublishBox';
 import { PublishFooter } from './PublishFooter';
 import { countWords } from './publishHelpers';
 import type { PublishSubTab } from './types';
 
-export interface ChapterQueueCardProps {
+export interface ChapterQueueCardProps extends UsedAiSelectProps {
+  readonly polish: BatchPolish;
   readonly chapters: ChapterItem[];
   readonly selectedIds: string[];
   readonly qualityResults: Record<string, ChapterQualityGateResult>;
@@ -36,6 +41,7 @@ export interface ChapterQueueCardProps {
 }
 
 export function ChapterQueueCard({
+  polish,
   chapters,
   selectedIds,
   qualityResults,
@@ -56,6 +62,8 @@ export function ChapterQueueCard({
   publishMode,
   setPublishMode,
   publishingBatch,
+  usedAi,
+  setUsedAi,
 }: ChapterQueueCardProps): ReactElement {
   return (
     <div className="p-4 rounded-2xl bg-surface border border-border space-y-3">
@@ -105,6 +113,8 @@ export function ChapterQueueCard({
           </button>
         </div>
       </div>
+
+      <PolishBar polish={polish} chapters={chapters} selectedIds={selectedIds} />
 
       <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
         {chapters.map((ch) => {
@@ -170,6 +180,9 @@ export function ChapterQueueCard({
                         已发渠道：{ch.publishedPlatforms.join(' / ')}
                       </span>
                     )}
+                    {openFactDoubts(ch).length > 0 && (
+                      <span className="text-amber-300">⚠ {openFactDoubts(ch).length} 处前后可能对不上，点「编辑正文」看</span>
+                    )}
                     {gate && (
                       <span
                         className={
@@ -177,7 +190,7 @@ export function ChapterQueueCard({
                         }
                       >
                         {gate.passed
-                          ? `✓ 质检通过（AI味 ${gate.aiScore}分）`
+                          ? `✓ 质检通过（${ch.aiScore === undefined ? 'AI 味还没检测' : `AI味 ${ch.aiScore}分`}）`
                           : `⚠ ${gate.issues.join('；')}`}
                       </span>
                     )}
@@ -213,6 +226,7 @@ export function ChapterQueueCard({
                   官站发本章
                 </button>
               </div>
+              <PolishRowInfo polish={polish} chapter={ch} />
             </div>
           );
         })}
@@ -230,6 +244,8 @@ export function ChapterQueueCard({
         publishingBatch={publishingBatch}
         selectedIds={selectedIds}
         setSubTab={setSubTab}
+        usedAi={usedAi}
+        setUsedAi={setUsedAi}
       />
     </div>
   );

@@ -16,7 +16,7 @@ export async function reviewChapter(
   deps: WriterDeps,
   req: ChapterReviewRequest,
 ): Promise<ChapterReviewReport> {
-  const localReport = buildLocalChapterReview(req, deps.deAi);
+  const localReport = buildLocalChapterReview(req);
   if (!req.useLlm || countChars(req.chapter.content) === 0) {
     return localReport;
   }
@@ -42,7 +42,7 @@ export async function reviewChapter(
 
   try {
     const raw = await callLlmChat(
-      preferFastCliJsonConfig(llmConfig),
+      { ...preferFastCliJsonConfig(llmConfig), cliEffort: 'medium' },
       [
         {
           role: 'system',
@@ -57,8 +57,8 @@ export async function reviewChapter(
             `目标字数：${req.targetWords ?? 4000} 字（当前实写 ${countChars(trimmedContent)} 字）`,
             `本章细纲：\n- Hook：${req.chapter.outlineHook}\n- 冲突：${req.chapter.outlineConflict}\n- 爽点：${req.chapter.outlinePayoff}\n- 金句：${req.chapter.memeLine}`,
             beatsBlock,
-            `角色圣经：\n${formatCharacterSummary(req.characters)}`,
-            `未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows)}`,
+            `角色圣经：\n${formatCharacterSummary(req.characters, trimmedContent)}`,
+            `未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows, trimmedContent)}`,
             ledgerBlock,
             buildWriterSkillBlock(req.project, 'review', req.chapter.chapterNo),
             `待审查正文：\n${contentForReview}`,

@@ -1,10 +1,10 @@
 // IPC 通道：写作生成、场景规划、审阅、修订与账本抽取。
 
 import { IPC_CHANNELS } from '../../../shared/ipc';
-import type { ChapterAiSummary, ChapterGenerateResponse, ChapterReviewReport, ChapterReviseResponse, ExtractLedgerResponse, NextChapterOutlineResponse, PlanSceneBeatsResponse, WorkspaceState, WriterProgressEvent } from '../../../shared/types';
+import type { ChapterGenerateResponse, ChapterReviewReport, ChapterReviseResponse, ExtractLedgerResponse, NextChapterOutlineResponse, PlanSceneBeatsResponse, WorkspaceState, WriterProgressEvent } from '../../../shared/types';
+import { withChapterLock } from '../../services/writer/chapterLock';
 import { buildGeneratedChapterPatch } from '../../services/writer/generatedChapterPatch';
 import type { IpcHandlerDeps } from '../deps';
-import { isStringArray } from '../guards';
 import { registerChannel } from '../registerChannel';
 import { toSafeResult, validationError } from '../safeResult';
 import { parseChapterGenerateRequest } from '../validators/writerGenerate';
@@ -18,7 +18,7 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
     if (!req) {
       return validationError('写作扩写/续写请求参数无效');
     }
-    return toSafeResult(async () => {
+    return toSafeResult(() => withChapterLock(req.chapter.id, '写作', async () => {
       const originProjectId = req.projectId ?? (await storage.getActiveProjectId());
       const result = await writer.generateChapterText(req, (progress: WriterProgressEvent) => {
         if (!event.sender.isDestroyed()) {
@@ -27,7 +27,7 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
             projectId: originProjectId,
           });
         }
-      });
+      }, await storage.getActiveChapters(originProjectId));
       // 主进程兜底自动落盘：严格按发起任务时的 originProjectId 写入，避免中途切换项目导致串写
       try {
         await storage.updateChapter(originProjectId, req.chapter.id, (prevCh) =>
@@ -37,8 +37,12 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
         // Best-effort main-process durability net
       }
       return result;
-    }, 'WRITER_GENERATE_ERROR');
+    }), 'WRITER_GENERATE_ERROR');
   });
+
+  registerChannel<void>(IPC_CHANNELS.WRITER_STOP, async () =>
+    toSafeResult(() => writer.stopWriting(), 'WRITER_STOP_ERROR'),
+  );
 
   registerChannel<PlanSceneBeatsResponse>(
     IPC_CHANNELS.WRITER_PLAN_SCENE_BEATS,
@@ -47,7 +51,7 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
       if (!req) {
         return validationError('拆解本章分场剧本的请求参数无效');
       }
-      return toSafeResult(() => writer.planChapterSceneBeats(req), 'WRITER_SCENE_BEATS_ERROR');
+      return toSafeResult(async () => writer.planChapterSceneBeats(req, await storage.getActiveChapters()), 'WRITER_SCENE_BEATS_ERROR');
     },
   );
 
@@ -69,7 +73,7 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
       if (!req) {
         return validationError('按审稿意见精修正文的请求参数无效');
       }
-      return toSafeResult(() => writer.reviseChapterByReview(req), 'WRITER_REVISE_ERROR');
+      return toSafeResult(() => withChapterLock(req.chapter.id, '精修', () => writer.reviseChapterByReview(req)), 'WRITER_REVISE_ERROR');
     },
   );
 
@@ -123,22 +127,9 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
         return validationError('生成下一章细纲的请求参数无效');
       }
       return toSafeResult(
-        () => writer.generateNextChapterOutline(req),
+        async () => writer.generateNextChapterOutline(req, await storage.getActiveChapters()),
         'WRITER_NEXT_OUTLINE_ERROR',
       );
-    },
-  );
-
-  registerChannel<ChapterAiSummary[]>(
-    IPC_CHANNELS.WRITER_SCAN_BOOK_AI,
-    async (_event, rawCustomCliches) => {
-      if (rawCustomCliches !== undefined && !isStringArray(rawCustomCliches)) {
-        return validationError('自定义违禁词列表格式无效');
-      }
-      return toSafeResult(async () => {
-        const chapters = await storage.getActiveChapters();
-        return writer.scanBookAiHealth(chapters, rawCustomCliches);
-      }, 'WRITER_SCAN_ERROR');
     },
   );
 }

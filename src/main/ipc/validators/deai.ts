@@ -8,9 +8,6 @@ export function parseDeAiOptions(raw: unknown): DeAiOptions | null {
   if (!isRecord(raw)) {
     return null;
   }
-  if (raw.mode !== 'local' && raw.mode !== 'llm') {
-    return null;
-  }
   if (!isOneOf(raw.intensity, DEAI_INTENSITIES)) {
     return null;
   }
@@ -22,7 +19,6 @@ export function parseDeAiOptions(raw: unknown): DeAiOptions | null {
   }
 
   const parsed: DeAiOptions = {
-    mode: raw.mode,
     intensity: raw.intensity,
     preserveDialogue: raw.preserveDialogue,
     styleTags: [...raw.styleTags],
@@ -41,11 +37,8 @@ export function parseDeAiOptions(raw: unknown): DeAiOptions | null {
     }
     parsed.customCliches = [...raw.customCliches];
   }
-  if (raw.chunkLongText !== undefined) {
-    if (typeof raw.chunkLongText !== 'boolean') {
-      return null;
-    }
-    parsed.chunkLongText = raw.chunkLongText;
+  if (isStringArray(raw.overusedPhrases)) {
+    parsed.overusedPhrases = raw.overusedPhrases.slice(0, 40);
   }
 
   return parsed;

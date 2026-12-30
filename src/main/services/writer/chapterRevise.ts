@@ -3,20 +3,19 @@ import type {
   ChapterReviseResponse,
 } from '../../../shared/types';
 import { CHAPTER_MIN_CHARS } from '../../../shared/constants';
-import { inferDeAiGenreProfile } from '../../../shared/deAiGenre';
 import { callLlmChat, isLlmConfigured } from '../llmClient';
 import { cleanChapterChunk } from './actRelay';
 import { formatCharacterSummary } from './characters';
 import { DEFAULT_CHAPTER_TARGET_WORDS } from './constants';
 import type { WriterDeps } from './deps';
 import { formatSceneBeatsOverview } from './sceneBeats';
-import { buildWriterSkillBlock } from './skillBlock';
+import { buildChapterSkillBlock } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
 import { clamp, countChars } from './textUtils';
 
 export { reviewChapter } from './chapterReview';
 
-/** 按审稿意见精修章节：大模型优先，失败回退本地规则精修 */
+/** 按审稿意见精修章节：由大模型完成，失败就报错，正文保持原样 */
 export async function reviseChapterByReview(
   deps: WriterDeps,
   req: ChapterReviseRequest,
@@ -30,28 +29,9 @@ export async function reviseChapterByReview(
     };
   }
 
-  const fallbackLocalRevise = async (warning?: string): Promise<ChapterReviseResponse> => {
-    const deAiRes = await deps.deAi.rewriteDeAi(original, {
-      mode: 'local',
-      intensity: 'medium',
-      preserveDialogue: true,
-      styleTags: req.project.styles,
-      genreProfile: inferDeAiGenreProfile(req.project.styles),
-    });
-    return {
-      revisedContent: deAiRes.rewrittenText,
-      fixedSummary: `已使用本地规则清洗套话与书面腔（AI 味分变化 ${deAiRes.scoreDelta}）；若需重写跑偏场景建议开启大模型精修。`,
-      modeUsed: 'local',
-      ...(warning ? { warning } : {}),
-    };
-  };
-
-  if (!req.useLlm) {
-    return fallbackLocalRevise();
-  }
   const llmConfig = await deps.getLlmConfig();
-  if (!isLlmConfigured(llmConfig)) {
-    return fallbackLocalRevise('未配置大模型，已使用本地规则进行细节与去 AI 味精修。');
+  if (!req.useLlm || !isLlmConfigured(llmConfig)) {
+    throw new Error('按意见精修由 AI 来做，请先到「设置」里连接大模型，并在写作工坊选用大模型');
   }
 
   const targetWords = clamp(req.targetWords ?? DEFAULT_CHAPTER_TARGET_WORDS, 1200, 5500);
@@ -69,7 +49,7 @@ export async function reviseChapterByReview(
       : '';
 
   const systemPrompt =
-    buildWriterSkillBlock(req.project, 'chapter', req.chapter.chapterNo) +
+    buildChapterSkillBlock(req.project, req.chapter) +
     '\n只在原文和审稿意见范围内应用以上技巧，不新增支线或改变既有事实。\n' +
     '你是番茄小说月入十万级金牌精修主编，擅长根据审稿意见对已有章节正文进行“定点外科手术式精修”：严格拉回跑偏的场景与标题锚点，补足五感/器物/微动作细节，统一角色姓名与记忆账本，剔除注水废话与 AI 套话。直接输出修订后的完整纯正文，不要加任何标题、解释或 Markdown 标记。';
 
@@ -101,7 +81,7 @@ export async function reviseChapterByReview(
               `目标成稿字数：约 ${aimWords} 字，不得少于 ${minTotal} 字`,
               `本章细纲：Hook=${req.chapter.outlineHook} ｜ 冲突=${req.chapter.outlineConflict} ｜ 爽点=${req.chapter.outlinePayoff}`,
               beatsBlock,
-              `角色圣经：\n${formatCharacterSummary(req.characters)}`,
+              `角色圣经：\n${formatCharacterSummary(req.characters, original)}`,
               ledgerBlock,
               `【本次必须逐条修复的审稿意见】\n${issueLines || '1. 强化五感与动作细节，收紧注水段落，贴紧本章标题与细纲。'}`,
               `【原文】\n${original}`,
@@ -120,9 +100,7 @@ export async function reviseChapterByReview(
         );
       }
       if (countChars(revised) < minTotal) {
-        return fallbackLocalRevise(
-          `大模型精修稿只有 ${countChars(revised)} 字（原文 ${originalChars} 字），疑似截断或删稿，已回退本地规则精修，正文没有被改短。`,
-        );
+        throw new Error(`大模型两次都写短了（${countChars(revised)} 字，原文 ${originalChars} 字）`);
       }
       return {
         revisedContent: revised,
@@ -146,7 +124,7 @@ export async function reviseChapterByReview(
           role: 'user',
           content: [
             `本章标题：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
-            `角色圣经：\n${formatCharacterSummary(req.characters)}`,
+            `角色圣经：\n${formatCharacterSummary(req.characters, original)}`,
             ledgerBlock,
             beatsBlock,
             `【审稿意见】\n${issueLines}`,
@@ -175,7 +153,7 @@ export async function reviseChapterByReview(
             role: 'user',
             content: [
               `本章标题：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
-              `角色圣经：\n${formatCharacterSummary(req.characters)}`,
+              `角色圣经：\n${formatCharacterSummary(req.characters, original)}`,
               ledgerBlock,
               `【审稿意见】\n${issueLines}`,
               `【刚精修完的上半章末尾（请无缝承接人名与场景）】\n${revisedFirst.slice(-900)}`,
@@ -207,6 +185,6 @@ export async function reviseChapterByReview(
     };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '请求失败';
-    return fallbackLocalRevise(`大模型精修失败（${reason}），已自动回退本地规则精修。`);
+    throw new Error(`${reason}，正文没有改动，可以再点一次`);
   }
 }

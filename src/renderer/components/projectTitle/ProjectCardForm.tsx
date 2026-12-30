@@ -139,7 +139,7 @@ export function ProjectCardForm({
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-medium text-slate-300">风格基因标签</span>
             <span className="text-xs font-mono tabular-nums text-slate-400">
-              已选 {styles.length} 项
+              已选 {styles.length} 项 · 点选即保存，下一章生效
             </span>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -15,6 +15,7 @@ export function buildNavItems(
   workspace: WorkspaceState,
   writerBgStatus: BackgroundStatus | null,
   videoBgStatus: BackgroundStatus | null,
+  polishLabel: string | null,
 ): ReadonlyArray<NavItem> {
   return [
     {
@@ -67,8 +68,8 @@ export function buildNavItems(
     {
       id: 'publish',
       label: '连载与发布中心',
-      desc: '排期、官站登录与一键发布',
-      icon: <Rocket className="w-4 h-4" />,
+      desc: polishLabel ?? '排期、官站登录与一键发布',
+      icon: polishLabel ? <Loader2 className="w-4 h-4 animate-spin text-accent" /> : <Rocket className="w-4 h-4" />,
       badge: workspace.chapters.filter((c) => c.publishStatus === 'published').length || undefined,
     },
     {

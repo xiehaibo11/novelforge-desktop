@@ -94,11 +94,11 @@ export function createMainWindow(
       ? 1
       : dialog.showMessageBoxSync(win, {
           type: 'warning',
-          buttons: ['返回保存', '不保存，直接关闭'],
+          buttons: ['返回', '直接关闭'],
           defaultId: 0,
           cancelId: 0,
-          message: '本章有未保存的修改',
-          detail: '现在关闭，这些修改会丢失。可以先返回点「保存本章」。',
+          message: '有未保存的修改，或 AI 还在写作',
+          detail: '现在关闭，没保存的修改和正在写的这一章会丢失。可以先返回，点「停止」或「保存本章」。',
         });
     if (choice === 1) event.preventDefault();
   });

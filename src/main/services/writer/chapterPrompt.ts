@@ -1,9 +1,10 @@
-import type { ChapterGenerateRequest } from '../../../shared/types';
-import { MEME_GUIDE_BLOCK } from '../writerMemes';
+import type { ChapterGenerateRequest, ChapterItem } from '../../../shared/types';
+import { buildStyleDemandBlock, MEME_GUIDE_BLOCK, ORIGINAL_LINE_BLOCK } from '../writerMemes';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
-import { buildContinuityRules } from './continuityRules';
+import { buildContinuityRules, formatAvoidRepeatBlock } from './continuityRules';
 import { formatFusionDnaBlock } from './fusionDna';
-import { buildWriterSkillBlock } from './skillBlock';
+import { describeFocus, formatEarlierChapters, recentText } from './recall';
+import { buildChapterSkillBlock } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
 
 /** 四幕接力正文的系统提示词（逐字保留原文） */
@@ -13,7 +14,9 @@ export const CHAPTER_SYSTEM_PROMPT =
   '5) 严禁输出任何标题、幕名（如“第一幕”）、解释或 Markdown 代码块；6) 严禁出现“不是……而是……”对称辩证句、密集破折号“——”插播、以及“缓缓睁开、眼神中闪过一丝、嘴角微微上扬、薄唇轻抿、骨节分明的手指、深邃的眼眸、微微蹙眉、带着一丝玩味、空气中弥漫着、空气仿佛凝固、仿佛过了一个世纪、命运的齿轮、这一刻他终于明白、值得一提的是、总而言之、从此踏上”等 AI 套话。直接输出纯小说正文段落。';
 
 /** 组装章节写作共享上下文（人设、细纲、账本、文风样板等） */
-export function buildChapterSharedContextLines(req: ChapterGenerateRequest): string[] {
+export function buildChapterSharedContextLines(req: ChapterGenerateRequest, bookChapters?: readonly ChapterItem[]): string[] {
+  const { chapterNo } = req.chapter;
+  const focus = describeFocus(req.chapter, req.sceneBeats ?? req.chapter.sceneBeats, req.previousChapterSummary);
   const ledgerBlock = formatStoryLedgerContext(req.storyLedger);
   const fusionDnaBlock = formatFusionDnaBlock(req.fusionDna);
   const effectiveStyleSample = (req.styleSample ?? req.storyLedger?.styleSample ?? '').trim();
@@ -30,17 +33,21 @@ export function buildChapterSharedContextLines(req: ChapterGenerateRequest): str
     `风格标签：${req.project.styles.join('、') || '快节奏、强代入、画面感强、去AI味'}`,
     fusionDnaBlock,
     `本章四拍细纲：\n- 开篇钩子：${req.chapter.outlineHook || '迅速切入冲突'}\n- 核心冲突：${req.chapter.outlineConflict || '强压对峙与博弈'}\n- 章节爽点：${req.chapter.outlinePayoff || '亮牌破局反杀'}\n- 预埋金句：${req.chapter.memeLine || '自然贴合人设的亮眼台词'}`,
-    `出场角色圣经（严禁乱改名或违背人设）：\n${formatCharacterSummary(req.characters)}`,
-    `当前未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows)}`,
+    `出场角色圣经（严禁乱改名或违背人设）：\n${formatCharacterSummary(req.characters, `${focus}\n${recentText(bookChapters, chapterNo)}`)}`,
+    `当前未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows, focus)}`,
     ledgerBlock,
+    formatEarlierChapters(bookChapters, chapterNo, focus),
     styleSampleBlock,
     MEME_GUIDE_BLOCK,
-    buildWriterSkillBlock(req.project, 'chapter', req.chapter.chapterNo),
+    buildStyleDemandBlock(req.project.styles),
+    ORIGINAL_LINE_BLOCK,
+    buildChapterSkillBlock(req.project, req.chapter),
     req.previousChapterSummary?.trim()
       ? `上一章结尾衔接上下文（请保证剧情时间线与人物状态自然延续）：\n${req.previousChapterSummary.trim()}`
       : '',
     req.nextChapterOutline?.trim() ? `下一章已定细纲（只用来对准章末悬念）：\n${req.nextChapterOutline.trim()}` : '',
-    buildContinuityRules(req.chapter.chapterNo),
+    formatAvoidRepeatBlock(req.avoidRepeatNote),
+    buildContinuityRules(chapterNo),
   ].filter((line) => line.length > 0);
   return sharedContextLines;
 }

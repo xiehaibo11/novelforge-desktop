@@ -8,6 +8,7 @@ export interface DeAiBridge {
   readonly handleSendChapterToDeAi: (chapter: ChapterItem) => void;
   readonly handleWriteBackToChapter: (chapterId: string, content: string, aiScore?: number) => Promise<void>;
   readonly handleSendToDeAi: (openingSample: string) => void;
+  readonly handleChapterScored: (chapterId: string, content: string, aiScore: number) => void;
 }
 
 export function useDeAiBridge(
@@ -16,7 +17,7 @@ export function useDeAiBridge(
   notify: AppNotify,
   handleChaptersSaved: (nextChapters: ChapterItem[]) => void,
 ): DeAiBridge {
-  const { isMountedRef, projectIdRef, workspace, setActiveTab, setDeAiEditorText, setLinkedDeAiChapterId } = session;
+  const { isMountedRef, projectIdRef, workspace, setWorkspace, setActiveTab, setDeAiEditorText, setLinkedDeAiChapterId } = session;
   const handleSendChapterToDeAi = useCallback(
     (chapter: ChapterItem): void => {
       setLinkedDeAiChapterId(chapter.id);
@@ -69,5 +70,16 @@ export function useDeAiBridge(
     },
     [notify]
   );
-  return { handleSendChapterToDeAi, handleWriteBackToChapter, handleSendToDeAi };
+  const handleChapterScored = useCallback(
+    (chapterId: string, content: string, aiScore: number): void => {
+      setWorkspace((prev) =>
+        prev && {
+          ...prev,
+          chapters: prev.chapters.map((ch) => (ch.id === chapterId && ch.content === content ? { ...ch, aiScore } : ch)),
+        },
+      );
+    },
+    [setWorkspace],
+  );
+  return { handleSendChapterToDeAi, handleWriteBackToChapter, handleSendToDeAi, handleChapterScored };
 }

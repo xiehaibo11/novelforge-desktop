@@ -39,4 +39,6 @@ export interface LlmConfig {
   model: string;
   temperature: number;
   timeoutMs: number;
+  /** 只在单次调用时临时带上，不存设置：Claude 会员命令行降低思考深度，快些返回 */
+  cliEffort?: 'low' | 'medium';
 }

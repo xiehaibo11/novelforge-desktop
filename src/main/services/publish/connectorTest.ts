@@ -1,4 +1,6 @@
 import type { PublishApiConfig } from '../../../shared/types';
+import type { FanqiePage } from './fanqieSession';
+import { listFanqieBooks } from './fanqieSession';
 import {
   buildGitHubHeaders,
   buildWebhookHeaders,
@@ -11,9 +13,21 @@ import {
 
 export async function testConnector(
   config: PublishApiConfig,
+  openFanqiePage: () => FanqiePage,
 ): Promise<{ latencyMs: number; target: string; detail: string }> {
   const startedAt = Date.now();
   const connector = config.activeConnector;
+
+  if (connector === 'fanqie') {
+    const page = openFanqiePage();
+    const books = await listFanqieBooks(page);
+    page.close();
+    return {
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      target: '番茄作家后台',
+      detail: `番茄已登录，账号里有 ${books.length} 本书：${books.map((b) => `《${b.name}》`).join('、')}`,
+    };
+  }
 
   if (connector === 'webhook') {
     const endpoint = config.webhookUrl.trim();

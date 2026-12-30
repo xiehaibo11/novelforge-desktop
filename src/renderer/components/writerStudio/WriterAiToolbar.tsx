@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { ArrowRight, Clapperboard, ClipboardCheck, Cpu, Database, FastForward, Loader2, Rocket, Sparkles, Wand2, Zap } from 'lucide-react';
+import { ArrowRight, Clapperboard, ClipboardCheck, Cpu, Database, FastForward, Loader2, Rocket, Sparkles, Square, Wand2, Zap } from 'lucide-react';
 import { WriterContinuationPanel } from './WriterContinuationPanel';
 import type { WriterStudioAll } from './writerStudioTypes';
 
-export type WriterAiToolbarProps = Pick<WriterStudioAll, 'hasLlmConfigured' | 'onJumpToVideoDrama' | 'onJumpToPublish' | 'userToggledLlmRef' | 'showFusionOptions' | 'setShowFusionOptions' | 'useLlm' | 'setUseLlm' | 'direction' | 'setDirection' | 'customContinuePrompt' | 'setCustomContinuePrompt' | 'injectFusionDna' | 'setInjectFusionDna' | 'targetChapterWords' | 'activeChapter' | 'draftContent' | 'reviewingChapter' | 'extractingLedger' | 'generatingMode' | 'activeFusionDna' | 'dynamicFusionChips' | 'currentChapterWords' | 'remainingWordsToTarget' | 'nextChapter' | 'handleWriteNextChapter' | 'handleSendToDeAi' | 'handleExtractLedger' | 'handleReviewChapter' | 'handleGenerate'>;
+export type WriterAiToolbarProps = Pick<WriterStudioAll, 'hasLlmConfigured' | 'onJumpToVideoDrama' | 'onJumpToPublish' | 'userToggledLlmRef' | 'showFusionOptions' | 'setShowFusionOptions' | 'useLlm' | 'setUseLlm' | 'direction' | 'setDirection' | 'customContinuePrompt' | 'setCustomContinuePrompt' | 'injectFusionDna' | 'setInjectFusionDna' | 'targetChapterWords' | 'activeChapter' | 'draftContent' | 'reviewingChapter' | 'extractingLedger' | 'generatingMode' | 'activeFusionDna' | 'dynamicFusionChips' | 'currentChapterWords' | 'remainingWordsToTarget' | 'nextChapter' | 'handleWriteNextChapter' | 'isWriting' | 'handleStopWriting' | 'autoNextChapter' | 'handleToggleAutoNext' | 'handleSendToDeAi' | 'handleExtractLedger' | 'handleReviewChapter' | 'handleGenerate'>;
 
-export function WriterAiToolbar({ hasLlmConfigured, onJumpToVideoDrama, onJumpToPublish, userToggledLlmRef, showFusionOptions, setShowFusionOptions, useLlm, setUseLlm, direction, setDirection, customContinuePrompt, setCustomContinuePrompt, injectFusionDna, setInjectFusionDna, targetChapterWords, activeChapter, draftContent, reviewingChapter, extractingLedger, generatingMode, activeFusionDna, dynamicFusionChips, currentChapterWords, remainingWordsToTarget, nextChapter, handleWriteNextChapter, handleSendToDeAi, handleExtractLedger, handleReviewChapter, handleGenerate }: WriterAiToolbarProps): ReactElement {
+export function WriterAiToolbar({ hasLlmConfigured, onJumpToVideoDrama, onJumpToPublish, userToggledLlmRef, showFusionOptions, setShowFusionOptions, useLlm, setUseLlm, direction, setDirection, customContinuePrompt, setCustomContinuePrompt, injectFusionDna, setInjectFusionDna, targetChapterWords, activeChapter, draftContent, reviewingChapter, extractingLedger, generatingMode, activeFusionDna, dynamicFusionChips, currentChapterWords, remainingWordsToTarget, nextChapter, handleWriteNextChapter, isWriting, handleStopWriting, autoNextChapter, handleToggleAutoNext, handleSendToDeAi, handleExtractLedger, handleReviewChapter, handleGenerate }: WriterAiToolbarProps): ReactElement {
   // 已有正文时「四幕写满 / 按细纲扩写」先二次确认，避免整章覆盖
   const [confirmingExpand, setConfirmingExpand] = useState<boolean>(false);
   useEffect(() => {
@@ -58,7 +58,7 @@ export function WriterAiToolbar({ hasLlmConfigured, onJumpToVideoDrama, onJumpTo
           <button
             type="button"
             onClick={handleExpandClick}
-            disabled={generatingMode !== null}
+            disabled={isWriting}
             title="按照开篇钩子→核心冲突→高燃爽点→章末断章钩四幕结构，一气呵成写满整章"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-accent hover:bg-orange-500 text-white shadow-sm transition-colors disabled:opacity-50"
           >
@@ -78,7 +78,7 @@ export function WriterAiToolbar({ hasLlmConfigured, onJumpToVideoDrama, onJumpTo
             <button
               type="button"
               onClick={() => void handleGenerate('fill')}
-              disabled={generatingMode !== null}
+              disabled={isWriting}
               title={`保留已写的 ${currentChapterWords} 字，多段无缝续写补足剩余约 ${remainingWordsToTarget} 字`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-cyber hover:bg-sky-500 text-white shadow-sm transition-colors disabled:opacity-50"
             >
@@ -92,17 +92,45 @@ export function WriterAiToolbar({ hasLlmConfigured, onJumpToVideoDrama, onJumpTo
           )}
         </div>
 
-        {(nextChapter || currentChapterWords > 0) && (
-          <button
-            type="button"
-            onClick={() => void handleWriteNextChapter()}
-            disabled={generatingMode !== null || extractingLedger}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap bg-surface hover:bg-canvas text-slate-200 border border-border transition-colors disabled:opacity-45 shrink-0"
-          >
-            {extractingLedger ? '正在记账…' : '写下一章'}
-            <ArrowRight className="w-3 h-3" />
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {useLlm && hasLlmConfigured && (
+            <label
+              title="大模型写完一章后，自动记账、规划并接着写下一章，直到你点「停止」。写的过程中取消勾选，会写完当前这章再停"
+              className="inline-flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap cursor-pointer select-none"
+            >
+              <input
+                type="checkbox"
+                checked={autoNextChapter}
+                onChange={(e) => handleToggleAutoNext(e.target.checked)}
+                className="rounded border-border accent-cyber"
+              />
+              写完自动下一章
+            </label>
+          )}
+          {isWriting ? (
+            <button
+              type="button"
+              onClick={() => void handleStopWriting()}
+              title="立刻停下。空白章会保留已写完的几幕；重写旧章时停下，原来的正文不变"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/45 transition-colors"
+            >
+              <Square className="w-3 h-3 fill-current" />
+              停止
+            </button>
+          ) : (
+            (nextChapter || currentChapterWords > 0) && (
+              <button
+                type="button"
+                onClick={() => void handleWriteNextChapter()}
+                disabled={extractingLedger}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap bg-surface hover:bg-canvas text-slate-200 border border-border transition-colors disabled:opacity-45"
+              >
+                {extractingLedger ? '正在记账…' : '写下一章'}
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )
+          )}
+        </div>
       </div>
 
       {/* Row 2: Compact Single-Row Post-Writing Pipeline Tools */}
@@ -180,6 +208,7 @@ export function WriterAiToolbar({ hasLlmConfigured, onJumpToVideoDrama, onJumpTo
         injectFusionDna={injectFusionDna}
         setInjectFusionDna={setInjectFusionDna}
         generatingMode={generatingMode}
+        isWriting={isWriting}
         activeFusionDna={activeFusionDna}
         dynamicFusionChips={dynamicFusionChips}
         handleGenerate={handleGenerate}
