@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { PublishCenterViewProps, PublishFormState } from './types';
 import type { ChapterItem, ChapterQualityGateResult } from '@shared/types';
-import { formatDateInput } from './publishHelpers';
+import { formatDateInput, pendingChapterIds } from './publishHelpers';
 
 export interface ScheduleActions {
   readonly handleToggleSelect: (id: string) => void;
@@ -36,11 +36,8 @@ export function useScheduleActions(options: PublishCenterViewProps, form: Publis
   }
 
   function handleToggleSelectAll(): void {
-    if (selectedIds.length === chapters.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(chapters.map((c) => c.id));
-    }
+    const pending = pendingChapterIds(chapters);
+    setSelectedIds(pending.every((id) => selectedIds.includes(id)) ? [] : pending);
   }
 
   async function handleAutoSchedule(): Promise<void> {

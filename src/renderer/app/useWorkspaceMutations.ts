@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { AppSettings, ChapterItem, CharacterCard, DramaEpisode, ForeshadowItem, NovelProject, StoryLedger, WorkspaceState } from '@shared/types';
+import { resumeChapterId } from '../components/writerStudio/writerStudioHelpers';
 import type { AppSession } from './useAppSession';
 
 export interface WorkspaceMutations {
@@ -48,7 +49,7 @@ export function useWorkspaceMutations(session: AppSession): WorkspaceMutations {
     setAutoWriteChapterId(null);
     setVideoInitialChapterId(null);
     setPreferredTargetWords(next.project.targetChapterWords ?? 4000);
-    setActiveChapterId(next.chapters[0]?.id ?? null);
+    setActiveChapterId(resumeChapterId(next.chapters));
     setLinkedDeAiChapterId(next.chapters[0]?.id ?? null);
     setDeAiEditorText(next.chapters[0]?.content || next.project.draftText || '');
     setWorkspaceResetVersion((v) => v + 1);

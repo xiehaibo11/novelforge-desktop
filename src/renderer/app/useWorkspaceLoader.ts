@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import type { DesktopApi } from '@shared/ipc';
+import { resumeChapterId } from '../components/writerStudio/writerStudioHelpers';
 import type { AppSession } from './useAppSession';
 
 export interface WorkspaceLoaderController {
@@ -25,7 +26,7 @@ export function useWorkspaceLoader(api: DesktopApi, session: AppSession): Worksp
         setActiveChapterId((prev) =>
           prev && res.data.chapters.some((c) => c.id === prev)
             ? prev
-            : res.data.chapters[0]?.id ?? null,
+            : resumeChapterId(res.data.chapters),
         );
         setLinkedDeAiChapterId(res.data.chapters[0]?.id ?? null);
         setDeAiEditorText(res.data.chapters[0]?.content || res.data.project.draftText || '');

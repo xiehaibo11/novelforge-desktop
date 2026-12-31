@@ -2,11 +2,13 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { BookMarked, Loader2, PanelLeftClose, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { STATUS_META } from './constants';
 import { countWords } from './writerStudioHelpers';
+import { useRailFollow } from './useRailFollow';
 import type { WriterStudioAll } from './writerStudioTypes';
 
-export type WriterChapterRailProps = Pick<WriterStudioAll, 'chapters' | 'setShowChapterRail' | 'chapterRailQuery' | 'setChapterRailQuery' | 'chapterRailVolume' | 'setChapterRailVolume' | 'chapterRailLimit' | 'setChapterRailLimit' | 'targetChapterWords' | 'generatingNextOutline' | 'activeChapter' | 'draftTitle' | 'draftStatus' | 'savingChapter' | 'isWriting' | 'chapterVolumes' | 'filteredRailChapters' | 'visibleRailChapters' | 'totalBookWords' | 'currentChapterWords' | 'handleSwitchChapter' | 'handleAddChapter' | 'handleDeleteChapter' | 'handleGenerateNextOutline'>;
+export type WriterChapterRailProps = Pick<WriterStudioAll, 'chapters' | 'setShowChapterRail' | 'chapterRailQuery' | 'setChapterRailQuery' | 'chapterRailVolume' | 'setChapterRailVolume' | 'chapterRailLimit' | 'setChapterRailLimit' | 'targetChapterWords' | 'generatingNextOutline' | 'activeChapter' | 'draftTitle' | 'draftStatus' | 'savingChapter' | 'isWriting' | 'writingChapterId' | 'chapterVolumes' | 'filteredRailChapters' | 'visibleRailChapters' | 'totalBookWords' | 'currentChapterWords' | 'handleSwitchChapter' | 'handleAddChapter' | 'handleDeleteChapter' | 'handleGenerateNextOutline'>;
 
-export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQuery, setChapterRailQuery, chapterRailVolume, setChapterRailVolume, chapterRailLimit, setChapterRailLimit, targetChapterWords, generatingNextOutline, activeChapter, draftTitle, draftStatus, savingChapter, isWriting, chapterVolumes, filteredRailChapters, visibleRailChapters, totalBookWords, currentChapterWords, handleSwitchChapter, handleAddChapter, handleDeleteChapter, handleGenerateNextOutline }: WriterChapterRailProps): ReactElement {
+export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQuery, setChapterRailQuery, chapterRailVolume, setChapterRailVolume, chapterRailLimit, setChapterRailLimit, targetChapterWords, generatingNextOutline, activeChapter, draftTitle, draftStatus, savingChapter, isWriting, writingChapterId, chapterVolumes, filteredRailChapters, visibleRailChapters, totalBookWords, currentChapterWords, handleSwitchChapter, handleAddChapter, handleDeleteChapter, handleGenerateNextOutline }: WriterChapterRailProps): ReactElement {
+  const { listRef, handleRailScroll } = useRailFollow({ filteredRailChapters, chapterRailLimit, setChapterRailLimit, activeChapter, writingChapterId });
   // 一键删除两步确认：第一次点亮出确认态，4 秒内再点才真删
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   useEffect(() => {
@@ -98,7 +100,7 @@ export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQue
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
+      <div ref={listRef} onScroll={handleRailScroll} className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
         {chapters.length === 0 ? (
           <div className="py-10 px-3 text-center rounded-xl border border-dashed border-border bg-panel/40 space-y-2">
             <p className="text-xs text-slate-400">当前目录暂无章节</p>
@@ -129,6 +131,7 @@ export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQue
               return (
                 <div
                   key={ch.id}
+                  data-chapter-id={ch.id}
                   onClick={() => void handleSwitchChapter(ch.id)}
                   role="button"
                   tabIndex={0}

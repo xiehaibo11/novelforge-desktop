@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { PublishCenterViewProps, PublishFormState, PublishStats } from './types';
-import { countWords } from './publishHelpers';
+import { countWords, pendingChapterIds } from './publishHelpers';
 import type { ChapterItem } from '@shared/types';
 
 export interface PublishSyncState {
@@ -55,11 +55,7 @@ export function usePublishSync(options: PublishCenterViewProps, form: PublishFor
     setDefaultVolumeName('第一卷');
     const nextUnpub = chapters.find((c) => c.publishStatus !== 'published') ?? chapters[0];
     setPortalChapterId(nextUnpub?.id ?? '');
-    setSelectedIds(
-      chapters
-        .filter((c) => countWords(c.content) > 0 && c.publishStatus !== 'published')
-        .map((c) => c.id),
-    );
+    setSelectedIds(pendingChapterIds(chapters));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, resetVersion]);
 

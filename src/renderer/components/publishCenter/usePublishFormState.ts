@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PLATFORM_ORDER } from './constants';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { PublishCenterViewProps, PublishFormState, PublishSubTab } from './types';
-import { formatDateInput, countWords } from './publishHelpers';
+import { formatDateInput, pendingChapterIds } from './publishHelpers';
 import type {
   ChapterQualityGateResult,
   CreatorPlatformId,
@@ -25,9 +25,7 @@ export function usePublishFormState(options: PublishCenterViewProps): PublishFor
   const suppressNativeViewRef = useRef<boolean>(suppressNativeView);
   subTabRef.current = subTab;
   suppressNativeViewRef.current = suppressNativeView;
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    chapters.filter((c) => countWords(c.content) > 0 && c.publishStatus !== 'published').map((c) => c.id),
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => pendingChapterIds(chapters));
 
   // Serialization Auto-Scheduler controls
   const [scheduleStartDate, setScheduleStartDate] = useState<string>(() => {

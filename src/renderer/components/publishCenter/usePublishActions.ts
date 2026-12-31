@@ -63,6 +63,7 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
     }
     if (res.ok) {
       onChaptersSaved(res.data);
+      setSelectedIds((prev) => prev.filter((id) => id !== chapter.id));
       onNotify(`已将「${chapter.title}」标记为已发布至 ${platformLabel}`, 'success');
       // 自动推进到下一待发章
       const curIdx = res.data.findIndex((c) => c.id === chapter.id);
@@ -172,7 +173,11 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
         const { results, succeeded, failed } = res.data;
         onChaptersSaved([...res.data.updatedChapters], originProjectId);
         if (projectIdRef.current === originProjectId) setLastPublishResults([...results]);
-        const sent = new Set(results.filter((r) => r.ok).map((r) => r.chapterId));
+        // 番茄上本来就有、这次只补记成「已发布」的章也要取消勾选
+        const sent = new Set([
+          ...results.filter((r) => r.ok).map((r) => r.chapterId),
+          ...res.data.updatedChapters.filter((c) => c.publishStatus === 'published').map((c) => c.id),
+        ]);
         setSelectedIds((prev) => prev.filter((id) => !sent.has(id)));
         const problem = results.find((r) => !r.ok);
         const verb = req.mode === 'draft' ? '存进草稿箱' : '发出';

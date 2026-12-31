@@ -13,7 +13,7 @@ import { PolishBar, PolishRowInfo } from './ChapterPolish';
 import { PUBLISH_STATUS_BADGE } from './constants';
 import type { UsedAiSelectProps } from './FanqiePublishBox';
 import { PublishFooter } from './PublishFooter';
-import { countWords } from './publishHelpers';
+import { countWords, pendingChapterIds } from './publishHelpers';
 import type { PublishSubTab } from './types';
 
 export interface ChapterQueueCardProps extends UsedAiSelectProps {
@@ -65,6 +65,7 @@ export function ChapterQueueCard({
   usedAi,
   setUsedAi,
 }: ChapterQueueCardProps): ReactElement {
+  const pendingIds = pendingChapterIds(chapters);
   return (
     <div className="p-4 rounded-2xl bg-surface border border-border space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/80">
@@ -72,14 +73,15 @@ export function ChapterQueueCard({
           <button
             type="button"
             onClick={handleToggleSelectAll}
+            title="全选待发的章；已发布的和还没写的不勾"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
           >
-            {selectedIds.length === chapters.length ? (
+            {pendingIds.length > 0 && pendingIds.every((id) => selectedIds.includes(id)) ? (
               <CheckSquare className="w-3.5 h-3.5 text-accent" />
             ) : (
               <Square className="w-3.5 h-3.5 text-slate-400" />
             )}
-            已选 {selectedIds.length} / {chapters.length} 章
+            已选 {selectedIds.length} 章 · 待发共 {pendingIds.length} 章
           </button>
         </div>
 

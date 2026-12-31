@@ -97,6 +97,11 @@ export function replaceWith(updated: ChapterItem): (latest: ChapterItem[]) => Ch
   return (latest) => latest.map((ch) => (ch.id === updated.id ? updated : ch));
 }
 
+/** 打开一本书时先看哪一章：写到哪就从哪接着，还没动笔就是第 1 章 */
+export function resumeChapterId(chapters: readonly ChapterItem[]): string | null {
+  return ([...chapters].reverse().find((ch) => ch.content.trim().length > 0) ?? chapters[0])?.id ?? null;
+}
+
 /** 待规划的空白章：标题是占位，四幕开写前会先按前文规划标题与细纲 */
 export function createPlaceholderChapter(chapterNo: number): ChapterItem {
   return {

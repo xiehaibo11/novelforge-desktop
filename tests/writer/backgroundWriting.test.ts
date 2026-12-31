@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { WriterProgressEvent } from '@shared/types';
-import { liveChapterText, replaceWith } from '../../src/renderer/components/writerStudio/writerStudioHelpers';
+import { liveChapterText, replaceWith, resumeChapterId } from '../../src/renderer/components/writerStudio/writerStudioHelpers';
 import { SAMPLE_CHAPTER } from './fixtures';
+
+it('打开一本书先看写到的那一章；还没动笔就看第 1 章', () => {
+  const chapter = (id: string, content: string) => ({ ...SAMPLE_CHAPTER, id, content });
+  expect(resumeChapterId([chapter('1', '正文'), chapter('2', '半章'), chapter('3', ' '), chapter('4', '')])).toBe('2');
+  expect(resumeChapterId([chapter('1', ''), chapter('2', '')])).toBe('1');
+  expect(resumeChapterId([])).toBeNull();
+});
 
 describe('AI 在后台写，作者看别的章', () => {
   it('只替换一章：排队等到的最新列表里，别的章刚存的内容不会被盖回去', () => {
