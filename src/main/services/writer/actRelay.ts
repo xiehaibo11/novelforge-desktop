@@ -5,6 +5,7 @@ import type {
   LlmConfig,
   WriterProgressEvent,
 } from '../../../shared/types';
+import { stripAiNotes } from '../../../shared/textFormat';
 import { callLlmChat } from '../llmClient';
 import type { ActSpec } from './actPlan';
 import { PROSE_NATURALNESS_TAIL_ANCHOR } from './chapterPrompt';
@@ -15,7 +16,7 @@ import { clamp, countChars } from './textUtils';
 const CHAPTER_SO_FAR = 6000;
 
 export function cleanChapterChunk(raw: string): string {
-  return raw
+  return stripAiNotes(raw)
     .replace(/^```(?:\w+)?\n?/g, '')
     .replace(/\n?```$/g, '')
     // 只删整行像标题的短行（不含句末标点），避免误删以「第二段路…」开头的正文

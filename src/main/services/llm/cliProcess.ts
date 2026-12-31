@@ -54,6 +54,7 @@ export function runCliProcess(
     readonly stdinText?: string;
     readonly timeoutMs: number;
     readonly stripEnvKeys?: readonly string[];
+    readonly env?: Readonly<Record<string, string>>;
     readonly autoConfirmPrompts?: readonly CliAutoReplyRule[];
     readonly onOutputChunk?: (chunk: string) => void;
     readonly onStdoutChunk?: (chunk: string) => void;
@@ -65,6 +66,7 @@ export function runCliProcess(
       ...process.env,
       PATH: buildAugmentedPath(),
       NO_COLOR: '1',
+      ...options.env,
     };
     for (const key of options.stripEnvKeys ?? []) {
       delete env[key];

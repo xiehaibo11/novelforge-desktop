@@ -68,6 +68,8 @@ export async function callClaudeCodeCli(
     stdinText: promptText || '你好',
     timeoutMs,
     stripEnvKeys: ['ANTHROPIC_API_KEY'],
+    // 不带作者自己装的插件、钩子和 CLAUDE.md：有个插件要求「结尾说明没检查什么」，结果写进了小说正文。用环境变量，旧版命令行不认识也不报错
+    env: { CLAUDE_CODE_SAFE_MODE: '1' },
     signal: options?.signal,
     onStdoutChunk: options?.onStdoutChunk,
   });

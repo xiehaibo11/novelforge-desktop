@@ -55,6 +55,8 @@ describe('会员命令行的型号停用或未开放', () => {
     vi.mocked(runCliProcess).mockResolvedValueOnce(timedOut).mockResolvedValueOnce({ code: 0, stdout: '细纲', stderr: '', timedOut: false });
     expect(await callClaudeCodeCli(claude, say)).toBe('细纲');
     expect(modelArgs('--effort')).toEqual(['high', 'low']);
+    // 作者装的插件和个人规矩不能带进写作，否则会写进正文
+    expect(vi.mocked(runCliProcess).mock.calls.every(([, , o]) => o.env?.CLAUDE_CODE_SAFE_MODE === '1')).toBe(true);
 
     vi.mocked(runCliProcess).mockReset().mockResolvedValue(timedOut);
     await expect(callClaudeCodeCli({ ...claude, cliEffort: 'medium' }, say)).rejects.toThrow('超时');

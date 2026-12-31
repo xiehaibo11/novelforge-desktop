@@ -64,13 +64,14 @@ describe('PublishService, Serialization Storage & CreatorPortal Allowlist', () =
   });
 
   it('cleans markdown noise, indents paragraphs when requested, and converts cleanly to HTML', () => {
-    const raw = '### 标题\n\n**加粗**第一段。\n\n\n   第二段正文。\n```';
+    const raw = '### 标题\n\n**加粗**第一段。\n\n（未核对：字数为手工估算，已按红线留给第4幕。）\n   第二段正文。\n```';
     const cleaned = cleanChapterForPublish(raw, {
       autoCleanFormat: true,
       indentParagraphs: true,
     });
     expect(cleaned).not.toContain('###');
     expect(cleaned).not.toContain('**');
+    expect(cleaned).not.toContain('未核对');
     expect(cleaned).toContain('　　加粗第一段。');
     expect(cleaned).toContain('　　第二段正文。');
 

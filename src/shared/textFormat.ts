@@ -11,6 +11,16 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const AI_NOTE_LINE = /^\s*(?:[（(].*[）)]|(?:注|备注|说明)[:：].*)\s*$/;
+const AI_NOTE_WORDS = /字数|未核对|细纲|本幕|第[一二三四1-4]\s*幕/;
+
+/** 去掉 AI 写给自己的备注：整段是括号或「注：」开头，说的又是字数、细纲、第几幕，不是小说内容 */
+export function stripAiNotes(text: string): string {
+  const lines = text.split('\n');
+  const kept = lines.filter((line) => !(AI_NOTE_LINE.test(line) && AI_NOTE_WORDS.test(line)));
+  return kept.length === lines.length ? text : kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 /**
  * 统一的正文发布前清洗规则（主进程 API 发布与渲染层官站复制共用同一套实现）。
  */
@@ -18,7 +28,7 @@ export function cleanChapterForPublish(
   rawContent: string,
   options: CleanPublishTextOptions = {},
 ): string {
-  const normalized = rawContent.replace(/\r\n/g, '\n').trim();
+  const normalized = stripAiNotes(rawContent.replace(/\r\n/g, '\n')).trim();
   if (normalized.length === 0) {
     return '';
   }

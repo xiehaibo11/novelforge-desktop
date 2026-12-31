@@ -183,6 +183,13 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     expect(cleanChapterChunk('【第一幕 开篇】\n正文')).toBe('正文');
   });
 
+  it('cleanChapterChunk 去掉混进正文的 AI 备注，人物的括号心声和系统提示不动', () => {
+    const note = '（未核对：字数为手工估算，约1145字含标点；柏承砚不在本幕锁定人物名单内，按细纲节拍仍让其开口。）';
+    expect(cleanChapterChunk(`槌落。\n\n${note}\n\n他起身。\n\n注：本段约 1100 字数`)).toBe('槌落。\n\n他起身。');
+    const prose = '（这老头，账算得真精。）\n\n【余烬回满！】\n\n他数了数字数，提笔批注：“（第三幕）”。';
+    expect(cleanChapterChunk(prose)).toBe(prose);
+  });
+
   it('每幕尾部带去 AI 味文风底线，Few-Shot 样板保留至 1800 字并位于靠后位置', async () => {
     const writer = new WriterService(async () => createConfiguredLlm());
     const prompts: string[] = [];
