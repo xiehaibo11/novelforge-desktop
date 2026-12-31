@@ -14,8 +14,8 @@ export function EcosystemAside(): ReactElement {
         </p>
       </div>
 
-      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1">
-        <div className="font-semibold text-emerald-300">推荐方案 1：内嵌官方作家后台（零封号风险）</div>
+      <div className="p-3 rounded-xl bg-success/10 border border-success/30 space-y-1">
+        <div className="font-semibold text-success">推荐方案 1：内嵌官方作家后台（零封号风险）</div>
         <p className="text-slate-300 leading-relaxed">
           切到「创作者官站登录发布台」，一次扫码/手机号登录番茄、起点、七猫官方后台并持久化保存会话，配合左侧一键清洗复制与连载排期标记，安全稳定不触发任何反爬风控。
         </p>

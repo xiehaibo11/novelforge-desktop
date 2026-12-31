@@ -8,7 +8,6 @@ import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseSceneBe
 export function parseChapterGenerateRequest(raw: unknown): ChapterGenerateRequest | null {
   if (!isRecord(raw) || !isRecord(raw.project)) return null;
   if (raw.mode !== 'expand' && raw.mode !== 'continue') return null;
-  if (typeof raw.useLlm !== 'boolean') return null;
   const chapter = parseChapterItem(raw.chapter);
   if (!chapter) return null;
   if (
@@ -45,7 +44,6 @@ export function parseChapterGenerateRequest(raw: unknown): ChapterGenerateReques
     },
     characters,
     openForeshadows,
-    useLlm: raw.useLlm,
   };
   if (raw.direction !== undefined) {
     if (!isOneOf(raw.direction, CONTINUATION_DIRECTIONS)) return null;
@@ -135,7 +133,6 @@ export function parseChapterGenerateRequest(raw: unknown): ChapterGenerateReques
     if (typeof raw.previousChapterSummary !== 'string') return null;
     req.previousChapterSummary = raw.previousChapterSummary.slice(0, 3000);
   }
-  if (raw.requireLlm === true) req.requireLlm = true;
   if (raw.nextChapterOutline !== undefined) {
     if (typeof raw.nextChapterOutline !== 'string') return null;
     req.nextChapterOutline = raw.nextChapterOutline.slice(0, 1200);

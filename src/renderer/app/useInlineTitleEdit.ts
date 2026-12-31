@@ -5,6 +5,7 @@ import type { NovelProject } from '@shared/types';
 import { deepCheckTitle } from '@renderer/hooks/deepTitleCheck';
 import type { AppNotify } from './appTypes';
 import type { AppSession } from './useAppSession';
+import { isEnterKey } from '@renderer/components/ui/keyboard';
 
 export interface InlineTitleEdit {
   readonly titleInputRef: RefObject<HTMLInputElement | null>;
@@ -101,7 +102,7 @@ export function useInlineTitleEdit(
     if (note && isMountedRef.current) notify(note, 'info');
   }
   function handleInlineTitleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Enter') {
+    if (isEnterKey(event)) {
       event.preventDefault();
       void handleCommitInlineTitle();
     } else if (event.key === 'Escape') {

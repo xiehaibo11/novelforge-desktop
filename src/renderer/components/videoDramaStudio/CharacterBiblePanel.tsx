@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Users } from 'lucide-react';
 import type { DramaEpisode } from '@shared/types';
+import { Badge } from '@renderer/components/ui/Badge';
 
 export interface CharacterBiblePanelProps {
   readonly activeEpisode: DramaEpisode;
@@ -26,9 +27,9 @@ export function CharacterBiblePanel({ activeEpisode }: CharacterBiblePanelProps)
           >
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-100">{char.name}</span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] bg-surface border border-border text-cyber">
+              <Badge size="xs" className="bg-surface text-cyber-ink">
                 {char.role}
-              </span>
+              </Badge>
             </div>
             <p className="text-[11px] text-slate-300">{char.appearanceZh}</p>
             <p className="text-[10px] font-mono text-slate-400 break-words">

@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react';
-import { Loader2, Save, Video } from 'lucide-react';
+import { Save, Video } from 'lucide-react';
 import type { DramaEpisode, DramaShot } from '@shared/types';
+import { Badge } from '@renderer/components/ui/Badge';
+import { Button } from '@renderer/components/ui/Button';
+import { Spinner } from '@renderer/components/ui/Spinner';
 import { ShotCard } from './ShotCard';
 
 export interface ShotListPanelProps {
@@ -42,10 +45,9 @@ export function ShotListPanel({
         <div className="space-y-0.5">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <span>{activeEpisode.title}</span>
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-panel border border-border text-cyber">
-              {activeEpisode.aspectRatio} · {displayedShots.length} 镜 · 约{' '}
-              {activeEpisode.totalDurationSec}s
-            </span>
+            <Badge size="sm" className="font-mono bg-panel text-cyber-ink">
+              {activeEpisode.aspectRatio} · {displayedShots.length} 镜 · 约 {activeEpisode.totalDurationSec}s
+            </Badge>
           </h2>
           <p className="text-xs text-slate-400">
             黄金 3 秒钩子：{activeEpisode.hookLine}
@@ -54,33 +56,15 @@ export function ShotListPanel({
 
         <div className="flex items-center gap-2">
           {shotsDirty && (
-            <button
-              type="button"
-              onClick={() => void handleSaveShotEdits()}
-              disabled={savingShots || busy}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40"
-            >
-              {savingShots ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Save className="w-3.5 h-3.5" />
-              )}
+            <Button variant="tinted" tone="success" size="sm" onClick={() => void handleSaveShotEdits()} disabled={savingShots || busy}>
+              {savingShots ? <Spinner /> : <Save className="w-3.5 h-3.5" />}
               保存分镜修改
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={() => void handleComposeOnly()}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 disabled:opacity-50"
-          >
-            {composingVideo ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Video className="w-3.5 h-3.5" />
-            )}
+          <Button variant="tinted" tone="cyber" size="sm" onClick={() => void handleComposeOnly()} disabled={busy}>
+            {composingVideo ? <Spinner /> : <Video className="w-3.5 h-3.5" />}
             重新合成成片 MP4
-          </button>
+          </Button>
         </div>
       </div>
 

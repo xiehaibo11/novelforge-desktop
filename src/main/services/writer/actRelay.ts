@@ -33,12 +33,11 @@ export interface ActRelayArgs {
   readonly newlyGeneratedBeats: ChapterSceneBeat[] | undefined;
   readonly sharedContextLines: readonly string[];
   readonly systemPrompt: string;
-  readonly buildLocalFallback: (warning?: string) => ChapterGenerateResponse;
   readonly signal?: AbortSignal;
   readonly onProgress?: (event: WriterProgressEvent) => void;
 }
 
-/** 四幕接力：逐幕调用大模型，失败或过短时保留已写幕或回退本地引擎；末尾按需补足字数 */
+/** 四幕接力：逐幕调用大模型，中途失败保留已写完的几幕，一幕都没写出来就报错；末尾按需补足字数 */
 export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateResponse> {
   const {
     req,
@@ -49,7 +48,6 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
     newlyGeneratedBeats,
     sharedContextLines,
     systemPrompt,
-    buildLocalFallback,
     signal,
     onProgress,
   } = args;
@@ -88,7 +86,7 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
       ...sharedContextLines,
       priorDigest,
       `当前写作阶段（${idx + 1}/${plans.length}）：${plan.title}`,
-      `本段字数硬控指标：严格控制在 ${actTarget}–${actMax} 个中文字符之间（全章总目标 ${targetWords} 字，目前已写 ${writtenSoFar} 字；请把篇幅花在具象器物、感官细节、微动作与短句对话上，严禁注水超长，也严禁一笔带过或提前写到下一幕）。`,
+      `本段字数硬控指标：严格控制在 ${actTarget}–${actMax} 个中文字符之间（全章总目标 ${targetWords} 字，目前已写 ${writtenSoFar} 字；请把篇幅花在人物做了什么、说了什么、局面怎么变上，不靠描写凑字数，严禁注水超长，也严禁一笔带过或提前写到下一幕）。`,
       `本段剧情与分场要求：\n${plan.instruction}`,
       runningChapterTail.length > 0
         ? `本章已经写好的正文（请从最后一句话后无缝续写，严禁重复已写情节或重新开场；里面说过的规矩、日子、数目、东西的样子照着写，不改口，报过的消息不再报第二遍）：\n${runningChapterTail}`
@@ -116,7 +114,6 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
           const kept = segments.join('\n\n');
           return {
             text: kept,
-            modeUsed: 'llm',
             addedChars: countChars(kept),
             segmentsGenerated: segments.length,
             ...(newlyGeneratedBeats ? { generatedSceneBeats: newlyGeneratedBeats } : {}),
@@ -152,15 +149,14 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
         const kept = segments.join('\n\n');
         return {
           text: kept,
-          modeUsed: 'llm',
           addedChars: countChars(kept),
           segmentsGenerated: segments.length,
           ...(newlyGeneratedBeats ? { generatedSceneBeats: newlyGeneratedBeats } : {}),
           warning: `第 ${idx + 1}/${plans.length} 幕调用中断（${reason}），已完整保留前 ${segments.length} 幕共 ${countChars(kept)} 字，点击「补满至 ${targetWords} 字」可无缝续完。`,
         };
       }
-      if (req.requireLlm) throw new Error(`${reason}。本章还空着，没有写入任何内容`);
-      return buildLocalFallback(`大模型写作调用失败（${reason}），已自动回退本地创作引擎。`);
+      // 一幕都没写出来：直接报错，不拿本地模板顶替
+      throw new Error(`${reason}。${req.mode === 'continue' ? '没有续写出内容，正文没有改动' : '本章没有写入任何内容'}`);
     }
   }
 
@@ -223,7 +219,6 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
 
   return {
     text: combinedText,
-    modeUsed: 'llm',
     addedChars: countChars(combinedText),
     segmentsGenerated: segments.length,
     ...(newlyGeneratedBeats ? { generatedSceneBeats: newlyGeneratedBeats } : {}),

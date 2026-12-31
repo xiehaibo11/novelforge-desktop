@@ -1,4 +1,4 @@
-import fs from 'node:fs/promises';
+import { getPlatform } from '../../platform';
 import type { CreateProjectRequest, NovelProject, ProjectPatch, WorkspaceState } from '../../../shared/types';
 import { createEmptyStoryLedger } from '../writerQualityHelpers';
 import type { StorageContext } from './types';
@@ -102,8 +102,8 @@ export async function deleteProject(ctx: StorageContext, projectId: string): Pro
       activeProjectId: nextActive.id,
       projects: remaining,
     }),
-    fs.rm(filePath(ctx, assetsFileName(projectId)), { force: true }).catch(() => undefined),
-    fs.rm(filePath(ctx, projectChatFileName(projectId)), { force: true }).catch(() => undefined),
+    getPlatform().fs.remove(filePath(ctx, assetsFileName(projectId))).catch(() => undefined),
+    getPlatform().fs.remove(filePath(ctx, projectChatFileName(projectId))).catch(() => undefined),
   ]);
   return assembleWorkspaceState(ctx);
 }

@@ -6,6 +6,9 @@ import type { UsedAiSelectProps } from './FanqiePublishBox';
 import { cleanTextForCopy, countWords } from './publishHelpers';
 import type { ChapterItem, CreatorPlatformId, PublishApiConfig } from '@shared/types';
 import type { Dispatch, SetStateAction } from 'react';
+import { cn, FOCUS_RING } from '../ui/cn';
+import { inputVariants } from '../ui/Input';
+import { Button } from '../ui/Button';
 
 export interface PortalQueueAsideProps extends UsedAiSelectProps {
   readonly fanqieLoggedIn: boolean;
@@ -58,7 +61,7 @@ export function PortalQueueAside({
         <select
           value={activePortalChapter?.id ?? ''}
           onChange={(e) => setPortalChapterId(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-xs text-slate-100"
+          className={cn(inputVariants({ size: 'sm' }), 'w-full')}
         >
           {chapters.map((ch) => (
             <option key={ch.id} value={ch.id}>
@@ -107,23 +110,24 @@ export function PortalQueueAside({
 
           {/* Step-by-step 1-click copy buttons */}
           <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() =>
-                void handleCopyText('title', activePortalChapter.title, '章节标题')
-              }
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-panel hover:bg-canvas text-slate-100 border border-border transition-colors"
+            <Button
+              variant="secondary"
+              size="md"
+              className="w-full justify-between font-semibold text-slate-100"
+              onClick={() => void handleCopyText('title', activePortalChapter.title, '章节标题')}
             >
               <span>① 复制章节标题</span>
               {copiedKey === 'title' ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-3.5 h-3.5 text-success" />
               ) : (
                 <Copy className="w-3.5 h-3.5 text-cyber" />
               )}
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full justify-between font-bold shadow-sm"
               onClick={() =>
                 void handleCopyText(
                   'body',
@@ -135,20 +139,17 @@ export function PortalQueueAside({
                   `纯净正文（${countWords(activePortalChapter.content)}字）`,
                 )
               }
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold bg-accent hover:bg-orange-500 text-white shadow-sm transition-colors"
             >
               <span>
                 ② 一键清洗并复制正文（{countWords(activePortalChapter.content)}字）
               </span>
-              {copiedKey === 'body' ? (
-                <Check className="w-4 h-4" />
-              ) : (
-                <Copy className="w-4 h-4" />
-              )}
-            </button>
+              {copiedKey === 'body' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
+              className="w-full justify-between font-semibold text-slate-200"
               onClick={() =>
                 void handleCopyText(
                   'note',
@@ -156,27 +157,27 @@ export function PortalQueueAside({
                   '作家的话',
                 )
               }
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-panel hover:bg-canvas text-slate-200 border border-border transition-colors"
             >
               <span>③ 复制「作家的话 / 求催更」</span>
               {copiedKey === 'note' ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-3.5 h-3.5 text-success" />
               ) : (
                 <Copy className="w-3.5 h-3.5 text-slate-400" />
               )}
-            </button>
+            </Button>
 
             <button
               type="button"
+              aria-pressed={aiDisclosureChecked}
               onClick={() => setAiDisclosureChecked((prev) => !prev)}
-              className={`w-full text-left p-2.5 rounded-xl border transition-colors flex items-start gap-2 ${
+              className={`w-full text-left p-2.5 rounded-xl border transition-colors flex items-start gap-2 focus-visible:outline-none ${FOCUS_RING} ${
                 aiDisclosureChecked
-                  ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-300'
+                  ? 'bg-success/10 border-success/40 text-success'
                   : 'bg-panel/80 border-cyber/35 text-slate-300 hover:border-cyber/60'
               }`}
             >
               {aiDisclosureChecked ? (
-                <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckSquare className="w-4 h-4 text-success shrink-0 mt-0.5" />
               ) : (
                 <Square className="w-4 h-4 text-cyber shrink-0 mt-0.5" />
               )}
@@ -190,20 +191,19 @@ export function PortalQueueAside({
               </div>
             </button>
 
-            <button
-              type="button"
+            <Button
+              variant="tinted"
+              tone="success"
+              size="md"
+              className="w-full font-semibold"
               onClick={() => {
                 setAiDisclosureChecked(false);
-                void handleMarkChapterPublished(
-                  activePortalChapter,
-                  CREATOR_PLATFORMS[activePlatform].label,
-                );
+                void handleMarkChapterPublished(activePortalChapter, CREATOR_PLATFORMS[activePlatform].label);
               }}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition-colors"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               ④ 已在右侧提交发布 → 标记已发并切下一章
-            </button>
+            </Button>
           </div>
         </div>
       )}

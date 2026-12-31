@@ -3,6 +3,7 @@ import type { BlueprintExportState } from './useBlueprintExport';
 import type { LaunchFromBlueprintFn, LaunchModalState } from './useLaunchNovel';
 import type { FusionBlueprint } from '@shared/types';
 import { Check, Copy, Download, PenTool, Send } from 'lucide-react';
+import { Button } from '../ui/Button';
 
 export interface BlueprintOpeningTabProps {
   readonly activeBlueprint: FusionBlueprint;
@@ -12,6 +13,7 @@ export interface BlueprintOpeningTabProps {
   readonly onSendToDeAi: (openingSample: string) => void;
 }
 
+/** 试写开篇样稿和它的四个去向 */
 export function BlueprintOpeningTab({
   activeBlueprint,
   blueprintExport,
@@ -28,54 +30,40 @@ export function BlueprintOpeningTab({
         </span>
         <div className="flex flex-wrap items-center gap-2">
           {onLaunchFromBlueprint && (
-            <button
-              type="button"
-              onClick={() =>
-                setLaunchModalState({
-                  blueprint: activeBlueprint,
-                  startChapterNo: 1,
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/45 transition-colors"
+            <Button
+              variant="tinted"
+              onClick={() => setLaunchModalState({ blueprint: activeBlueprint, startChapterNo: 1 })}
+              className="px-3.5"
             >
               <PenTool className="w-3.5 h-3.5" />
               带开篇进写作工坊扩满 4000 字
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            disabled={!activeBlueprint.openingSample.trim()}
             onClick={() => void handleCopyOpening(activeBlueprint.openingSample)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border transition-colors"
           >
-            {copiedOpening ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
+            {copiedOpening ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
             复制开篇
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleExportBlueprint(activeBlueprint)}
-            disabled={exportingMd}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border transition-colors"
-          >
-            <Download className="w-3.5 h-3.5 text-cyber" />
+          </Button>
+          <Button onClick={() => void handleExportBlueprint(activeBlueprint)} disabled={exportingMd}>
+            <Download className="w-3.5 h-3.5 text-cyber-ink" />
             导出蓝图 (.md)
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!activeBlueprint.openingSample.trim()}
             onClick={() => onSendToDeAi(activeBlueprint.openingSample)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent hover:bg-orange-500 text-white shadow-sm"
+            className="px-3.5 shadow-sm"
           >
             <Send className="w-3.5 h-3.5" />
             送到去AI味实验室
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="p-5 rounded-xl bg-canvas border border-border text-sm leading-7 text-slate-200 whitespace-pre-wrap">
-        {activeBlueprint.openingSample}
+        {activeBlueprint.openingSample.trim() || '（本次蓝图未附带试写开篇样稿，进入写作工坊后将直接按第 1 章细纲原创生成，不套用固定模板样章）'}
       </div>
     </div>
   );

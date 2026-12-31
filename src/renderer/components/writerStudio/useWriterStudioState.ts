@@ -6,13 +6,12 @@ import type { WriterStudioViewProps, WriterStudioBaseState } from './writerStudi
 
 export function useWriterStudioState(props: WriterStudioViewProps): WriterStudioBaseState {
   const {
-    project, chapters, characters, foreshadows, storyLedger, fusionHistory, hasLlmConfigured, activeChapterId,
+    project, chapters, characters, foreshadows, storyLedger, fusionHistory, activeChapterId,
     preferredTargetWords,
   } = props;
   const isMountedRef = useRef<boolean>(true);
   const generatingChapterIdRef = useRef<string | null>(null);
   const stopRequestedRef = useRef<boolean>(false);
-  const userToggledLlmRef = useRef<boolean>(false);
   const projectIdRef = useRef<string>(project.id);
   const latestBpHeadRef = useRef<string>(fusionHistory[0]?.id ?? '');
   const prevSyncedChapterRef = useRef<ChapterItem | null>(null);
@@ -33,7 +32,6 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
   const [showFusionOptions, setShowFusionOptions] = useState<boolean>(false);
   const [showAddCharForm, setShowAddCharForm] = useState<boolean>(false);
   const [showAddFsForm, setShowAddFsForm] = useState<boolean>(false);
-  const [useLlm, setUseLlm] = useState<boolean>(hasLlmConfigured);
   const [direction, setDirection] = useState<ContinuationDirection>('fusion-auto');
   const [customContinuePrompt, setCustomContinuePrompt] = useState<string>('');
   const [injectFusionDna, setInjectFusionDna] = useState<boolean>(true);
@@ -67,7 +65,6 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
   const [draftContent, setDraftContent] = useState<string>(activeChapter?.content ?? '');
   const [premiseDraft, setPremiseDraft] = useState<string>(project.premise);
   const [savingPremise, setSavingPremise] = useState<boolean>(false);
-  const [autoDiscoverCast, setAutoDiscoverCast] = useState<boolean>(true);
 
   // Quality controls: auto scene-beat planning, Chief-Editor review, Story Ledger sync
   const [autoPlanBeats, setAutoPlanBeats] = useState<boolean>(true);
@@ -157,7 +154,6 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
     isMountedRef,
     generatingChapterIdRef,
     stopRequestedRef,
-    userToggledLlmRef,
     projectIdRef,
     latestBpHeadRef,
     prevSyncedChapterRef,
@@ -186,8 +182,6 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
     setShowAddCharForm,
     showAddFsForm,
     setShowAddFsForm,
-    useLlm,
-    setUseLlm,
     direction,
     setDirection,
     customContinuePrompt,
@@ -229,8 +223,6 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
     setPremiseDraft,
     savingPremise,
     setSavingPremise,
-    autoDiscoverCast,
-    setAutoDiscoverCast,
     autoPlanBeats,
     setAutoPlanBeats,
     planningBeats,

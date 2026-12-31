@@ -1,6 +1,6 @@
 import type { LlmConfig } from '../../../shared/types';
 
-export { isCliAuthPreset, isLlmConfigured } from '../../../shared/llmReady';
+export { isCliAuthPreset, isLlmConfigured, requireLlm } from '../../../shared/llmReady';
 
 function isOpenAiOfficialEndpoint(config: LlmConfig, baseUrl: string): boolean {
   if (config.providerPreset === 'openai') {

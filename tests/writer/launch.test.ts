@@ -100,6 +100,11 @@ describe('WriterService 融书开书', () => {
     expect(launched.characters.some((c) => c.role === 'antagonist' && c.name !== '首卷核心对手')).toBe(true);
     expect(launched.storyLedger.worldRules.length).toBeGreaterThanOrEqual(1);
     expect(launched.foreshadows.length).toBeGreaterThanOrEqual(1);
+
+    // 换到别的书后，书库里仍看得出蓝图已经用过，写作页才不会再提示「尚未载入」
+    const other = await storage.createProject({ title: '《另一本书》' });
+    expect(other.project.sourceBlueprintId).toBeUndefined();
+    expect(other.projects.find((p) => p.id === launched.project.id)?.sourceBlueprintId).toBe(blueprint.id);
   });
 
 });

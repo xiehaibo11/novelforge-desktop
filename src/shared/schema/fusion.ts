@@ -71,7 +71,6 @@ export interface FusionRequest {
   premise: string;
   styles: string[];
   weights: FusionWeights;
-  useLlm: boolean;
   genreFocus?: FusionGenreFocus;
   chapterCount?: number;
   /** true 时直接以主参考书的全部章节数与分卷结构生成整书原创细纲 */

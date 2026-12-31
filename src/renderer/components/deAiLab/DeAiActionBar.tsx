@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
-import { Loader2, ScanSearch, Wand2 } from 'lucide-react';
+import { ScanSearch, Wand2 } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
 import { DeAiGenreStrip } from './DeAiGenreStrip';
 import type { DeAiGenreStripProps } from './DeAiGenreStrip';
 import { DeAiStrategyControls } from './DeAiStrategyControls';
@@ -26,36 +28,24 @@ export function DeAiActionBar({
     <div className="bg-surface border border-border rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
       <DeAiStrategyControls {...rest} />
       <DeAiGenreStrip {...rest} />
-        {/* Primary Action CTAs */}
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void handleDetect()}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50"
-          >
-            {detecting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <ScanSearch className="w-4 h-4" />
-            )}
-            检测 AI 味
-          </button>
+      {/* 两个主操作 */}
+      <div className="flex items-center gap-2.5">
+        <Button variant="tinted" size="md" onClick={() => void handleDetect()} disabled={busy}>
+          {detecting ? <Spinner className="w-4 h-4" /> : <ScanSearch className="w-4 h-4" />}
+          检测 AI 味
+        </Button>
 
-          <button
-            type="button"
-            onClick={() => void handleRewrite()}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-accent hover:bg-orange-500 text-white shadow-sm shadow-accent/25 transition-all disabled:opacity-50"
-          >
-            {rewriting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Wand2 className="w-4 h-4" />
-            )}
-            {rewriting ? '正在去除 AI 味…' : '一键去除 AI 味'}
-          </button>
-        </div>
+        <Button
+          variant="primary"
+          size="md"
+          onClick={() => void handleRewrite()}
+          disabled={busy}
+          className="px-4 shadow-sm shadow-accent/25"
+        >
+          {rewriting ? <Spinner className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
+          {rewriting ? '正在去除 AI 味…' : '一键去除 AI 味'}
+        </Button>
+      </div>
     </div>
   );
 }

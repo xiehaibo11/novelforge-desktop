@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import type { AspectDimensions } from '../../../shared/comfyuiPresets';
 import type {
   ComfyUiConfig,
@@ -105,7 +105,7 @@ export async function renderEpisodeClips(opts: {
         height: dims.videoHeight,
         transparent: true,
       });
-      await fs.writeFile(subtitlePngPath, subBuf);
+      await getPlatform().fs.write(subtitlePngPath, subBuf);
     }
 
     const clipPath = path.join(clipsDir, `clip_${String(shot.shotNo).padStart(2, '0')}.mp4`);

@@ -1,13 +1,11 @@
-// IPC 注册依赖：服务实例与窗口获取函数。
+// IPC 注册依赖：各领域服务，以及由宿主提供的窗口类功能。
 
-import { BrowserWindow } from 'electron';
-import type { CreatorPortalService } from '../services/creatorPortalService';
+import type { CreatorPortalHost, ReaderViewHost } from '../platform/hosts';
 import type { DeAiService } from '../services/deAiService';
 import type { FanqieService } from '../services/fanqieService';
 import type { FusionService } from '../services/fusionService';
 import type { ProjectAgentService } from '../services/projectAgentService';
 import type { PublishService } from '../services/publishService';
-import type { ReaderViewService } from '../services/readerViewService';
 import type { StorageService } from '../services/storageService';
 import type { TitleCheckService } from '../services/titleCheckService';
 import type { VideoDramaService } from '../services/videoDramaService';
@@ -19,11 +17,10 @@ export interface IpcHandlerDeps {
   readonly fusion: FusionService;
   readonly deAi: DeAiService;
   readonly writer: WriterService;
-  readonly readerView: ReaderViewService;
-  readonly creatorPortal: CreatorPortalService;
+  readonly readerView: ReaderViewHost;
+  readonly creatorPortal: CreatorPortalHost;
   readonly publish: PublishService;
   readonly videoDrama: VideoDramaService;
   readonly titleCheck: TitleCheckService;
   readonly projectAgent: ProjectAgentService;
-  readonly getMainWindow: () => BrowserWindow | null;
 }

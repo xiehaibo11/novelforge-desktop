@@ -1,4 +1,5 @@
 import type { FanqieApiConfig, FanqieBook, FanqieBookDirectoryResponse } from '../../../shared/types';
+import { hostFetch } from '../httpFetch';
 import { DEFAULT_USER_AGENT, MAX_CACHE_ENTRIES, MAX_DIRECTORY_CACHE_ENTRIES } from './constants';
 
 export interface CacheEntry {
@@ -57,7 +58,7 @@ export async function fetchWithRetry(
   customFetch?: (url: string, init: RequestInit) => Promise<Response>,
 ): Promise<unknown> {
   let lastError: Error = new Error('未知抓取错误');
-  const doFetch = customFetch ?? ((url: string, init: RequestInit) => fetch(url, init));
+  const doFetch = customFetch ?? hostFetch;
 
   for (let attempt = 0; attempt <= rt.maxRetries; attempt += 1) {
     if (attempt > 0) {

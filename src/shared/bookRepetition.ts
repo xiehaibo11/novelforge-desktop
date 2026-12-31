@@ -14,6 +14,10 @@ export interface BookSetting {
   readonly storyLedger?: StoryLedger;
 }
 
+function escapeRegExp(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 const MIN_PHRASE = 4;
 const MAX_PHRASE = 20;
 /** 隔几章原样再说一遍的长句：看最近几章、至少几个字 */
@@ -29,31 +33,83 @@ function writtenRecently(chapters: readonly ChapterItem[]): ChapterItem[] {
   return chapters.filter((c) => c.content.trim().length > 0).slice(-RECENT_CHAPTERS);
 }
 
+interface SegmentEntry {
+  readonly mark: number;
+  readonly text: string;
+  active: number[];
+}
+
 /** 在至少 minChapters 章里都出现过的说法，值是出现的章数 */
 function sharedPhrases(segmentsByChapter: readonly (readonly string[])[], minSize: number, minChapters: number): Map<string, number> {
   const found = new Map<string, number>();
-  let shorter: ReadonlySet<string> | null = null;
+  const entries: SegmentEntry[] = [];
+  segmentsByChapter.forEach((segments, chapterIdx) => {
+    const mark = chapterIdx + 1;
+    for (const text of segments) {
+      if (text.length >= minSize) entries.push({ mark, text, active: [] });
+    }
+  });
+  if (entries.length === 0) return found;
+
   for (let size = minSize; size <= MAX_PHRASE; size += 1) {
-    const seen = new Map<string, Set<number>>();
-    segmentsByChapter.forEach((segments, chapterIdx) => {
-      for (const segment of segments) {
-        for (let i = 0; i + size <= segment.length; i += 1) {
-          const gram = segment.slice(i, i + size);
-          // 长的说法要够频繁，去头去尾也必然够频繁，先用上一轮结果筛掉绝大多数
-          if (shorter && !(shorter.has(gram.slice(1)) && shorter.has(gram.slice(0, -1)))) continue;
-          const chaptersOfGram = seen.get(gram) ?? new Set<number>();
-          chaptersOfGram.add(chapterIdx);
-          seen.set(gram, chaptersOfGram);
+    // 高 16 位记出现章数，低 16 位记最近出现过的章序号（支持最多 65535 章），省掉几万个 Set 分配
+    const seen = new Map<string, number>();
+    for (const entry of entries) {
+      const { mark, text, active } = entry;
+      if (size === minSize) {
+        for (let i = 0; i + size <= text.length; i += 1) {
+          const gram = text.slice(i, i + size);
+          const prev = seen.get(gram) ?? 0;
+          if ((prev & 0xffff) !== mark) seen.set(gram, (((prev >>> 16) + 1) << 16) | mark);
+        }
+      } else {
+        for (let k = 0; k < active.length; k += 1) {
+          const i = active[k];
+          const gram = text.slice(i, i + size);
+          const prev = seen.get(gram) ?? 0;
+          if ((prev & 0xffff) !== mark) seen.set(gram, (((prev >>> 16) + 1) << 16) | mark);
         }
       }
-    });
-    const frequent = [...seen].filter(([, set]) => set.size >= minChapters);
-    if (frequent.length === 0) break;
-    for (const [gram, set] of frequent) {
-      const phrase = gram.replace(EDGE_NOISE, '');
-      if (phrase.length >= minSize) found.set(phrase, Math.max(found.get(phrase) ?? 0, set.size));
     }
-    shorter = new Set(frequent.map(([gram]) => gram));
+
+    const frequent = new Set<string>();
+    for (const [gram, packed] of seen) {
+      const count = packed >>> 16;
+      if (count < minChapters) continue;
+      frequent.add(gram);
+      const phrase = gram.replace(EDGE_NOISE, '');
+      if (phrase.length >= minSize) found.set(phrase, Math.max(found.get(phrase) ?? 0, count));
+    }
+    if (frequent.size === 0 || size === MAX_PHRASE) break;
+
+    // 下一轮（size + 1）只有 i 与 i + 1 两处都命中的位置才可能继续频繁，直接收窄位置表
+    let remaining = 0;
+    for (const entry of entries) {
+      const { text, active } = entry;
+      const nextActive: number[] = [];
+      if (size === minSize) {
+        let prevHit = frequent.has(text.slice(0, size));
+        for (let i = 0; i + size < text.length; i += 1) {
+          const nextHit = frequent.has(text.slice(i + 1, i + 1 + size));
+          if (prevHit && nextHit) nextActive.push(i);
+          prevHit = nextHit;
+        }
+      } else {
+        for (let k = 0; k + 1 < active.length; k += 1) {
+          const i = active[k];
+          if (
+            active[k + 1] === i + 1 &&
+            frequent.has(text.slice(i, i + size)) &&
+            frequent.has(text.slice(i + 1, i + 1 + size))
+          ) {
+            nextActive.push(i);
+          }
+        }
+      }
+      entry.active = nextActive;
+      remaining += nextActive.length;
+    }
+    if (remaining === 0) break;
   }
   return found;
 }
@@ -64,7 +120,10 @@ export function findOverusedPhrases(chapters: readonly ChapterItem[], setting: B
   const written = writtenRecently(chapters);
   const minChapters = Math.max(4, Math.ceil(written.length / 4));
 
-  const names = characters.map((c) => c.name.trim()).filter((n) => n.length >= 2);
+  const names = [...new Set(characters.map((c) => c.name.trim()).filter((n) => n.length >= 2))].sort(
+    (a, b) => b.length - a.length,
+  );
+  const namePattern = names.length > 0 ? new RegExp(names.map(escapeRegExp).join('|'), 'g') : null;
   const settingText = [
     project.title,
     project.premise,
@@ -76,7 +135,7 @@ export function findOverusedPhrases(chapters: readonly ChapterItem[], setting: B
     ...written.map((c) => `${c.title} ${c.outlineHook} ${c.outlineConflict} ${c.outlinePayoff}`),
   ].join('\n');
   const segmentsByChapter = written.map((c) =>
-    names.reduce((text, name) => text.split(name).join('|'), c.content).split(/[^\u4e00-\u9fa5]+/),
+    (namePattern ? c.content.replace(namePattern, '|') : c.content).split(/[^\u4e00-\u9fa5]+/),
   );
 
   const found = new Map(

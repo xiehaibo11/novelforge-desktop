@@ -23,9 +23,6 @@ export function parseDeconstructRequest(raw: unknown): DeconstructRequest | null
   if (book.sampleText !== undefined && typeof book.sampleText !== 'string') {
     return null;
   }
-  if (raw.useLlm !== undefined && typeof raw.useLlm !== 'boolean') {
-    return null;
-  }
 
   let sourceChapterCount: number | undefined;
   if (book.sourceChapterCount !== undefined) {
@@ -87,7 +84,6 @@ export function parseDeconstructRequest(raw: unknown): DeconstructRequest | null
       ...(sourceVolumes && sourceVolumes.length > 0 ? { sourceVolumes } : {}),
       ...(sourceChapters && sourceChapters.length > 0 ? { sourceChapters } : {}),
     },
-    useLlm: raw.useLlm,
   };
 }
 
@@ -156,8 +152,7 @@ export function parseFusionRequest(raw: unknown): FusionRequest | null {
     !isStringArray(raw.sourceIds) ||
     typeof raw.projectTitle !== 'string' ||
     typeof raw.premise !== 'string' ||
-    !isStringArray(raw.styles) ||
-    typeof raw.useLlm !== 'boolean'
+    !isStringArray(raw.styles)
   ) {
     return null;
   }
@@ -178,7 +173,6 @@ export function parseFusionRequest(raw: unknown): FusionRequest | null {
     premise: raw.premise,
     styles: [...raw.styles],
     weights: { worldBuilding, goldenFinger, pacingAndCoolPoints, comedyAndMemes },
-    useLlm: raw.useLlm,
   };
 
   if (raw.genreFocus !== undefined) {

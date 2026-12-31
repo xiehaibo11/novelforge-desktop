@@ -7,7 +7,7 @@ import {
 } from '@shared/constants';
 import type { DeconstructedBook } from '@shared/types';
 import { FusionService } from '../../src/main/services/fusionService';
-import { createConfiguredLlm, createUnconfiguredLlm } from './fixtures';
+import { createConfiguredLlm, localScaffold } from './fixtures';
 
 describe('FusionService', () => {
   const tempDirs: string[] = [];
@@ -20,8 +20,8 @@ describe('FusionService', () => {
     }
   });
 
-  it('generates a complete fusion blueprint locally and attaches warning when LLM is requested but unconfigured', async () => {
-    const service = new FusionService(async () => createUnconfiguredLlm());
+  it('本地骨架给得出完整的蓝图结构（权重矩阵、章数、书名候选）', async () => {
+    const service = localScaffold;
     const sourceA: DeconstructedBook = await service.deconstructBook({
       book: {
         bookId: 'src-a',
@@ -31,7 +31,6 @@ describe('FusionService', () => {
         tags: ['程序员', '热更新', '爽文'],
         abstract: '程序员用源码热更新终端修仙打脸。',
       },
-      useLlm: false,
     });
     const sourceB: DeconstructedBook = await service.deconstructBook({
       book: {
@@ -42,7 +41,6 @@ describe('FusionService', () => {
         tags: ['迪化流', '吐槽役', '搞笑'],
         abstract: '反派把主角随口吐槽当无上大道疯狂脑补。',
       },
-      useLlm: false,
     });
 
     const blueprint = await service.generateFusion(
@@ -52,13 +50,11 @@ describe('FusionService', () => {
         premise: DEFAULT_PROJECT.premise,
         styles: DEFAULT_STYLE_TAGS,
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: true,
       },
       [sourceA, sourceB],
     );
 
     expect(blueprint.mode).toBe('local');
-    expect(blueprint.warning).toBeTruthy();
     expect(blueprint.sourceBookTitles).toEqual([sourceA.title, sourceB.title]);
     expect(blueprint.recommendedTitles.length).toBeGreaterThanOrEqual(5);
     expect(blueprint.goldenThreeChapters).toHaveLength(3);
@@ -132,7 +128,6 @@ describe('FusionService', () => {
         premise: DEFAULT_PROJECT.premise,
         styles: DEFAULT_STYLE_TAGS,
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: true,
       },
       [],
     );
@@ -143,5 +138,40 @@ describe('FusionService', () => {
     expect(result.recommendedTitles.map((t) => t.title)).not.toContain(mockedBlueprint.recommendedTitles[0].title);
     expect(result.recommendedTitles.every((t) => /^《[\p{Script=Han}]{2,8}》$/u.test(t.title))).toBe(true);
     expect(result.goldenThreeChapters).toHaveLength(3);
+  });
+
+  it('蓝图缺开篇样章时留空（不塞模板样章），缺主角人设卡时报错；拆书缺核心四项时报错且不补模板节拍', async () => {
+    const service = new FusionService(async () => createConfiguredLlm());
+    const baseBp = {
+      logline: '沈舟守着旧当铺识别邪祟抵押物。',
+      worldRule: '当铺收进来的器物必须在三更前验清来历。',
+      goldenFinger: '掌柜旧算盘能拨出器物上一任主人的死因。',
+      protagonistCard: '沈舟：守铺学徒，算账不留情面。',
+      goldenThreeChapters: [{ chapterNo: 1, title: '三更敲门', hook: '血玉押进柜台', conflict: '来人催着立票', payoff: '算盘拨出死人名' }],
+      openingSample: '太短不算样章',
+    };
+    let reply: unknown = baseBp;
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(reply) } }] })));
+
+    const withoutSample = await service.generateFusion(
+      { sourceIds: [], projectTitle: '当铺', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS },
+      [],
+    );
+    expect(withoutSample.openingSample).toBe('');
+    expect(withoutSample.dialogueStyleGuide).toEqual([]);
+
+    reply = { ...baseBp, protagonistCard: '   ' };
+    await expect(
+      service.generateFusion({ sourceIds: [], projectTitle: '当铺', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS }, []),
+    ).rejects.toThrow('主角人设');
+
+    const bookReq = { book: { bookId: 'b1', title: '《夜当铺》', author: '甲', category: '悬疑', tags: ['民俗'], abstract: '当铺验邪物' } };
+    reply = { coreHook: '当铺验物', goldenFingerPattern: '', protagonistArchetype: '学徒', pacingBeats: ['开局验玉'] };
+    await expect(service.deconstructBook(bookReq)).rejects.toThrow('没有拆成');
+
+    reply = { coreHook: '当铺验物', goldenFingerPattern: '旧算盘溯源', protagonistArchetype: '守铺学徒', pacingBeats: ['第1拍', '第2拍'] };
+    const deconstructed = await service.deconstructBook(bookReq);
+    expect(deconstructed.pacingBeats).toEqual(['第1拍', '第2拍']);
+    expect(deconstructed.comedyAndMemeTechniques).toEqual([]);
   });
 });

@@ -1,6 +1,10 @@
 import type { ReactElement } from 'react';
 import type { FanqieBook } from '@shared/types';
-import { ArrowRight, BookOpen, CheckCircle2, CheckSquare, Flame, GitMerge, ListOrdered, Loader2, Sparkles, Square, Star } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, CheckSquare, Flame, GitMerge, ListOrdered, Sparkles, Square, Star } from 'lucide-react';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
+import { Spinner } from '../ui/Spinner';
 import { getRankMedalClass } from './formatters';
 import type { SetState } from './types';
 
@@ -38,7 +42,7 @@ export function BookResultCard({
         isSelected
           ? 'bg-surface border-cyber/65 ring-1 ring-cyber/25'
           : isAdded
-            ? 'bg-surface border-emerald-500/35'
+            ? 'bg-surface border-success/35'
             : multiHits >= 2
               ? 'bg-surface border-accent/40'
               : 'bg-surface border-border hover:border-slate-600'
@@ -59,26 +63,20 @@ export function BookResultCard({
       >
         {/* Top Row */}
         <div className="flex items-start gap-3">
-          <button
-            type="button"
+          <IconButton
+            size="sm"
+            aria-label={isSelected ? `取消勾选 ${book.title}` : `勾选 ${book.title} 参与批量拆书`}
+            title={isSelected ? '取消勾选' : '勾选参与批量拆书'}
             onClick={(e) => {
               e.stopPropagation();
               handleToggleSelectBook(book.bookId);
             }}
-            aria-label={isSelected ? `取消勾选 ${book.title}` : `勾选 ${book.title} 参与批量拆书`}
-            title={isSelected ? '取消勾选' : '勾选参与批量拆书'}
-            className={`mt-1.5 p-1 rounded-lg border transition-colors shrink-0 ${
-              isSelected
-                ? 'bg-cyber/15 border-cyber/50 text-cyber'
-                : 'bg-panel border-border text-slate-400 hover:text-slate-200 hover:border-slate-500'
+            className={`mt-1.5 p-1 border shrink-0 ${
+              isSelected ? 'bg-cyber/15 border-cyber/50 text-cyber' : 'bg-panel border-border hover:text-slate-200 hover:border-slate-500'
             }`}
           >
-            {isSelected ? (
-              <CheckSquare className="w-4 h-4" />
-            ) : (
-              <Square className="w-4 h-4" />
-            )}
-          </button>
+            {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+          </IconButton>
 
           <div
             className={`w-10 h-10 rounded-xl border flex items-center justify-center font-mono tabular-nums text-sm font-bold shrink-0 ${getRankMedalClass(
@@ -93,19 +91,13 @@ export function BookResultCard({
               <h3 className="text-base font-semibold text-slate-100 group-hover:text-accent transition-colors leading-snug truncate">
                 {book.title}
               </h3>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 ${
-                  book.status === '连载中'
-                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                    : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                }`}
-              >
+              <Badge tone={book.status === '连载中' ? 'success' : 'cyber'} size="sm" className="px-2 py-0.5 rounded-md font-medium">
                 {book.status}
-              </span>
+              </Badge>
               {multiHits >= 2 && (
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-accent/20 text-orange-200 border border-accent/45 shrink-0">
+                <Badge tone="accent" size="sm" className="px-2 py-0.5 rounded-md font-semibold">
                   跨 {multiHits} 榜霸榜
-                </span>
+                </Badge>
               )}
             </div>
 
@@ -121,109 +113,84 @@ export function BookResultCard({
         {book.matchedSources && book.matchedSources.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {book.matchedSources.slice(0, 4).map((src) => (
-              <span
-                key={`${book.bookId}-${src}`}
-                className="px-2 py-0.5 rounded text-[10px] font-mono bg-cyber/10 text-sky-200 border border-cyber/25"
-              >
+              <Badge key={`${book.bookId}-${src}`} tone="cyber" size="xs" className="font-mono text-[10px]">
                 {src}
-              </span>
+              </Badge>
             ))}
             {book.matchedSources.length > 4 && (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400">
-                +{book.matchedSources.length - 4} 榜
-              </span>
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400">+{book.matchedSources.length - 4} 榜</span>
             )}
           </div>
         )}
 
         {/* Metrics Row */}
         <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono tabular-nums">
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-panel border border-border text-amber-300">
-            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+          <Badge tone="neutral" size="md" className="px-2 py-1 gap-1 text-warning">
+            <Star className="w-3.5 h-3.5 fill-warning text-warning" />
             {book.score.toFixed(1)}
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-panel border border-border text-orange-200">
+          </Badge>
+          <Badge tone="neutral" size="md" className="px-2 py-1 gap-1 text-accent-ink">
             <Flame className="w-3.5 h-3.5 text-accent" />
             {book.readCountText}
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-panel border border-border text-slate-300">
+          </Badge>
+          <Badge tone="neutral" size="md" className="px-2 py-1 gap-1 text-slate-300">
             <BookOpen className="w-3.5 h-3.5 text-slate-400" />
             {book.wordCountText}
-          </span>
+          </Badge>
         </div>
 
         {/* Tags */}
         {book.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {book.tags.map((tag) => (
-              <span
-                key={`${book.bookId}-${tag}`}
-                className="px-2 py-0.5 rounded-md text-[11px] bg-panel/90 text-slate-300 border border-border/80"
-              >
+              <Badge key={`${book.bookId}-${tag}`} tone="neutral" size="xs" className="px-2 py-0.5 rounded-md text-[11px] bg-panel/90 text-slate-300">
                 {tag}
-              </span>
+              </Badge>
             ))}
           </div>
         )}
 
         {/* Abstract */}
-        <p className="text-xs leading-relaxed text-slate-400 line-clamp-3">
-          {book.abstract}
-        </p>
+        <p className="text-xs leading-relaxed text-slate-400 line-clamp-3">{book.abstract}</p>
       </div>
 
       {/* Card Footer CTA */}
       <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-mono text-slate-500">ID: {book.bookId}</span>
-          <button
-            type="button"
-            onClick={() => setActiveDirectoryBook(book)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-cyber border border-cyber/35 transition-colors"
-          >
+          <Button variant="secondary" size="xs" onClick={() => setActiveDirectoryBook(book)} className="text-cyber border-cyber/35 px-2.5 py-1">
             <ListOrdered className="w-3.5 h-3.5" />
             查看章节
-          </button>
-          <button
-            type="button"
-            onClick={() => setCompanionSeedBook(book)}
+          </Button>
+          <Button
+            variant="tinted"
+            tone="accent"
+            size="xs"
             title="以此书为主书，自动推荐相近高分书目一起融书"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-accent/10 hover:bg-accent/20 text-accent border border-accent/35 transition-colors"
+            onClick={() => setCompanionSeedBook(book)}
+            className="px-2.5 py-1"
           >
             <GitMerge className="w-3.5 h-3.5" />
             推荐融书
-          </button>
+          </Button>
         </div>
 
         {isAdded ? (
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <Badge tone="success" size="md" className="px-2.5 py-1.5 rounded-lg font-medium">
               <CheckCircle2 className="w-3.5 h-3.5" />
               已在拆书库
-            </span>
-            <button
-              type="button"
-              onClick={onJumpToFusion}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-cyber border border-border transition-colors"
-            >
+            </Badge>
+            <Button variant="secondary" size="sm" onClick={onJumpToFusion} className="text-cyber border-border">
               去融书台
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => void handleDeconstructBook(book)}
-            disabled={isDeconstructing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent/90 hover:bg-accent text-white transition-colors disabled:opacity-60"
-          >
-            {isDeconstructing ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5" />
-            )}
+          <Button variant="primary" size="sm" onClick={() => void handleDeconstructBook(book)} disabled={isDeconstructing} className="px-3.5 py-1.5">
+            {isDeconstructing ? <Spinner /> : <Sparkles className="w-3.5 h-3.5" />}
             {isDeconstructing ? '正在拆书分析…' : '一键拆书入库'}
-          </button>
+          </Button>
         )}
       </div>
     </article>

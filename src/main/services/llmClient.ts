@@ -10,6 +10,7 @@ export {
 export {
   isCliAuthPreset,
   isLlmConfigured,
+  requireLlm,
 } from './llm/config';
 export {
   isLegacyGeminiIndividualRetiredError,

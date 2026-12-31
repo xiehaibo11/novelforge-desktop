@@ -41,9 +41,7 @@ export async function runOneClickWorkflow(
         stage: 'storyboard',
         totalShots: req.shotCount ?? 6,
         percent: 6,
-        message: req.useLlm
-          ? '步骤 1/3：大模型正在将小说章节改编为爆款短剧分镜与角色视觉圣经…'
-          : '步骤 1/3：正在将小说章节拆解为高完播短剧分镜脚本…',
+        message: '步骤 1/3：大模型正在将小说章节改编为爆款短剧分镜与角色视觉圣经…',
       });
       episode = await createStoryboard(ctx, {
         chapterId: req.chapterId,
@@ -52,7 +50,6 @@ export async function runOneClickWorkflow(
         shotCount: req.shotCount,
         aspectRatio: req.aspectRatio,
         visualStyle: req.visualStyle,
-        useLlm: req.useLlm,
       });
     }
 

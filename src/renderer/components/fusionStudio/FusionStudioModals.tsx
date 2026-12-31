@@ -17,7 +17,6 @@ export interface FusionStudioModalsProps {
   readonly setSelectedIds: Dispatch<SetStateAction<string[]>>;
   readonly onBookDeconstructed?: (book: DeconstructedBook) => void;
   readonly titleReports: Record<string, TitleUniquenessReport>;
-  readonly useLlm: boolean;
   readonly onNotify: FusionNotify;
   readonly hasWrittenChapters?: boolean;
 }
@@ -34,7 +33,6 @@ export function FusionStudioModals({
   setSelectedIds,
   onBookDeconstructed,
   titleReports,
-  useLlm,
   onNotify,
 }: FusionStudioModalsProps): ReactElement {
   const { launchModalState, setLaunchModalState, launchingNovel, handleConfirmLaunchNovel } = launch;
@@ -69,7 +67,6 @@ export function FusionStudioModals({
             abstract: companionSeedDecon.coreHook,
           }}
           deconstructedBooks={deconstructedBooks}
-          useLlmDeconstruct={useLlm}
           confirmLabel="拆书并加入本次融书"
           onBookDeconstructed={(b) => onBookDeconstructed?.(b)}
           onConfirmFusionSelection={(ids) => {

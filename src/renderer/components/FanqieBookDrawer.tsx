@@ -76,7 +76,6 @@ export function FanqieBookDrawer({
         readerLoading={c.readerLoading}
         readerError={c.readerError}
         setReaderRetryTick={c.setReaderRetryTick}
-        readerSlotRef={c.readerSlotRef}
         allChaptersUnlocked={c.allChaptersUnlocked}
         authStatus={c.authStatus}
         notes={c.notes}

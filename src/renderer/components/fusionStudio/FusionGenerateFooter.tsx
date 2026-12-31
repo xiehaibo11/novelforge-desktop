@@ -1,23 +1,21 @@
 import type { ReactElement } from 'react';
-import type { FusionConfigState } from './useFusionConfig';
 import type { FusionGenerationState } from './useFusionGeneration';
 import type { FusionSelectionState } from './useFusionSelection';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
 
 export interface FusionGenerateFooterProps {
-  readonly config: FusionConfigState;
   readonly selection: FusionSelectionState;
   readonly generation: FusionGenerationState;
   readonly hasLlmConfigured: boolean;
 }
 
 export function FusionGenerateFooter({
-  config,
   selection,
   generation,
   hasLlmConfigured,
 }: FusionGenerateFooterProps): ReactElement {
-  const { useLlm } = config;
   const { selectedIds } = selection;
   const { generating, handleGenerateFusion } = generation;
   return (
@@ -25,12 +23,12 @@ export function FusionGenerateFooter({
       {/* Generate CTA Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="text-xs text-slate-400">
-          {useLlm && !hasLlmConfigured ? (
-            <span className="text-amber-300">
-              提示：尚未配置 LLM API Key，将自动回退本地融书引擎
+          {!hasLlmConfigured ? (
+            <span className="text-warning">
+              还没接入 AI，融书由 AI 来做，请先到「主题与接口设置」里连接大模型
             </span>
           ) : selectedIds.length === 0 ? (
-            <span className="text-amber-300">请在左侧至少勾选 1 本已拆书目</span>
+            <span className="text-warning">请在左侧至少勾选 1 本已拆书目</span>
           ) : (
             <span>
               已就绪：将融合{' '}
@@ -42,19 +40,16 @@ export function FusionGenerateFooter({
           )}
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="lg"
           onClick={() => void handleGenerateFusion()}
           disabled={generating || selectedIds.length === 0}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-accent hover:bg-orange-500 text-white shadow-sm shadow-accent/25 transition-all disabled:opacity-50"
+          className="gap-2 px-5 py-2.5 shadow-sm shadow-accent/25"
         >
-          {generating ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Sparkles className="w-4 h-4" />
-          )}
+          {generating ? <Spinner className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
           {generating ? '正在融书推演蓝图…' : '一键融书生成蓝图'}
-        </button>
+        </Button>
       </div>
     </>
   );

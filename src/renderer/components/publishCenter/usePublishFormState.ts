@@ -14,17 +14,14 @@ import type {
 
 /** 发布中心的全部表单与标记状态；useState/useRef 顺序与原视图一致。 */
 export function usePublishFormState(options: PublishCenterViewProps): PublishFormState {
-  const { chapters, settings, initialSubTab = null, suppressNativeView = false } = options;
+  const { chapters, settings, initialSubTab = null } = options;
   const isMountedRef = useRef<boolean>(true);
-  const portalHostRef = useRef<HTMLDivElement | null>(null);
   const portalOpenRef = useRef<boolean>(false);
   const portalReqSeqRef = useRef<number>(0);
 
   const [subTab, setSubTab] = useState<PublishSubTab>(initialSubTab ?? 'schedule');
   const subTabRef = useRef<PublishSubTab>(subTab);
-  const suppressNativeViewRef = useRef<boolean>(suppressNativeView);
   subTabRef.current = subTab;
-  suppressNativeViewRef.current = suppressNativeView;
   const [selectedIds, setSelectedIds] = useState<string[]>(() => pendingChapterIds(chapters));
 
   // Serialization Auto-Scheduler controls
@@ -83,13 +80,11 @@ export function usePublishFormState(options: PublishCenterViewProps): PublishFor
 
   return {
     isMountedRef,
-    portalHostRef,
     portalOpenRef,
     portalReqSeqRef,
     subTab,
     setSubTab,
     subTabRef,
-    suppressNativeViewRef,
     selectedIds,
     setSelectedIds,
     scheduleStartDate,

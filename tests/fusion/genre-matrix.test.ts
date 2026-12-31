@@ -5,7 +5,7 @@ import {
   DEFAULT_PROJECT,
 } from '@shared/constants';
 import { FusionService } from '../../src/main/services/fusionService';
-import { createUnconfiguredLlm } from './fixtures';
+import { createUnconfiguredLlm, localScaffold } from './fixtures';
 
 describe('FusionService', () => {
   const tempDirs: string[] = [];
@@ -19,7 +19,7 @@ describe('FusionService', () => {
   });
 
   it('supports multi-genre local fusion (suspense/romance), explicit elementMapping matrix, and 5/10 chapter outlines', async () => {
-    const service = new FusionService(async () => createUnconfiguredLlm());
+    const service = localScaffold;
     const sourceA = await service.deconstructBook({
       book: {
         bookId: 'susp-1',
@@ -29,7 +29,6 @@ describe('FusionService', () => {
         tags: ['规则怪谈', '无限流', '智斗'],
         abstract: '永夜大楼诡异副本降临，主角靠逻辑拆解纸条规则反杀鬼怪。',
       },
-      useLlm: false,
     });
     const sourceB = await service.deconstructBook({
       book: {
@@ -40,7 +39,6 @@ describe('FusionService', () => {
         tags: ['迪化流', '吐槽役', '反套路'],
         abstract: '主角冷静吐槽把顶楼鬼王整到原地死机。',
       },
-      useLlm: false,
     });
 
     const suspenseBlueprint = await service.generateFusion(
@@ -50,7 +48,6 @@ describe('FusionService', () => {
         premise: '诡异副本降临，别人躲床底求活，沈砚靠规则逻辑漏洞反客为主收租。',
         styles: ['规则怪谈', '智斗', '反套路'],
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: false,
         genreFocus: 'suspense',
         chapterCount: 10,
         elementMapping: {
@@ -77,7 +74,6 @@ describe('FusionService', () => {
         premise: '现代清醒女主穿进古早虐文，手撕白莲花并让冷面大佬听见心声。',
         styles: ['穿书', '反套路', '现言脑洞'],
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: false,
         genreFocus: 'auto',
         chapterCount: 5,
       },
@@ -90,7 +86,7 @@ describe('FusionService', () => {
   });
 
   it('derives fusion titles and blueprints strictly from selected non-coder deconstructed books and arbitrary free styles', async () => {
-    const service = new FusionService(async () => createUnconfiguredLlm());
+    const service = localScaffold;
     const urbanBook = await service.deconstructBook({
       book: {
         bookId: 'fq-urban-1',
@@ -100,7 +96,6 @@ describe('FusionService', () => {
         tags: ['都市', '商战', '暴富'],
         abstract: '大四学生靠超前商业直觉白手起家，还没毕业就悄悄登顶全球富豪榜。',
       },
-      useLlm: false,
     });
     const gameBook = await service.deconstructBook({
       book: {
@@ -111,7 +106,6 @@ describe('FusionService', () => {
         tags: ['穿越', '游戏', '挖矿'],
         abstract: '穿越进入异常数据化异界，主角靠隐藏挖矿职业一路刷出神级词条封神。',
       },
-      useLlm: false,
     });
 
     // Even if project still holds default coder starter text, fusion follows selected books & custom free style
@@ -122,7 +116,6 @@ describe('FusionService', () => {
         premise: DEFAULT_PROJECT.premise,
         styles: ['暗黑宿命感', '慢热群像'],
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: false,
         genreFocus: 'auto',
         sourceDrivenOnly: true,
       },
@@ -142,7 +135,7 @@ describe('FusionService', () => {
     expect(blueprint.protagonistCard).toContain('暗黑宿命感');
 
     // Replacement candidates respect avoidTitles and never leak coder terms
-    const replacements = service.generateReplacementCandidates({
+    const replacements = new FusionService(async () => createUnconfiguredLlm()).generateReplacementCandidates({
       premise: '',
       styles: ['治愈日常'],
       sources: [urbanBook, gameBook],
@@ -157,7 +150,7 @@ describe('FusionService', () => {
   });
 
   it('never leaks source book proprietary titles (e.g. 惊鸿 / 长生万古) into fused titles in local or LLM mode', async () => {
-    const localService = new FusionService(async () => createUnconfiguredLlm());
+    const localService = localScaffold;
     const bookA = await localService.deconstructBook({
       book: {
         bookId: 'fq-jh-1',
@@ -167,7 +160,6 @@ describe('FusionService', () => {
         tags: ['玄幻', '剑道', '热血'],
         abstract: '外门杂役意外觉醒剑道悟性面板，一剑斩破宗门旧规。',
       },
-      useLlm: false,
     });
     const bookB = await localService.deconstructBook({
       book: {
@@ -178,7 +170,6 @@ describe('FusionService', () => {
         tags: ['悬疑暗黑', '规则', '香火'],
         abstract: '永夜禁区降临，主角靠香火愿力逆向收割诡异法则。',
       },
-      useLlm: false,
     });
 
     const localBp = await localService.generateFusion(
@@ -188,7 +179,6 @@ describe('FusionService', () => {
         premise: DEFAULT_PROJECT.premise,
         styles: ['热血燃向', '悬疑暗黑', '搞笑'],
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: false,
         genreFocus: 'auto',
         sourceDrivenOnly: true,
       },
@@ -259,7 +249,6 @@ describe('FusionService', () => {
         premise: '',
         styles: ['热血燃向'],
         weights: DEFAULT_FUSION_WEIGHTS,
-        useLlm: true,
         genreFocus: 'auto',
         sourceDrivenOnly: true,
       },

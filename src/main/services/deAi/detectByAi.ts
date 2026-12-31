@@ -1,6 +1,6 @@
 // 用大模型检测 AI 味：正文逐句编号交给 AI，由它点名、打分。
 import type { AiDetectionReport, LlmConfig } from '../../../shared/types';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { preferFastCliJsonConfig } from '../writer/deps';
 import { countChars } from '../writer/textUtils';
 import { buildReport, listSentences, mergeVerdicts, parseVerdict } from './aiReport';
@@ -25,6 +25,9 @@ const AI_FLAVOR_GUIDE = `整章评分 score（0～100，越高越像 AI 写的�
 - “不是……而是……”“与其说……不如说……”这类对称句，破折号插播，三连排比
 - 挨着的几句用同一个开头或同一种句式
 - 猛地、死死、骤然、瞬间、缓缓、微微、一丝堆在一起
+- 一个名词前面叠着两三个修饰词（如“沉重厚实的榆木赌桌”“没点火的乌木旱烟袋”），或者一段里几乎每个名词都带修饰
+- 拿气味、光线、声响、天气凑字数的描写，删掉也不影响读者看懂发生了什么
+- 整段在介绍设定、规矩、来历，没有人在做事说话
 - 比喻空泛或一句接一句地打比方（连续如同/仿佛/宛如）
 - 网上用烂的名句
 
@@ -37,11 +40,7 @@ export function resolveDeAiLlmConfig(config: LlmConfig): LlmConfig {
   return override ? { ...config, model: override } : config;
 }
 
-export function requireLlm(config: LlmConfig): void {
-  if (!isLlmConfigured(config)) {
-    throw new Error('检测和去 AI 味都由 AI 来做，请先到「设置」里连接大模型');
-  }
-}
+export { requireLlm };
 
 /** 问一次 AI；回复是空的或看不懂时再问一次 */
 export async function askAi<T>(

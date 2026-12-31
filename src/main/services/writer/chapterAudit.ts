@@ -2,32 +2,28 @@ import type {
   ExtractLedgerRequest,
   ExtractLedgerResponse,
 } from '../../../shared/types';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import type { WriterDeps } from './deps';
 import { preferFastCliJsonConfig } from './deps';
 import { extractLocalChapterLedger } from './ledgerExtract';
 import { mergeLlmExtractedLedger } from './ledgerMerge';
 import { formatStoryLedgerContext } from './storyLedger';
 import { buildWriterSkillBlock } from './skillBlock';
-import { countChars } from './textUtils';
+import { countChars, isRecord } from './textUtils';
 
 /** 章节记忆账本提取：本地提取器兜底，大模型结果经合并后同步 */
 export async function extractChapterLedger(
   deps: WriterDeps,
   req: ExtractLedgerRequest,
 ): Promise<ExtractLedgerResponse> {
+  // 本地这份只在空章时原样返回，以及给 AI 漏填的账本字段垫底；摘要、人物、伏笔由 AI 记，记不成就报错
   const fallback = extractLocalChapterLedger(req);
-  if (!req.useLlm || countChars(req.chapter.content) === 0) {
+  if (countChars(req.chapter.content) === 0) {
     return fallback;
   }
 
   const llmConfig = await deps.getLlmConfig();
-  if (!isLlmConfigured(llmConfig)) {
-    return {
-      ...fallback,
-      warning: '未配置大模型，已使用本地记忆提取器更新状态账本并识别新出场人物。',
-    };
-  }
+  requireLlm(llmConfig);
 
   const trimmed = req.chapter.content.trim();
   const bodyExcerpt =
@@ -80,14 +76,14 @@ export async function extractChapterLedger(
     );
 
     const parsed = extractJsonFromLlmResponse(raw);
+    if (!isRecord(parsed) || typeof parsed.chapterSummary !== 'string' || !parsed.chapterSummary.trim()) {
+      throw new Error('AI 返回的账本缺章节摘要');
+    }
     return mergeLlmExtractedLedger(parsed, req, fallback);
   } catch (err: unknown) {
     // 点了停止就不记账：存下本地粗略摘要的话，下次就不会再让大模型补记了
     if (deps.signal?.aborted) throw err;
     const reason = err instanceof Error ? err.message : '请求失败';
-    return {
-      ...fallback,
-      warning: `大模型记忆账本提取失败（${reason}），已使用本地提取器同步更新。`,
-    };
+    throw new Error(`AI 记账没记成（${reason}），账本没有改动`);
   }
 }

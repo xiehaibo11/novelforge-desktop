@@ -29,7 +29,7 @@ function stubHangingFetch(finished: number): { readonly hung: Promise<void>; rea
 }
 
 function expandRequest(content: string, extra: Partial<ChapterGenerateRequest> = {}): ChapterGenerateRequest {
-  return { mode: 'expand', chapter: { ...SAMPLE_CHAPTER, content }, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], targetWords: 4000, useLlm: true, ...extra };
+  return { mode: 'expand', chapter: { ...SAMPLE_CHAPTER, content }, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], targetWords: 4000, ...extra };
 }
 
 describe('写作途中点停止', () => {
@@ -40,7 +40,7 @@ describe('写作途中点停止', () => {
     await net.hung;
     writer.stopWriting();
     const res = await job;
-    expect(res).toMatchObject({ modeUsed: 'llm', text: ACT, segmentsGenerated: 1 });
+    expect(res).toMatchObject({ text: ACT, segmentsGenerated: 1 });
     expect(res.warning).toContain('你点了停止');
     expect(net.calls()).toBe(2);
     expect((await writer.generateChapterText(expandRequest(''))).warning).toBeUndefined();
@@ -68,7 +68,7 @@ describe('写作途中点停止', () => {
     const writer = new WriterService(config);
     const outcome = expect(writer.extractChapterLedger({
       chapter: { ...SAMPLE_CHAPTER, content: ACT }, project: DEFAULT_PROJECT, characters: [], openForeshadows: [],
-      currentLedger: createEmptyStoryLedger(), useLlm: true,
+      currentLedger: createEmptyStoryLedger(),
     })).rejects.toThrow();
     await net.hung;
     writer.stopWriting();

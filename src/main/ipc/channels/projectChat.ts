@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/types';
 import type { IpcHandlerDeps } from '../deps';
 import { registerChannel } from '../registerChannel';
+import { emitUiEvent } from '../uiEvents';
 import { toSafeResult, validationError } from '../safeResult';
 import {
   parseApplyProjectProposalRequest,
@@ -19,13 +20,10 @@ import {
 } from '../validators/projectChat';
 
 export function registerProjectChatChannels(deps: IpcHandlerDeps): void {
-  const { storage, projectAgent, getMainWindow } = deps;
+  const { storage, projectAgent } = deps;
 
   const pushStreamEvent = (event: ProjectChatStreamEvent): void => {
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      win.webContents.send(IPC_CHANNELS.PROJECT_CHAT_STREAM, event);
-    }
+    emitUiEvent(IPC_CHANNELS.PROJECT_CHAT_STREAM, event);
   };
 
   registerChannel<ProjectChatSession>(IPC_CHANNELS.PROJECT_CHAT_LOAD, async (_ev, rawProjectId) => {

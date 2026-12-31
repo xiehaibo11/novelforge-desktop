@@ -4,7 +4,13 @@ import { TitleUniquenessBadge } from '../TitleUniquenessBadge';
 import type { TitleReplacementState } from './useTitleReplacement';
 import type { TitleUniquenessState } from './useTitleUniquenessChecks';
 import type { FusionBlueprint, NovelProject, TitleUniquenessReport } from '@shared/types';
-import { Check, Flame, Loader2, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { Check, Flame, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
+import { Input } from '../ui/Input';
+import { isEnterKey } from '../ui/keyboard';
+import { Spinner } from '../ui/Spinner';
 
 export interface BlueprintTitlesSectionProps {
   readonly project: NovelProject;
@@ -13,6 +19,7 @@ export interface BlueprintTitlesSectionProps {
   readonly replacement: TitleReplacementState;
 }
 
+/** 推荐书名列表、全网查重和自定义书名查重 */
 export function BlueprintTitlesSection({
   project,
   activeBlueprint,
@@ -26,7 +33,7 @@ export function BlueprintTitlesSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Flame className="w-3.5 h-3.5 text-accent" />
+            <Flame className="w-3.5 h-3.5 text-accent-ink" />
             剧情短书名 · 优先 3–6 字
           </h3>
           {(() => {
@@ -39,13 +46,9 @@ export function BlueprintTitlesSection({
             const dup = reports.filter((r) => r.status === 'duplicate').length;
             return (
               <span className="text-[11px] font-mono tabular-nums text-slate-400">
-                <span className="text-emerald-300 font-semibold">{uniq} 未见重名</span>
-                {sim > 0 && (
-                  <span className="text-amber-300 font-semibold ml-1.5">{sim} 相似</span>
-                )}
-                {dup > 0 && (
-                  <span className="text-rose-300 font-semibold ml-1.5">{dup} 重名</span>
-                )}
+                <span className="text-success font-semibold">{uniq} 未见重名</span>
+                {sim > 0 && <span className="text-warning font-semibold ml-1.5">{sim} 相似</span>}
+                {dup > 0 && <span className="text-danger font-semibold ml-1.5">{dup} 重名</span>}
               </span>
             );
           })()}
@@ -56,102 +59,83 @@ export function BlueprintTitlesSection({
             const rep = getReportForIdea(idea);
             return !isShortBookTitle(idea.title) || rep?.status === 'duplicate' || rep?.status === 'similar';
           }) && (
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              size="xs"
               onClick={() => void handleBatchReplaceConflicts()}
               disabled={batchReplacing || checkingTitles || replacingTitleId !== null}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 transition-colors disabled:opacity-50"
+              className="gap-1"
             >
-              {batchReplacing ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <RefreshCw className="w-3 h-3" />
-              )}
+              {batchReplacing ? <Spinner className="w-3 h-3" /> : <RefreshCw className="w-3 h-3" />}
               {batchReplacing ? '重拟并查重中…' : '重拟长名和冲突书名'}
-            </button>
+            </Button>
           )}
 
-          <button
-            type="button"
-            onClick={() =>
-              void runBatchTitleCheck(
-                activeBlueprint.recommendedTitles.map((t) => t.title),
-                true,
-              )
-            }
+          <Button
+            size="xs"
+            onClick={() => void runBatchTitleCheck(activeBlueprint.recommendedTitles.map((t) => t.title), true)}
             disabled={checkingTitles || batchReplacing || !activeBlueprint.recommendedTitles.length}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-panel hover:bg-canvas text-cyber border border-cyber/35 transition-colors disabled:opacity-50"
+            className="gap-1 text-cyber-ink border-cyber/35"
           >
-            {checkingTitles ? (
-              <Loader2 className="w-3 h-3 animate-spin" />
-            ) : (
-              <ShieldCheck className="w-3 h-3" />
-            )}
+            {checkingTitles ? <Spinner className="w-3 h-3" /> : <ShieldCheck className="w-3 h-3" />}
             {checkingTitles ? '全网查重中…' : '重新全网查重'}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* Quick Custom Book Title Full-Web Checker */}
+      {/* 自己想的书名也能在这里查重 */}
       <div className="p-2.5 rounded-xl bg-panel/60 border border-border/80 space-y-2">
         <div className="flex gap-1.5">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
+            <Input
+              size="sm"
+              aria-label="自定义书名全网查重"
               value={customCheckInput}
               onChange={(e) => {
                 setCustomCheckInput(e.target.value);
                 setCustomCheckReport(null);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (isEnterKey(e)) {
                   e.preventDefault();
                   void handleCheckCustomTitle();
                 }
               }}
               placeholder="自定义书名全网查重（同时检测番茄 / 纵横 / 百度百科 / 全网热词 / 本地拆书库）…"
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyber/60"
+              className="pl-8 bg-surface"
             />
           </div>
-          <button
-            type="button"
+          <Button
+            variant="tinted"
             onClick={() => void handleCheckCustomTitle()}
             disabled={customCheckLoading || !customCheckInput.trim()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-45 shrink-0"
+            className="gap-1 shrink-0"
           >
-            {customCheckLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <ShieldCheck className="w-3.5 h-3.5" />
-            )}
+            {customCheckLoading ? <Spinner /> : <ShieldCheck className="w-3.5 h-3.5" />}
             全网查重
-          </button>
+          </Button>
         </div>
 
         {customCheckReport && (
           <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
             <div className="flex-1 min-w-[200px]">
               <TitleUniquenessBadge report={customCheckReport} />
-              <p className="text-[11px] text-slate-400 mt-1">
-                {customCheckReport.summary}
-              </p>
+              <p className="text-[11px] text-slate-400 mt-1">{customCheckReport.summary}</p>
             </div>
             {customCheckReport.status !== 'duplicate' && customCheckReport.status !== 'similar' && (
-              <button
-                type="button"
+              <Button
+                variant="primary"
                 onClick={() =>
                   void handleApplyRecommendedTitle(
                     'custom-checked-title',
-                    customCheckInput.trim().startsWith('《')
-                      ? customCheckInput.trim()
-                      : `《${customCheckInput.trim()}》`,
+                    customCheckInput.trim().startsWith('《') ? customCheckInput.trim() : `《${customCheckInput.trim()}》`,
                   )
                 }
-                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-accent hover:bg-orange-500 text-white shrink-0"
+                className="px-2.5 shrink-0"
               >
                 设为项目标题
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -172,72 +156,49 @@ export function BlueprintTitlesSection({
           return (
             <div
               key={idea.id}
-              className={`p-3 rounded-xl border flex flex-wrap items-start justify-between gap-3 ${
-                isDuplicate
-                  ? 'bg-rose-500/5 border-rose-500/40'
-                  : isCurrent
-                    ? 'bg-accent/10 border-accent/50'
-                    : 'bg-panel/80 border-border'
-              }`}
+              className={cn(
+                'p-3 rounded-xl border flex flex-wrap items-start justify-between gap-3',
+                isDuplicate ? 'bg-danger/5 border-danger/40' : isCurrent ? 'bg-accent/10 border-accent/50' : 'bg-panel/80 border-border',
+              )}
             >
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-100">
-                    {idea.title}
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[11px] bg-cyber/15 text-cyber border border-cyber/30">
+                  <span className="text-sm font-semibold text-slate-100">{idea.title}</span>
+                  <Badge tone="cyber" size="sm" className="shrink rounded font-normal">
                     {idea.angle}
-                  </span>
-                  <span className="text-xs font-mono tabular-nums text-accent font-semibold">
+                  </Badge>
+                  <span className="text-xs font-mono tabular-nums text-accent-ink font-semibold">
                     {isShortBookTitle(idea.title) ? Array.from(bookTitleBody(idea.title)).length + ' 字' : '旧版候选'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400">{idea.reason}</p>
-                <TitleUniquenessBadge
-                  report={report}
-                  checking={checkingTitles && !report}
-                />
+                <TitleUniquenessBadge report={report} checking={checkingTitles && !report} />
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
+                <Button
+                  variant={isDuplicate ? 'danger' : 'tinted'}
+                  tone="warning"
                   onClick={() => void handleReplaceConflictingTitle(idea)}
                   disabled={replacingTitleId !== null || batchReplacing || checkingTitles}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
-                    isDuplicate
-                      ? 'bg-rose-500 hover:bg-rose-600 text-white'
-                      : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40'
-                  }`}
+                  className="gap-1 px-2.5"
                 >
-                  {isReplacing ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  )}
+                  {isReplacing ? <Spinner /> : <RefreshCw className="w-3.5 h-3.5" />}
                   {isReplacing ? '换名并查重…' : '按剧情换短名'}
-                </button>
+                </Button>
 
                 {!isDuplicate && !isSimilar && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleApplyRecommendedTitle(idea.id, idea.title)
-                    }
+                  <Button
+                    variant={isCurrent ? 'tinted' : 'primary'}
+                    tone="success"
+                    onClick={() => void handleApplyRecommendedTitle(idea.id, idea.title)}
                     disabled={isCurrent || applyingTitleId === idea.id || batchReplacing || isReplacing}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
-                      isCurrent
-                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-default'
-                        : 'bg-accent/90 hover:bg-accent text-white disabled:opacity-50'
-                    }`}
+                    // 已经是当前书名时按钮只当状态看，不压暗
+                    className={cn('shrink-0', isCurrent && 'cursor-default disabled:opacity-100')}
                   >
-                    {applyingTitleId === idea.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : isCurrent ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : null}
+                    {applyingTitleId === idea.id ? <Spinner /> : isCurrent ? <Check className="w-3.5 h-3.5" /> : null}
                     {isCurrent ? '当前项目标题' : '设为项目标题'}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>

@@ -1,7 +1,6 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import type { CliAuthProvider, CliProviderAuthStatus } from '../../../shared/types';
-import { isRecord } from './utils';
 import { resolveCliBinary, runCliProcess } from './cliProcess';
 import {
   LEGACY_GEMINI_INDIVIDUAL_RETIRED_HINT,
@@ -26,12 +25,7 @@ export async function loginCliProvider(provider: CliAuthProvider): Promise<CliPr
           return;
         }
         fallbackBrowserOpened = true;
-        if (typeof process !== 'undefined' && typeof process.versions?.electron === 'string') {
-          const mod: unknown = await import('electron');
-          if (isRecord(mod) && isRecord(mod.shell) && typeof mod.shell.openExternal === 'function') {
-            await (mod.shell.openExternal as (target: string) => Promise<void>)(parsed.toString());
-          }
-        }
+        await getPlatform().shell.openExternal(parsed.toString());
       } catch {
         // Ignore fallback open errors
       }
@@ -139,8 +133,8 @@ export async function logoutCliProvider(provider: CliAuthProvider): Promise<CliP
 
     const dir = getGeminiConfigDir();
     await Promise.all([
-      fs.rm(path.join(dir, 'oauth_creds.json'), { force: true }).catch(() => undefined),
-      fs.rm(path.join(dir, 'google_accounts.json'), { force: true }).catch(() => undefined),
+      getPlatform().fs.remove(path.join(dir, 'oauth_creds.json')).catch(() => undefined),
+      getPlatform().fs.remove(path.join(dir, 'google_accounts.json')).catch(() => undefined),
       clearGeminiOAuthSelectedType(),
     ]);
     return getCliProviderAuthStatus(provider);

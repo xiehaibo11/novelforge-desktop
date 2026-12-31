@@ -8,7 +8,7 @@ import { WriterService } from '../../src/main/services/writerService';
 import { createEmptyStoryLedger } from '../../src/main/services/writer/storyLedger';
 import { buildNeighborContext, buildNextOutlineRequest, createPlaceholderChapter, mergePlannedOutline } from '../../src/renderer/components/writerStudio/writerStudioHelpers';
 import { planBlankChapter } from '../../src/renderer/components/writerStudio/planBlankChapter';
-import { SAMPLE_CHAPTER, createConfiguredLlm } from './fixtures';
+import { AI_PLAN_REPLY, SAMPLE_CHAPTER, createConfiguredLlm } from './fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,8 +31,8 @@ describe('空白章自动规划', () => {
     const noop = (): void => undefined;
     const ref = <T,>(current: T): { current: T } => ({ current });
     const planWith = (keep: boolean): ReturnType<typeof planBlankChapter> => planBlankChapter({
-      api: { generateNextChapterOutline: async () => ({ ok: true, data: { chapter: { ...SAMPLE_CHAPTER, ...plan }, modeUsed: 'llm' } }) },
-      project: DEFAULT_PROJECT, characters: [], foreshadows: [], premiseDraft: '', ledgerDraft: createEmptyStoryLedger(), useLlm: true, hasLlmConfigured: true,
+      api: { generateNextChapterOutline: async () => ({ ok: true, data: { chapter: { ...SAMPLE_CHAPTER, ...plan } } }) },
+      project: DEFAULT_PROJECT, characters: [], foreshadows: [], premiseDraft: '', ledgerDraft: createEmptyStoryLedger(),
       onNotify: noop, setGeneratingMode: noop, setGenWarning: noop, setWriterProgress: noop, isMountedRef: ref(true), projectIdRef: ref('p'),
       stopRequestedRef: ref(false), chaptersRef: ref([]), activeChapterIdRef: ref(null), persistChapterList: async () => true,
     } as unknown as Parameters<typeof planBlankChapter>[0], template, 4000, keep);
@@ -44,18 +44,18 @@ describe('空白章自动规划', () => {
     const req = parseNextChapterOutlineRequest(
       buildNextOutlineRequest({
         chapterNo: 5, priorChapters: [], project: DEFAULT_PROJECT, premise: '', characters: [], foreshadows: [],
-        storyLedger: createEmptyStoryLedger(), draftOutline: blank, useLlm: true,
+        storyLedger: createEmptyStoryLedger(), draftOutline: blank,
       }),
     );
     if (!req) throw new Error('请求没通过校验');
     let prompt = '';
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
       prompt = String(init.body);
-      return new Response(JSON.stringify({ choices: [{ message: { content: '{"title":"十三楼没有人"}' } }] }), { status: 200 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: AI_PLAN_REPLY } }] }), { status: 200 });
     }));
     const config = async (): Promise<LlmConfig> => createConfiguredLlm();
     const res = await new WriterService(config).generateNextChapterOutline(req);
-    expect(res.modeUsed).toBe('llm');
+    expect(res.chapter.chapterNo).toBe(5);
     expect(prompt).toContain('作者已经定好的本章细纲');
     expect(prompt).toContain('电梯停在十三楼');
   });
@@ -83,7 +83,7 @@ describe('前后章对得上', () => {
     }));
     const req = parseChapterGenerateRequest({
       mode: 'expand', chapter: current, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], autoPlanBeats: true,
-      ...buildNeighborContext([prev, current, next], 'c2'), targetWords: 4000, useLlm: true,
+      ...buildNeighborContext([prev, current, next], 'c2'), targetWords: 4000,
     });
     if (!req) throw new Error('请求没通过校验');
     const config = async (): Promise<LlmConfig> => createConfiguredLlm();
@@ -98,15 +98,12 @@ describe('前后章对得上', () => {
     expect(prompts[4]).toContain('顺着「下一章已定细纲」');
   });
 
-  it('自动写下一章时大模型没写成就报错，不拿本地模板顶替；手动写仍可回退', async () => {
+  it('大模型没写成就报错，不拿本地模板顶替', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":{"message":"额度用完"}}', { status: 400 })));
     const config = async (): Promise<LlmConfig> => createConfiguredLlm();
     const writer = new WriterService(config);
-    const raw = { mode: 'expand', chapter: current, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], targetWords: 4000, useLlm: true };
-    const auto = parseChapterGenerateRequest({ ...raw, requireLlm: true });
-    const manual = parseChapterGenerateRequest(raw);
-    if (!auto || !manual) throw new Error('请求没通过校验');
-    await expect(writer.generateChapterText(auto)).rejects.toThrow('没有写入任何内容');
-    expect((await writer.generateChapterText(manual)).modeUsed).toBe('local');
+    const req = parseChapterGenerateRequest({ mode: 'expand', chapter: current, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], targetWords: 4000 });
+    if (!req) throw new Error('请求没通过校验');
+    await expect(writer.generateChapterText(req)).rejects.toThrow('没有写入任何内容');
   });
 });

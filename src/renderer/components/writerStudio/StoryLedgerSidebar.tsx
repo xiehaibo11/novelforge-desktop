@@ -1,14 +1,18 @@
-import {
-  BookOpen,
-  Database,
-  Loader2,
-  Plus,
-  Save,
-  X,
-} from 'lucide-react';
+import { BookOpen, Database, Plus, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import type { StoryLedger } from '@shared/types';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
+import { Input } from '../ui/Input';
+import { isEnterKey } from '@renderer/components/ui/keyboard';
+import { Spinner } from '../ui/Spinner';
+import { Textarea } from '../ui/Textarea';
+
+// 「新增一条」那一行的输入框和小删除叉
+const ADD_INPUT = 'flex-1 min-w-0 w-auto px-2 text-xs bg-surface';
+const REMOVE_BUTTON = 'p-0 rounded text-slate-500';
 
 export interface StoryLedgerSidebarProps {
   ledger: StoryLedger;
@@ -58,46 +62,44 @@ export function StoryLedgerSidebar({
 
   return (
     <div className="space-y-3 text-xs">
-      <button
-        type="button"
+      <Button
+        variant="tinted"
+        size="md"
         onClick={onExtractFromChapter}
         disabled={extracting || !canExtract}
         title="从当前章正文自动抽取剧情摘要、最新地点、新获得道具及新出场具名人物并同步至角色卡"
-        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-45"
+        className="w-full px-3"
       >
-        {extracting ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        ) : (
-          <Database className="w-3.5 h-3.5" />
-        )}
+        {extracting ? <Spinner /> : <Database className="w-3.5 h-3.5" />}
         从本章自动同步记忆账本 & 新人物
-      </button>
+      </Button>
 
       <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
         {/* Time & Location + Protagonist State */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-2">
           <div>
-            <label className="block text-[11px] font-semibold text-cyber mb-1">
+            <label className="block text-[11px] font-semibold text-cyber-ink mb-1">
               当前时间与地点
             </label>
-            <input
-              type="text"
+            <Input
+              size="sm"
               value={ledger.currentTimeLocation}
               onChange={(e) => commitPatch({ currentTimeLocation: e.target.value })}
               placeholder="如：青云宗废丹房 · 酉时傍晚"
-              className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-border text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyber/60"
+              className="px-2.5 bg-surface"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-accent mb-1">
+            <label className="block text-[11px] font-semibold text-accent-ink mb-1">
               主角当前状态（境界 / 伤势 / 身份）
             </label>
-            <textarea
+            <Textarea
+              size="sm"
               rows={2}
               value={ledger.protagonistState}
               onChange={(e) => commitPatch({ protagonistState: e.target.value })}
               placeholder="如：炼气三层，左手微灼伤，废丹房杂役，刚激活悟性面板"
-              className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-border text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-accent/60 resize-none"
+              className="px-2.5 bg-surface leading-4 resize-none"
             />
           </div>
         </div>
@@ -105,52 +107,47 @@ export function StoryLedgerSidebar({
         {/* Inventory */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-emerald-300">
+            <span className="text-[11px] font-semibold text-success">
               道具 / 资产账本 ({ledger.inventory.length})
             </span>
           </div>
           <div className="flex gap-1.5">
-            <input
-              type="text"
+            <Input
+              size="xs"
               value={newItem}
               onChange={(e) => setNewItem(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (isEnterKey(e)) {
                   e.preventDefault();
                   handleAddInventory();
                 }
               }}
               placeholder="新增道具/灵石/功法…"
-              className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surface border border-border text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/60"
+              className={ADD_INPUT}
             />
-            <button
-              type="button"
-              onClick={handleAddInventory}
-              className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35"
-            >
+            <Button variant="tinted" tone="success" size="xs" onClick={handleAddInventory} aria-label="添加道具" title="添加道具" className="px-2">
               <Plus className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {ledger.inventory.length === 0 ? (
               <span className="text-[11px] text-slate-500">暂无登记道具</span>
             ) : (
               ledger.inventory.map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface border border-border text-[11px] text-slate-200"
-                >
+                <Badge key={item} size="sm" className="shrink font-normal text-slate-200">
                   {item}
-                  <button
-                    type="button"
+                  <IconButton
+                    size="sm"
+                    tone="danger"
                     onClick={() =>
                       commitPatch({ inventory: ledger.inventory.filter((x) => x !== item) })
                     }
-                    className="text-slate-500 hover:text-rose-400"
+                    aria-label={`移除 ${item}`}
+                    className={REMOVE_BUTTON}
                   >
                     <X className="w-3 h-3" />
-                  </button>
-                </span>
+                  </IconButton>
+                </Badge>
               ))
             )}
           </div>
@@ -158,30 +155,26 @@ export function StoryLedgerSidebar({
 
         {/* World Rules */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-2">
-          <span className="block text-[11px] font-semibold text-amber-300">
+          <span className="block text-[11px] font-semibold text-warning">
             本书世界观死规则（防吃设定）
           </span>
           <div className="flex gap-1.5">
-            <input
-              type="text"
+            <Input
+              size="xs"
               value={newRule}
               onChange={(e) => setNewRule(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (isEnterKey(e)) {
                   e.preventDefault();
                   handleAddRule();
                 }
               }}
               placeholder="如：筑基期以下严禁御剑飞行…"
-              className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surface border border-border text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+              className={ADD_INPUT}
             />
-            <button
-              type="button"
-              onClick={handleAddRule}
-              className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35"
-            >
+            <Button variant="tinted" tone="warning" size="xs" onClick={handleAddRule} aria-label="添加规则" title="添加规则" className="px-2">
               <Plus className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
           {ledger.worldRules.length > 0 && (
             <ul className="space-y-1">
@@ -191,17 +184,19 @@ export function StoryLedgerSidebar({
                   className="flex items-start justify-between gap-1.5 text-[11px] text-slate-300 bg-surface/80 border border-border rounded-lg px-2 py-1.5"
                 >
                   <span className="leading-relaxed">{rule}</span>
-                  <button
-                    type="button"
+                  <IconButton
+                    size="sm"
+                    tone="danger"
                     onClick={() =>
                       commitPatch({
                         worldRules: ledger.worldRules.filter((_, i) => i !== idx),
                       })
                     }
-                    className="text-slate-500 hover:text-rose-400 shrink-0 mt-0.5"
+                    aria-label="移除这条规则"
+                    className={`${REMOVE_BUTTON} shrink-0 mt-0.5`}
                   >
                     <X className="w-3 h-3" />
-                  </button>
+                  </IconButton>
                 </li>
               ))}
             </ul>
@@ -211,21 +206,22 @@ export function StoryLedgerSidebar({
         {/* Few-Shot Style Sample */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-1.5">
           <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyber">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyber-ink">
               <BookOpen className="w-3 h-3" />
               文风参考样板（Few-Shot）
             </span>
-            {saving && <Save className="w-3 h-3 text-emerald-400 animate-pulse" />}
+            {saving && <Save className="w-3 h-3 text-success animate-pulse" />}
           </div>
           <p className="text-[10px] text-slate-400 leading-relaxed">
             粘贴 1–2 段你喜欢的爆款网文片段，AI 写作时只学它的五感细节与短句节奏，不抄剧情人名。
           </p>
-          <textarea
+          <Textarea
+            size="sm"
             rows={4}
             value={ledger.styleSample}
             onChange={(e) => commitPatch({ styleSample: e.target.value })}
             placeholder="在此粘贴 200–1500 字你喜欢的真人网文或满意章节片段（选填）…"
-            className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11px] leading-relaxed text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyber/60 resize-y"
+            className="px-2.5 bg-surface text-[11px] text-slate-200 resize-y"
           />
         </div>
 
@@ -253,7 +249,7 @@ export function StoryLedgerSidebar({
                         第{ev.chapterNo}章 {ev.title.replace(/^第\d+章[：:\s]*/, '')}
                       </span>
                       {ev.location && (
-                        <span className="text-[10px] text-cyber shrink-0">@{ev.location}</span>
+                        <span className="text-[10px] text-cyber-ink shrink-0">@{ev.location}</span>
                       )}
                     </div>
                     <p className="text-slate-400 leading-relaxed">{ev.summary}</p>

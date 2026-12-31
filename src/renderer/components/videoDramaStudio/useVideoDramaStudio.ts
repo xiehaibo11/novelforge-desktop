@@ -31,7 +31,6 @@ export interface VideoDramaStudioOptions {
   readonly chapters: ChapterItem[];
   readonly episodes: DramaEpisode[];
   readonly settings: AppSettings;
-  readonly hasLlmConfigured: boolean;
   readonly resetVersion?: number;
   readonly initialChapterId?: string | null;
   readonly onInitialChapterConsumed?: () => void;
@@ -68,7 +67,6 @@ export function useVideoDramaStudio(options: VideoDramaStudioOptions): VideoDram
     chapters,
     episodes,
     settings,
-    hasLlmConfigured,
     resetVersion = 0,
     initialChapterId,
     onInitialChapterConsumed,
@@ -110,13 +108,11 @@ export function useVideoDramaStudio(options: VideoDramaStudioOptions): VideoDram
     setVisualStyle,
     renderEngine,
     setRenderEngine,
-    useLlmStoryboard,
-    setUseLlmStoryboard,
     enableTts,
     setEnableTts,
     enableSubtitleBurn,
     setEnableSubtitleBurn,
-  } = useStoryboardForm({ chapters, initialChapterId, hasLlmConfigured, settings });
+  } = useStoryboardForm({ chapters, initialChapterId, settings });
   const {
     activeEpisodeId,
     editingShots,
@@ -230,8 +226,6 @@ export function useVideoDramaStudio(options: VideoDramaStudioOptions): VideoDram
     visualStyle,
     renderEngine,
     setRenderEngine,
-    useLlmStoryboard,
-    hasLlmConfigured,
     enableTts,
     enableSubtitleBurn,
     isMountedRef,
@@ -274,7 +268,7 @@ export function useVideoDramaStudio(options: VideoDramaStudioOptions): VideoDram
     savingConfig, setSavingConfig, sourceMode, setSourceMode, selectedChapterId, setSelectedChapterId,
     customTitle, setCustomTitle, customScript, setCustomScript, shotCount, setShotCount,
     aspectRatio, setAspectRatio, visualStyle, setVisualStyle, renderEngine, setRenderEngine,
-    useLlmStoryboard, setUseLlmStoryboard, enableTts, setEnableTts, enableSubtitleBurn, setEnableSubtitleBurn,
+    enableTts, setEnableTts, enableSubtitleBurn, setEnableSubtitleBurn,
     activeEpisodeId, setActiveEpisodeId, editingShots, setEditingShots, shotsDirty, setShotsDirty,
     savingShots, setSavingShots, copiedShotId, setCopiedShotId, updateShotField,
     runningPipeline, setRunningPipeline, generatingStoryboard, setGeneratingStoryboard,

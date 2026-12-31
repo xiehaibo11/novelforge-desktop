@@ -1,17 +1,19 @@
 import type { ReactElement } from 'react';
-import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { APP_DISPLAY_NAME, APP_ENGLISH_NAME } from '@shared/constants';
+import { Button } from '@renderer/components/ui/Button';
+import { Spinner } from '@renderer/components/ui/Spinner';
 
 export function WorkspaceLoadingScreen(): ReactElement {
   return (
     <div className="h-screen w-screen bg-canvas flex flex-col">
-      <header className="h-14 pl-20 pr-4 bg-surface border-b border-border app-drag flex items-center justify-between">
+      <header data-tauri-drag-region="deep" className="h-14 pl-20 pr-4 bg-surface border-b border-border app-drag flex items-center justify-between">
         <div className="h-4 w-64 rounded bg-panel animate-pulse" />
         <div className="h-7 w-28 rounded-lg bg-panel animate-pulse" />
       </header>
       <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-400">
         <div className="w-12 h-12 rounded-2xl bg-surface border border-border flex items-center justify-center">
-          <Loader2 className="w-6 h-6 animate-spin text-accent" />
+          <Spinner className="w-6 h-6 text-accent" />
         </div>
         <p className="text-sm font-medium text-slate-200">正在加载 {APP_DISPLAY_NAME} 工作区…</p>
         <p className="text-xs text-slate-500">{APP_ENGLISH_NAME}</p>
@@ -28,7 +30,7 @@ export interface WorkspaceErrorScreenProps {
 export function WorkspaceErrorScreen({ loadError, onRetry }: WorkspaceErrorScreenProps): ReactElement {
   return (
     <div className="h-screen w-screen bg-canvas flex flex-col">
-      <header className="h-14 pl-20 pr-4 bg-surface border-b border-border app-drag flex items-center">
+      <header data-tauri-drag-region="deep" className="h-14 pl-20 pr-4 bg-surface border-b border-border app-drag flex items-center">
         <span className="text-sm font-semibold text-slate-200">{APP_DISPLAY_NAME}</span>
       </header>
       <div className="flex-1 flex items-center justify-center p-6">
@@ -42,14 +44,10 @@ export function WorkspaceErrorScreen({ loadError, onRetry }: WorkspaceErrorScree
               {loadError ?? '未能读取本地工作区数据，请重试。'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void onRetry()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-accent hover:bg-orange-500 text-white"
-          >
+          <Button variant="primary" size="lg" onClick={() => void onRetry()} className="text-xs">
             <RefreshCw className="w-3.5 h-3.5" />
             重新加载工作区
-          </button>
+          </Button>
         </div>
       </div>
     </div>

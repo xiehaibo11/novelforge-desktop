@@ -32,7 +32,6 @@ export interface FanqieReaderState {
   showReaderSidebar: boolean;
   setShowReaderSidebar: Dispatch<SetStateAction<boolean>>;
   readerLoadSeqRef: RefObject<number>;
-  readerSlotRef: RefObject<HTMLDivElement | null>;
   activeLiveUrl: string | null;
   prevChapter: FanqieChapterMeta | null;
   nextChapter: FanqieChapterMeta | null;
@@ -54,7 +53,6 @@ export function useFanqieReader({
   loadDirectory,
 }: FanqieReaderOptions): FanqieReaderState {
   const readerLoadSeqRef = useRef<number>(0);
-  const readerSlotRef = useRef<HTMLDivElement | null>(null);
 
   // In-app reader state (zero external browser jumps)
   const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
@@ -125,7 +123,7 @@ export function useFanqieReader({
       url: officialBookUrl || 'https://fanqienovel.com/',
       title: '番茄小说官方登录（扫码 / 手机号登录，自动持久保存会话）',
     });
-    onNotify('请在右侧番茄官网页面完成扫码或手机号登录，登录态将自动本地持久化保存', 'info');
+    onNotify('请在阅读窗口里的番茄官网页面完成扫码或手机号登录，登录态将自动本地持久化保存', 'info');
   }
 
   return {
@@ -140,7 +138,6 @@ export function useFanqieReader({
     showReaderSidebar,
     setShowReaderSidebar,
     readerLoadSeqRef,
-    readerSlotRef,
     activeLiveUrl,
     prevChapter,
     nextChapter,

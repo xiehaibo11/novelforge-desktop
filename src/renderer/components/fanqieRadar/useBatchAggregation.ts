@@ -3,6 +3,7 @@ import type { DesktopApi } from '@shared/ipc';
 import type { FanqieBatchResponse, FanqieChannel, FanqieRankType } from '@shared/types';
 import { HOT_PRESET_CATEGORY_IDS } from './constants';
 import type { RadarNotify, RadarViewState } from './types';
+import { isEnterKey } from '@renderer/components/ui/keyboard';
 
 export interface BatchAggregation {
   readonly toggleBatchChannel: (target: FanqieChannel) => void;
@@ -121,7 +122,7 @@ export function useBatchAggregation({ state, api, onNotify, onBatchResponseChang
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Enter') {
+    if (isEnterKey(event)) {
       event.preventDefault();
       if (radarMode === 'search') {
         handleSearchSubmit();

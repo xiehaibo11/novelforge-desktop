@@ -1,5 +1,5 @@
 import { isFullBookUnlocked } from '@shared/directoryDigest';
-import type { FanqieBook, FanqieBookDirectoryResponse, FanqieChapterMeta, ReaderBounds } from '@shared/types';
+import type { FanqieBook, FanqieBookDirectoryResponse, FanqieChapterMeta } from '@shared/types';
 
 export type ReaderTarget =
   | { readonly kind: 'chapter'; readonly chapter: FanqieChapterMeta }
@@ -97,20 +97,4 @@ export function buildDirectoryExportMarkdown(
     ...lines,
     '',
   ].join('\n');
-}
-
-export function measureSlotBounds(el: HTMLDivElement | null): ReaderBounds | null {
-  if (!el) {
-    return null;
-  }
-  const rect = el.getBoundingClientRect();
-  if (rect.width < 120 || rect.height < 120) {
-    return null;
-  }
-  return {
-    x: Math.round(rect.left),
-    y: Math.round(rect.top),
-    width: Math.round(rect.width),
-    height: Math.round(rect.height),
-  };
 }

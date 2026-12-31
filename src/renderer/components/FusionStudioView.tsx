@@ -86,7 +86,7 @@ export function FusionStudioView({
     };
   }, []);
 
-  const config = useFusionConfig({ hasLlmConfigured });
+  const config = useFusionConfig();
   const selection = useFusionSelection({
     deconstructedBooks,
     isMountedRef,
@@ -135,8 +135,6 @@ export function FusionStudioView({
     api,
     isMountedRef,
     onNotify,
-    useLlm: config.useLlm,
-    hasLlmConfigured,
     onBookDeconstructed,
     setSelectedIds: selection.setSelectedIds,
   });
@@ -263,7 +261,6 @@ export function FusionStudioView({
         setSelectedIds={setSelectedIds}
         onBookDeconstructed={onBookDeconstructed}
         titleReports={titleChecks.titleReports}
-        useLlm={config.useLlm}
         onNotify={onNotify}
       />
     </div>

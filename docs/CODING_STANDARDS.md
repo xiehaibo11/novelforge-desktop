@@ -81,6 +81,7 @@ tests/
 | 展示组件 | `components/<viewCamel>/<Section>.tsx` | 只收 Props 与回调，不直接调 `desktopApi` | 同目录、shared |
 | 状态 Hook | `components/<viewCamel>/use<Xxx>.ts` | `useState`/`useEffect`、调用 `desktopApi`、异步四态 | hooks、shared |
 | 视图纯函数 | `components/<viewCamel>/<view>Helpers.ts`、`constants.ts`、`types.ts` | 格式化、派生计算、本视图常量与类型 | shared |
+| 通用组件库 | `components/ui/<Name>.tsx` | 按钮、输入框、标签页、弹窗等跨视图控件，一个文件一个组件；弹层与键盘操作用 Radix，样式只用主题色；不含业务文案，不调 `desktopApi` | 同目录、radix-ui 等界面库 |
 | 测试 | `tests/`、`tests/<domain>/` | 每个领域一组 `*.test.ts` + `fixtures.ts` | 被测模块 |
 
 - 跨视图复用的 Hook 或组件上移到 `renderer/hooks/` 或 `components/` 根下，不在多个视图目录里各留一份。
@@ -171,9 +172,9 @@ registerChannel<AiDetectionReport>(IPC_CHANNELS.DEAI_DETECT, async (_event, rawT
 - **可观测降级** `[必须]`：远端不可达或页面结构变更时平滑降级至本地缓存或内置榜单快照，结果必须携带 `source: 'live' | 'cache' | 'fallback'` 与 `fetchedAt` 时间戳供 UI 显式提示。
 
 ### 5.2 拆书与融书引擎
-- **本地可用 + LLM 增强双模式** `[必须]`：
-  - **本地模式（默认）**：基于纯 TypeScript 拆书规则库与节拍模板，离线即可完成拆书（核心卖点、黄金三章、爽点节奏、人设反差）与多书融合方案生成。
-  - **LLM 增强模式（可选）**：支持 OpenAI 兼容接口（可配置 `baseUrl`、`model`、`apiKey`，超时 ≤ 30s）；未配置密钥、网络超时或接口异常时自动回退本地模式并附带降级原因。
+- **只由大模型生成内容** `[必须]`：
+  - 拆书（核心卖点、金手指、主角人设、黄金三章与长线爽点节奏）与多书融合蓝图（主线、世界规则、金手指、主角人设、分章细纲与开篇样章）全部由大模型生成；本地代码只负责提供编号、权重矩阵、目标章数与分卷骨架，**严禁在未配置密钥、超时、调用异常或核心字段缺失时回退本地套路模板顶替**，必须直接返回清晰中文错误。
+  - 次要可选字段（如试写开篇样章不足字数、玩梗技法列表）在大模型未提供时保持留空，不得填入固定模板句子污染后续写作提示词。
 - **结构化输出契约** `[必须]`：拆书与融书结果必须映射为 `src/shared/types.ts` 严格 Schema（书名候选、融合公式、人物关系、分章细纲与钩子），便于二次编辑、对比与导出。
 
 ### 5.3 小说 AI 检测与一键去 AI 味
@@ -244,10 +245,10 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
   - 生产构建：`npm run build`（主进程 `tsc` + 渲染层 `vite build`）
   - macOS 打包：`npm run package:mac`（经 `electron-builder` 输出 `.dmg` 与应用目录）
 - **单元测试约束** `[必须]`：
-  - 覆盖范围：AI 检测与去 AI 味流程（用假的大模型回复）、拆书融书本地引擎、IPC 入参守卫与原子存储服务。
-  - 隔离性：单测严禁请求真实外网或真实 LLM 接口，统一通过依赖注入或 `vi.fn()` 覆盖正常、超时、降级与非法输入分支。
+  - 覆盖范围：AI 检测与去 AI 味流程（用假的大模型回复）、拆书融书与写作全链路 AI 校验与缺字段报错、本地结构骨架、IPC 入参守卫与原子存储服务。
+  - 隔离性：单测严禁请求真实外网或真实 LLM 接口，统一通过依赖注入或 `vi.fn()` 覆盖正常、超时、缺字段报错与非法输入分支。
 - **发布前冒烟验证** `[建议]`：
-  - 断网且未配置 API Key 时，确认番茄热榜自动展示降级快照、拆书融书本地模式全链路可用，去 AI 味提示先连接大模型。
+  - 未配置或断开大模型时，确认番茄热榜自动展示降级快照，而拆书、融书、写作、审稿、记账与去 AI 味全部明确提示先接入大模型，绝不静默写入本地模板内容。
   - 执行 `npm run start` 检查主进程与渲染进程控制台无未捕获异常与 CSP/安全警告。
   - 发版前执行 `npm run package:mac`，验证产物启动后 macOS 标题栏拖拽、交通灯避让及导入导出对话框正常。
 - **提交信息规范** `[建议]`：采用 Conventional Commits，格式 `<type>(<scope>): <中文简述>`，如 `feat(humanizer): 增加深度网文化去AI味档位`、`fix(storage): 修复临时文件清理异常`。

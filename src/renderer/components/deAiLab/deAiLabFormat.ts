@@ -114,40 +114,23 @@ export function estimateSentenceCount(text: string): number {
   return chunks.length;
 }
 
-export function getRiskMeta(level: RiskLevel): {
-  label: string;
-  badgeClass: string;
-  scoreClass: string;
-} {
-  if (level === 'low') {
-    return {
-      label: '低风险',
-      badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-      scoreClass: 'text-emerald-400',
-    };
-  }
-  if (level === 'medium') {
-    return {
-      label: '中风险',
-      badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
-      scoreClass: 'text-amber-400',
-    };
-  }
-  return {
-    label: '高AI味风险',
-    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
-    scoreClass: 'text-rose-400',
-  };
+/** 风险档对应的状态色，直接传给组件库的 tone */
+export type RiskTone = 'success' | 'warning' | 'danger';
+
+export function getRiskMeta(level: RiskLevel): { label: string; tone: RiskTone } {
+  if (level === 'low') return { label: '低风险', tone: 'success' };
+  if (level === 'medium') return { label: '中风险', tone: 'warning' };
+  return { label: '高AI味风险', tone: 'danger' };
 }
 
 export function getSentenceCardClass(level: RiskLevel): string {
   if (level === 'high') {
-    return 'border-rose-500/45 bg-rose-500/10';
+    return 'border-danger/45 bg-danger/10';
   }
   if (level === 'medium') {
-    return 'border-amber-500/40 bg-amber-500/10';
+    return 'border-warning/40 bg-warning/10';
   }
-  return 'border-emerald-500/25 bg-emerald-500/5';
+  return 'border-success/25 bg-success/5';
 }
 
 export interface MetricCardItem {
@@ -155,7 +138,7 @@ export interface MetricCardItem {
   label: string;
   value: number;
   unit: string;
-  barClass: string;
+  tone: 'accent' | 'cyber' | RiskTone;
   subLabel: string;
 }
 
@@ -168,7 +151,7 @@ export function buildMetricCards(metrics: AiMetricsBreakdown): MetricCardItem[] 
       label: '突发性',
       value: Math.round(metrics.burstinessScore),
       unit: '',
-      barClass: 'bg-cyber',
+      tone: 'cyber',
       subLabel: '句长起伏节奏',
     },
     {
@@ -176,7 +159,7 @@ export function buildMetricCards(metrics: AiMetricsBreakdown): MetricCardItem[] 
       label: '套话密度',
       value: Math.round(metrics.clicheDensity),
       unit: '',
-      barClass: clicheHigh ? 'bg-rose-400' : 'bg-emerald-400',
+      tone: clicheHigh ? 'danger' : 'success',
       subLabel: '越低越自然',
     },
     {
@@ -184,7 +167,7 @@ export function buildMetricCards(metrics: AiMetricsBreakdown): MetricCardItem[] 
       label: '说教指数',
       value: Math.round(metrics.preachyScore),
       unit: '',
-      barClass: preachyHigh ? 'bg-amber-400' : 'bg-emerald-400',
+      tone: preachyHigh ? 'warning' : 'success',
       subLabel: '总结升华倾向',
     },
     {
@@ -192,7 +175,7 @@ export function buildMetricCards(metrics: AiMetricsBreakdown): MetricCardItem[] 
       label: '对话占比',
       value: Math.round(metrics.dialogueRatio),
       unit: '%',
-      barClass: 'bg-sky-400',
+      tone: 'cyber',
       subLabel: '网文互动密度',
     },
     {
@@ -200,7 +183,7 @@ export function buildMetricCards(metrics: AiMetricsBreakdown): MetricCardItem[] 
       label: '动作穿插',
       value: Math.round(metrics.actionWeaveScore),
       unit: '',
-      barClass: 'bg-emerald-400',
+      tone: 'success',
       subLabel: '画面与微动作',
     },
     {
@@ -208,7 +191,7 @@ export function buildMetricCards(metrics: AiMetricsBreakdown): MetricCardItem[] 
       label: '口语玩梗',
       value: Math.round(metrics.colloquialScore),
       unit: '',
-      barClass: 'bg-accent',
+      tone: 'accent',
       subLabel: '网感与吐槽感',
     },
   ];

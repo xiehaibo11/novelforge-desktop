@@ -16,13 +16,12 @@ function makeReq(overrides: Partial<ChapterGenerateRequest> = {}): ChapterGenera
     project: PROJECT,
     characters: [...SAMPLE_CHARACTERS],
     openForeshadows: [],
-    useLlm: false,
     ...overrides,
   };
 }
 
 function makeResult(overrides: Partial<ChapterGenerateResponse> = {}): ChapterGenerateResponse {
-  return { text: '新生成的正文', modeUsed: 'local', addedChars: 6, ...overrides };
+  return { text: '新生成的正文', addedChars: 6, ...overrides };
 }
 
 function makePrev(overrides: Partial<ChapterItem> = {}): ChapterItem {

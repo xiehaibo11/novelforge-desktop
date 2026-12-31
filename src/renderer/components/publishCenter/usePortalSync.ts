@@ -1,25 +1,28 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { CREATOR_PLATFORMS } from '@shared/constants';
-import type { CreatorPlatformId, CreatorPortalAuthStatus } from '@shared/types';
+import type { CreatorPlatformId, CreatorPortalAuthStatus, ReaderBounds } from '@shared/types';
 import type { PublishCenterViewProps, PublishFormState, PortalSync } from './types';
 
-/** 官方创作者后台的登录态轮询与 WebContentsView 分屏同步；effect 顺序与原视图一致。 */
+/** 官方后台开成独立窗口，位置和大小由窗口自己定；接口类型要求这个字段，主机忽略它 */
+const NO_BOUNDS: ReaderBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+/** 官方创作者后台的登录态轮询，以及每个平台只自动打开一次独立窗口。 */
 export function usePortalSync(options: PublishCenterViewProps, form: PublishFormState): PortalSync {
-  const { api, suppressNativeView = false, onNotify } = options;
+  const { api, onNotify } = options;
   const {
     isMountedRef,
-    portalHostRef,
     portalOpenRef,
     portalReqSeqRef,
     subTab,
     subTabRef,
-    suppressNativeViewRef,
     activePlatform,
     portalAuth,
     setPortalAuthMap,
     setPortalLoading,
     setPortalError,
   } = form;
+  /** 窗口已为哪个平台打开过：切换标签页回来不重开，切换平台才重开 */
+  const openedPlatformRef = useRef<CreatorPlatformId | null>(null);
 
   const refreshAllPortalAuth = useCallback(async (): Promise<void> => {
     const res = await api.getAllCreatorPortalAuthStatuses();
@@ -55,59 +58,21 @@ export function usePortalSync(options: PublishCenterViewProps, form: PublishForm
     [api, onNotify],
   );
 
-  const computeVisiblePortalBounds = useCallback((): {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null => {
-    const host = portalHostRef.current;
-    if (!host) return null;
-    const rect = host.getBoundingClientRect();
-    const scrollContainer = host.closest('main');
-    const containerRect = scrollContainer ? scrollContainer.getBoundingClientRect() : null;
-    const topClip = containerRect ? Math.max(rect.top, containerRect.top) : Math.max(rect.top, 56);
-    const bottomClip = containerRect
-      ? Math.min(rect.bottom, containerRect.bottom)
-      : Math.min(rect.bottom, window.innerHeight);
-    const leftClip = containerRect ? Math.max(rect.left, containerRect.left) : Math.max(rect.left, 0);
-    const rightClip = containerRect
-      ? Math.min(rect.right, containerRect.right)
-      : Math.min(rect.right, window.innerWidth);
-    const width = rightClip - leftClip;
-    const height = bottomClip - topClip;
-    if (width < 160 || height < 160) {
-      return null;
-    }
-    return { x: leftClip, y: topClip, width, height };
-  }, []);
-
   const openOrSyncPortalView = useCallback(
     async (platform: CreatorPlatformId, customUrl?: string): Promise<void> => {
-      const bounds = computeVisiblePortalBounds();
-      if (!bounds) return;
-
       const reqSeq = portalReqSeqRef.current + 1;
       portalReqSeqRef.current = reqSeq;
       setPortalLoading(true);
       setPortalError(null);
-      // 主进程一收到请求就贴出页面，加载完才返回；加载途中也要能跟着缩放、滚动和关闭
       portalOpenRef.current = true;
       try {
         const res = await api.openCreatorPortal({
           platform,
-          bounds,
+          bounds: NO_BOUNDS,
           ...(customUrl ? { url: customUrl } : {}),
         });
-        const visible =
-          isMountedRef.current && subTabRef.current === 'portal' && !suppressNativeViewRef.current;
-        // 已被后一次打开取代：页面归后一次管，这里再关就会关掉新页面
-        if (visible && portalReqSeqRef.current !== reqSeq) return;
-        if (!visible) {
-          portalOpenRef.current = false;
-          void api.closeCreatorPortal();
-          return;
-        }
+        // 已被后一次打开取代：以后一次为准
+        if (!isMountedRef.current || portalReqSeqRef.current !== reqSeq) return;
         if (res.ok) {
           void refreshPortalAuth(platform);
         } else {
@@ -125,70 +90,36 @@ export function usePortalSync(options: PublishCenterViewProps, form: PublishForm
         }
       }
     },
-    [api, computeVisiblePortalBounds, refreshPortalAuth],
+    [api, refreshPortalAuth],
   );
 
   // 扫码登录期间自动轮询检测（每 3.5 秒检查一次，手机确认扫码后立即变绿并弹出成功提示）
   useEffect(() => {
-    if (subTab !== 'portal' || suppressNativeView || portalAuth?.loggedIn) {
+    if (subTab !== 'portal' || portalAuth?.loggedIn) {
       return undefined;
     }
     const timer = window.setInterval(() => {
-      if (portalOpenRef.current && subTabRef.current === 'portal' && !suppressNativeViewRef.current) {
+      if (portalOpenRef.current && subTabRef.current === 'portal') {
         void refreshPortalAuth(activePlatform, true);
       }
     }, 3500);
     return () => {
       window.clearInterval(timer);
     };
-  }, [activePlatform, portalAuth?.loggedIn, refreshPortalAuth, subTab, suppressNativeView]);
+  }, [activePlatform, portalAuth?.loggedIn, refreshPortalAuth, subTab]);
 
-  // Sync WebContentsView visibility with tab, overlay & scroll container state
+  // 进入标签页或切换平台时打开一次；窗口被作者手动关掉后，由卡片上的按钮重新打开
   useEffect(() => {
-    if (subTab !== 'portal' || suppressNativeView) {
-      portalReqSeqRef.current += 1;
-      if (portalOpenRef.current) {
-        portalOpenRef.current = false;
-        void api.closeCreatorPortal();
-      }
-      return undefined;
+    if (subTab !== 'portal' || openedPlatformRef.current === activePlatform) {
+      return;
     }
-
-    const timer = window.setTimeout(() => {
-      void openOrSyncPortalView(activePlatform);
-    }, 60);
-
-    const syncBounds = (): void => {
-      if (!portalOpenRef.current || subTabRef.current !== 'portal' || suppressNativeViewRef.current) {
-        return;
-      }
-      const bounds = computeVisiblePortalBounds();
-      if (bounds) {
-        void api.resizeCreatorPortal(bounds);
-      }
-    };
-
-    const hostEl = portalHostRef.current;
-    const scrollParent = hostEl?.closest('main') ?? null;
-    const observer = new ResizeObserver(syncBounds);
-    if (hostEl) {
-      observer.observe(hostEl);
-    }
-    window.addEventListener('resize', syncBounds);
-    scrollParent?.addEventListener('scroll', syncBounds, { passive: true });
-
-    return () => {
-      window.clearTimeout(timer);
-      observer.disconnect();
-      window.removeEventListener('resize', syncBounds);
-      scrollParent?.removeEventListener('scroll', syncBounds);
-    };
-  }, [activePlatform, api, computeVisiblePortalBounds, openOrSyncPortalView, subTab, suppressNativeView]);
+    openedPlatformRef.current = activePlatform;
+    void openOrSyncPortalView(activePlatform);
+  }, [activePlatform, openOrSyncPortalView, subTab]);
 
   return {
     refreshAllPortalAuth,
     refreshPortalAuth,
-    computeVisiblePortalBounds,
     openOrSyncPortalView,
   };
 }

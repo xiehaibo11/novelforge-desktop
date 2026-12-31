@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_COMFYUI_CONFIG, DEFAULT_PROJECT, DEFAULT_SETTINGS } from '../../src/shared/constants';
-import { generateDramaStoryboard } from '../../src/main/services/dramaStoryboardService';
+import { DEFAULT_COMFYUI_CONFIG, DEFAULT_PROJECT } from '../../src/shared/constants';
+import { buildLocalDramaEpisode } from '../../src/main/services/videoDrama/storyboardLocal';
 import { synthesizeShotAudio } from '../../src/main/services/videoDrama/shotAudio';
 import { makeTempDir, removeTempDirs } from './fixtures';
 
@@ -22,17 +22,15 @@ describe('分镜配音降级提示（E7）', () => {
     const originalPlatform = process.platform;
     Object.defineProperty(process, 'platform', { value: 'darwin' });
     try {
-      const episode = await generateDramaStoryboard(
+      const episode = buildLocalDramaEpisode(
         {
           customTitle: '配音测试',
           customScript: '废丹房炉火滚烫，赵明轩一脚踢翻药瓶冷笑道：“陈渊，你也配？”陈渊抬眸，眸光微冷。',
           shotCount: 2,
           aspectRatio: '9:16',
           visualStyle: 'guofeng-anime',
-          useLlm: false,
         },
         { project: DEFAULT_PROJECT, characters: [] },
-        async () => ({ ...DEFAULT_SETTINGS.llm, apiKey: '' }),
       );
       const dir = await makeTempDir();
       ffmpeg.find.mockImplementation(async (name: string) => `/usr/bin/${name}`);

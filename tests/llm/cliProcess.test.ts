@@ -30,4 +30,32 @@ describe('runCliProcess 超时处理（D5）', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('ok');
   });
+
+  it('作者点停止：立刻以 AbortError 结束，提示语不变；已经停了的不再启动', async () => {
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    const running = runCliProcess(process.execPath, ['-e', 'setInterval(() => {}, 1000);'], {
+      timeoutMs: 5000,
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(), 100);
+    await expect(running).rejects.toMatchObject({ name: 'AbortError', message: '生成已由用户手动停止' });
+    expect(Date.now() - startedAt).toBeLessThan(1500);
+
+    await expect(
+      runCliProcess('/nonexistent/binary', [], { timeoutMs: 5000, signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('一个汉字被切在两块输出之间也能拼回来', async () => {
+    // 「好」的三个字节分两次写出，中间隔开，逼它落在两个数据块里
+    const script = "process.stdout.write(Buffer.from([0xe5, 0xa5])); setTimeout(() => process.stdout.write(Buffer.from([0xbd])), 150);";
+    const chunks: string[] = [];
+    const result = await runCliProcess(process.execPath, ['-e', script], {
+      timeoutMs: 5000,
+      onStdoutChunk: (chunk) => chunks.push(chunk),
+    });
+    expect(result.stdout).toBe('好');
+    expect(chunks.join('')).toBe('好');
+  });
 });

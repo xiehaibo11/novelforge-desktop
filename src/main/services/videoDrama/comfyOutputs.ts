@@ -1,4 +1,4 @@
-import path from 'node:path';
+import * as path from '../../platform/path';
 import { isRecord } from './comfyHttp';
 
 export interface ComfyUiMediaOutput {

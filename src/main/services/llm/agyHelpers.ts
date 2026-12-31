@@ -1,5 +1,6 @@
 // Antigravity CLI (agy) 纯辅助函数：状态解析、JSON 信封解析、思考档位映射与逐级降档。
 import type { LlmConfig } from '../../../shared/types';
+import { getPlatform } from '../../platform';
 import type { ExecResult } from './cliProcess';
 import { isRecord } from './utils';
 
@@ -91,9 +92,9 @@ export function parseAgyJsonResponse(stdout: string): {
 }
 
 export function hasGoogleCloudProjectEnv(): boolean {
+  const { env } = getPlatform();
   return Boolean(
-    (process.env.GOOGLE_CLOUD_PROJECT ?? '').trim() ||
-      (process.env.GOOGLE_CLOUD_PROJECT_ID ?? '').trim(),
+    (env.get('GOOGLE_CLOUD_PROJECT') ?? '').trim() || (env.get('GOOGLE_CLOUD_PROJECT_ID') ?? '').trim(),
   );
 }
 

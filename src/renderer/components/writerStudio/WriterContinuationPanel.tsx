@@ -1,8 +1,14 @@
 // 章节写作工坊底部 AI 融合续写（+1200 字）与拆书灵感微调折叠子面板（从 WriterAiToolbar 拆出以保持 < 200 行）。
 import type { ReactElement } from 'react';
-import { ChevronDown, ChevronUp, Loader2, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { CONTINUE_DIRECTIONS } from './constants';
 import type { WriterStudioAll } from './writerStudioTypes';
+import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
+import { Input } from '../ui/Input';
+import { isEnterKey } from '@renderer/components/ui/keyboard';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { Spinner } from '../ui/Spinner';
 
 export type WriterContinuationPanelProps = Pick<
   WriterStudioAll,
@@ -40,12 +46,12 @@ export function WriterContinuationPanel({
     <div className="pt-2 border-t border-border/60 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-[200px] relative">
-          <input
-            type="text"
+          <Input
+            size="sm"
             value={customContinuePrompt}
             onChange={(e) => setCustomContinuePrompt(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !isWriting) {
+              if (isEnterKey(e) && !isWriting) {
                 e.preventDefault();
                 void handleGenerate('continue');
               }
@@ -55,75 +61,70 @@ export function WriterContinuationPanel({
                 ? `AI 融合续写（已绑定本书专属融书基因 · ${activeFusionDna.sourceTitles.length} 本源书，留空自动推进，或输入剧情指令…）`
                 : 'AI 融合续写（按当前本书设定自动推进，或输入本段想加的剧情…）'
             }
-            className="w-full px-3 py-1.5 pr-7 rounded-lg bg-surface border border-border text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-accent/60"
+            className="pr-7 bg-surface"
           />
           {customContinuePrompt && (
-            <button
-              type="button"
+            <IconButton
+              size="sm"
               onClick={() => setCustomContinuePrompt('')}
               aria-label="清空续写指令"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100"
+              className="absolute right-1 top-1/2 -translate-y-1/2"
             >
               <X className="w-3.5 h-3.5" />
-            </button>
+            </IconButton>
           )}
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="tinted"
           onClick={() => void handleGenerate('continue')}
           disabled={isWriting}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50 shrink-0"
+          className="whitespace-nowrap shrink-0"
         >
-          {generatingMode === 'continue' ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Plus className="w-3.5 h-3.5" />
-          )}
+          {generatingMode === 'continue' ? <Spinner /> : <Plus className="w-3.5 h-3.5" />}
           <span>
             {customContinuePrompt.trim() ? '按指令续写 ' : 'AI 融合续写 '}
             <span className="font-mono tabular-nums">+1200</span>字
           </span>
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant={showFusionOptions ? 'tinted' : 'secondary'}
+          tone="accent"
+          size="xs"
           onClick={() => setShowFusionOptions((prev) => !prev)}
-          className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap transition-colors shrink-0 ${
-            showFusionOptions
-              ? 'bg-accent/15 text-accent border-accent/40'
-              : 'bg-surface text-slate-400 border-border hover:text-slate-200'
+          className={`px-2 py-1.5 gap-1 font-medium whitespace-nowrap shrink-0 ${
+            showFusionOptions ? '' : 'bg-surface text-slate-400 hover:text-slate-200'
           }`}
         >
           <span>{showFusionOptions ? '收起灵感' : '融书灵感/微调'}</span>
           {showFusionOptions ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-        </button>
+        </Button>
       </div>
 
       {showFusionOptions && (
         <div className="space-y-2 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex flex-wrap items-center gap-1 bg-surface border border-border rounded-lg p-0.5">
-              {CONTINUE_DIRECTIONS.map((dir) => (
-                <button
-                  key={dir.value}
-                  type="button"
-                  onClick={() => setDirection(dir.value)}
-                  className={`px-2 py-1 rounded text-[11px] whitespace-nowrap transition-colors ${
-                    direction === dir.value
-                      ? dir.value === 'fusion-auto'
-                        ? 'bg-accent/20 text-accent font-semibold'
-                        : 'bg-cyber/20 text-cyber font-semibold'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {dir.value === 'fusion-auto' ? '✨ ' : ''}
-                  {dir.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              aria-label="续写方向"
+              variant="soft"
+              size="xs"
+              value={direction}
+              onValueChange={setDirection}
+              className="flex-wrap gap-1 rounded-lg bg-surface"
+              options={CONTINUE_DIRECTIONS.map((dir) => ({
+                value: dir.value,
+                label: `${dir.value === 'fusion-auto' ? '✨ ' : ''}${dir.label}`,
+                // 选中是浅色底加同色字：自动推进用品牌色，其余用青色
+                className: `rounded font-normal whitespace-nowrap data-[state=checked]:font-semibold data-[state=checked]:shadow-none ${
+                  dir.value === 'fusion-auto'
+                    ? 'data-[state=checked]:bg-accent/20 data-[state=checked]:text-accent-ink'
+                    : 'data-[state=checked]:bg-cyber/20 data-[state=checked]:text-cyber-ink'
+                }`,
+              }))}
+            />
 
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer select-none px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-success cursor-pointer select-none px-2 py-1 rounded-lg bg-success/10 border border-success/30">
               <input
                 type="checkbox"
                 checked={injectFusionDna && Boolean(activeFusionDna)}
@@ -149,18 +150,18 @@ export function WriterContinuationPanel({
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-slate-500">拆书灵感：</span>
               {dynamicFusionChips.map((chip) => (
-                <button
+                <Button
                   key={chip.label}
-                  type="button"
+                  size="xs"
                   onClick={() => {
                     setDirection('fusion-auto');
                     setCustomContinuePrompt(chip.instruction);
                   }}
                   title={chip.instruction}
-                  className="px-2 py-0.5 rounded-md bg-surface hover:bg-canvas text-slate-300 hover:text-accent border border-border hover:border-accent/40 transition-colors"
+                  className="px-2 py-0.5 rounded-md font-normal bg-surface text-slate-300 hover:text-accent-ink hover:border-accent/40"
                 >
                   + {chip.label}
-                </button>
+                </Button>
               ))}
             </div>
           )}

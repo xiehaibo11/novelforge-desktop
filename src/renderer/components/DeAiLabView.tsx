@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
-import { findOverusedPhrases } from '@shared/bookRepetition';
+import { findOverusedPhrases, type OverusedPhrase } from '@shared/bookRepetition';
 import type { DesktopApi } from '@shared/ipc';
 import type { ChapterItem, CharacterCard, NovelProject, StoryLedger } from '@shared/types';
 import { DeAiActionBar } from './deAiLab/DeAiActionBar';
@@ -22,6 +22,7 @@ export interface DeAiLabViewProps {
   storyLedger: StoryLedger;
   linkedChapterId: string | null;
   hasLlmConfigured: boolean;
+  isActive?: boolean;
   resetVersion?: number;
   editorText: string;
   onEditorTextChange: (text: string) => void;
@@ -33,6 +34,8 @@ export interface DeAiLabViewProps {
   onNotify: (message: string, level?: 'success' | 'info' | 'error') => void;
 }
 
+const EMPTY_OVERUSED: OverusedPhrase[] = [];
+
 export function DeAiLabView({
   api,
   project,
@@ -41,6 +44,7 @@ export function DeAiLabView({
   storyLedger,
   linkedChapterId,
   hasLlmConfigured,
+  isActive = true,
   resetVersion = 0,
   editorText,
   onEditorTextChange,
@@ -51,9 +55,10 @@ export function DeAiLabView({
   onNotify,
 }: DeAiLabViewProps): ReactElement {
   const state = useDeAiLabState(chapters, linkedChapterId, editorText, project.id, resetVersion, project.styles);
+  // 页签藏在后台时不跟着每次存章重算全书高频词；切回本页时再按最新章节计算
   const overusedPhrases = useMemo(
-    () => findOverusedPhrases(chapters, { project, characters, storyLedger }),
-    [chapters, project, characters, storyLedger],
+    () => (isActive ? findOverusedPhrases(chapters, { project, characters, storyLedger }) : EMPTY_OVERUSED),
+    [isActive, chapters, project, characters, storyLedger],
   );
   const analysisActions = useDeAiAnalysisActions({ api, project, chapters, editorText, overusedPhrases, onChapterScored, onNotify, state });
   const draftActions = useDeAiDraftActions({

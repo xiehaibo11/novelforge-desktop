@@ -1,9 +1,16 @@
 // 作品设定对话消息流列表：完整呈现空态引导、加载态、错误重试态、历史气泡、实时流式气泡与追问胶囊（纯展示组件）。
 import { useEffect, useRef, type ReactElement } from 'react';
-import { AlertCircle, Bot, GraduationCap, Loader2, RefreshCw, User } from 'lucide-react';
+import { AlertCircle, Bot, GraduationCap, RefreshCw, User } from 'lucide-react';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
+import { Spinner } from '../ui/Spinner';
 import { ChatInteractiveCards } from './ChatInteractiveCards';
 import { ChatOnboardingCards } from './ChatOnboardingCards';
 import type { ProjectChatController } from './useProjectChat';
+
+// 气泡里的技能小标签：名字可能很长，允许被挤短
+const SKILL_BADGE_CLASS = 'shrink font-normal text-cyber-ink';
 
 export interface ChatMessageListProps {
   readonly chat: ProjectChatController;
@@ -32,7 +39,7 @@ export function ChatMessageList({
   if (chat.loadingSession) {
     return (
       <div className="flex-1 flex items-center justify-center gap-2 text-xs text-slate-400">
-        <Loader2 className="w-4 h-4 animate-spin text-accent" />
+        <Spinner className="w-4 h-4 text-accent-ink" />
         正在载入本书立项会话…
       </div>
     );
@@ -41,18 +48,14 @@ export function ChatMessageList({
   if (chat.sessionError) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger">
           <AlertCircle className="w-4 h-4" />
           载入本书立项对话失败：{chat.sessionError}
         </div>
-        <button
-          type="button"
-          onClick={() => void chat.reloadSession()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel hover:bg-canvas text-slate-200 border border-border"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-cyber" />
+        <Button onClick={() => void chat.reloadSession()} className="px-3.5 font-semibold">
+          <RefreshCw className="w-3.5 h-3.5 text-cyber-ink" />
           重试载入会话
-        </button>
+        </Button>
       </div>
     );
   }
@@ -72,28 +75,27 @@ export function ChatMessageList({
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              className={cn('flex gap-2.5', msg.role === 'user' ? 'justify-end' : 'justify-start')}
             >
               {msg.role === 'assistant' && (
                 <div className="w-7 h-7 rounded-lg bg-accent/15 border border-accent/35 flex items-center justify-center shrink-0 mt-0.5">
-                  <Bot className="w-4 h-4 text-accent" />
+                  <Bot className="w-4 h-4 text-accent-ink" />
                 </div>
               )}
               <div
-                className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 space-y-2 text-xs leading-relaxed ${
-                  msg.role === 'user'
-                    ? 'bg-accent text-white rounded-tr-sm'
-                    : 'bg-panel border border-border text-slate-100 rounded-tl-sm'
-                }`}
+                className={cn(
+                  'max-w-[88%] rounded-2xl px-3.5 py-2.5 space-y-2 text-xs leading-relaxed',
+                  msg.role === 'user' ? 'bg-accent text-white rounded-tr-sm' : 'bg-panel border border-border text-slate-100 rounded-tl-sm',
+                )}
               >
                 {msg.loadedSkills && msg.loadedSkills.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1 pb-1 border-b border-border/60 text-[10px] text-slate-400">
-                    <GraduationCap className="w-3 h-3 text-cyber shrink-0" />
+                    <GraduationCap className="w-3 h-3 text-cyber-ink shrink-0" />
                     <span>已加载技能：</span>
                     {msg.loadedSkills.slice(0, 5).map((sk) => (
-                      <span key={sk.id} className="px-1.5 py-0.5 rounded bg-surface text-cyber border border-border">
+                      <Badge key={sk.id} className={SKILL_BADGE_CLASS}>
                         {sk.isCustom ? '★ ' : ''}{sk.title}
-                      </span>
+                      </Badge>
                     ))}
                   </div>
                 )}
@@ -123,17 +125,17 @@ export function ChatMessageList({
           {chat.isStreaming && (
             <div className="flex gap-2.5 justify-start">
               <div className="w-7 h-7 rounded-lg bg-accent/15 border border-accent/35 flex items-center justify-center shrink-0 mt-0.5">
-                <Bot className="w-4 h-4 text-accent animate-pulse" />
+                <Bot className="w-4 h-4 text-accent-ink animate-pulse" />
               </div>
               <div className="max-w-[88%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 bg-panel border border-accent/40 text-slate-100 space-y-2 text-xs leading-relaxed">
                 {chat.streamingSkills.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1 pb-1 border-b border-border/60 text-[10px] text-slate-400">
-                    <GraduationCap className="w-3 h-3 text-cyber shrink-0" />
+                    <GraduationCap className="w-3 h-3 text-cyber-ink shrink-0" />
                     <span>动态加载技能：</span>
                     {chat.streamingSkills.slice(0, 5).map((sk) => (
-                      <span key={sk.id} className="px-1.5 py-0.5 rounded bg-surface text-cyber border border-border">
+                      <Badge key={sk.id} className={SKILL_BADGE_CLASS}>
                         {sk.title}
-                      </span>
+                      </Badge>
                     ))}
                   </div>
                 )}
@@ -144,7 +146,7 @@ export function ChatMessageList({
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-slate-400">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-accent" />
+                    <Spinner className="text-accent-ink" />
                     <span>{chat.streamStatus || '正在流式生成…'}</span>
                   </div>
                 )}
@@ -166,14 +168,14 @@ export function ChatMessageList({
           {!chat.isStreaming && activeSuggestions.length > 0 && (
             <div className="pl-9 flex flex-wrap gap-1.5">
               {activeSuggestions.map((sug) => (
-                <button
+                <Button
                   key={sug}
-                  type="button"
+                  size="xs"
                   onClick={() => void chat.handleSendMessage(sug)}
-                  className="px-2.5 py-1 rounded-full text-[11px] bg-panel hover:bg-canvas text-slate-300 hover:text-accent border border-border hover:border-accent/50 transition-colors"
+                  className="rounded-full font-normal text-slate-300 hover:text-accent-ink hover:border-accent/50"
                 >
                   {sug} →
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -181,19 +183,19 @@ export function ChatMessageList({
       )}
 
       {chat.sendError && !chat.isStreaming && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-rose-200 flex items-center gap-1.5">
+        <div className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-danger flex items-center gap-1.5">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             发送未成功：{chat.sendError.message}
           </span>
-          <button
-            type="button"
+          <Button
+            size="xs"
             onClick={() => void chat.handleSendMessage(chat.sendError?.retryPrompt)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-surface hover:bg-panel text-slate-100 border border-border"
+            className="gap-1 text-xs font-semibold bg-surface hover:bg-panel text-slate-100"
           >
-            <RefreshCw className="w-3 h-3 text-cyber" />
+            <RefreshCw className="w-3 h-3 text-cyber-ink" />
             重试发送
-          </button>
+          </Button>
         </div>
       )}
       <div ref={scrollEndRef} />

@@ -4,9 +4,9 @@ export { extractLocalChapterLedger } from './writer/ledgerExtract';
 export { mergeLlmExtractedLedger } from './writer/ledgerMerge';
 export { createEmptyStoryLedger, formatStoryLedgerContext } from './writer/storyLedger';
 export {
-  buildLocalSceneBeats,
   buildPriorActsDigest,
   formatSceneBeatsOverview,
+  isTemplateSceneBeats,
   normalizeSceneBeats,
 } from './writer/sceneBeats';
 export {

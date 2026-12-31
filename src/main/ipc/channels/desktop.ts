@@ -1,9 +1,8 @@
 // IPC 通道：文本文件导入导出与系统外部动作。
 
-import { shell } from 'electron';
-import fs from 'node:fs/promises';
 import { IPC_CHANNELS } from '../../../shared/ipc';
 import type { ImportTextResult } from '../../../shared/types';
+import { getPlatform } from '../../platform';
 import type { IpcHandlerDeps } from '../deps';
 import { handleExportTextFile, handleImportTextFile } from '../fileDialogs';
 import { registerChannel } from '../registerChannel';
@@ -11,10 +10,10 @@ import { redactSensitiveText, toSafeResult, validationError } from '../safeResul
 import { parseExportFileRequest } from '../validators/desktop';
 
 export function registerDesktopChannels(deps: IpcHandlerDeps): void {
-  const { storage, getMainWindow } = deps;
+  const { storage } = deps;
   registerChannel<ImportTextResult | null>(IPC_CHANNELS.FILE_IMPORT_TEXT, async () => {
     try {
-      return await handleImportTextFile(getMainWindow);
+      return await handleImportTextFile();
     } catch (err: unknown) {
       const rawMessage = err instanceof Error ? err.message : '导入文件失败';
       return {
@@ -32,7 +31,7 @@ export function registerDesktopChannels(deps: IpcHandlerDeps): void {
         return validationError('导出参数无效，仅支持 md / txt / json / csv 格式');
       }
       try {
-        return await handleExportTextFile(req, getMainWindow);
+        return await handleExportTextFile(req);
       } catch (err: unknown) {
         const rawMessage = err instanceof Error ? err.message : '导出文件失败';
         return {
@@ -46,11 +45,11 @@ export function registerDesktopChannels(deps: IpcHandlerDeps): void {
   registerChannel<string>(IPC_CHANNELS.SHELL_OPEN_DATA_DIR, async () =>
     toSafeResult(async () => {
       const dataDir = storage.getDataDir();
-      await fs.mkdir(dataDir, { recursive: true });
-      const openErr = await shell.openPath(dataDir);
-      if (openErr) {
-        throw new Error(`无法打开数据目录: ${openErr}`);
-      }
+      const { fs, shell } = getPlatform();
+      await fs.mkdir(dataDir);
+      await shell.openPath(dataDir).catch((err: unknown) => {
+        throw new Error(`无法打开数据目录: ${err instanceof Error ? err.message : '未知错误'}`);
+      });
       return dataDir;
     }, 'SHELL_OPEN_ERROR'),
   );
@@ -73,7 +72,7 @@ export function registerDesktopChannels(deps: IpcHandlerDeps): void {
       return validationError('仅支持跳转至番茄小说官网（fanqienovel.com）正版页面');
     }
     return toSafeResult(async () => {
-      await shell.openExternal(parsed.toString());
+      await getPlatform().shell.openExternal(parsed.toString());
       return parsed.toString();
     }, 'SHELL_OPEN_EXTERNAL_ERROR');
   });

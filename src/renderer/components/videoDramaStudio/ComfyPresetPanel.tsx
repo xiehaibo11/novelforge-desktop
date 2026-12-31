@@ -1,10 +1,11 @@
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { Check } from 'lucide-react';
-import {
-  COMFYUI_WORKFLOW_PRESETS,
-  DRAMA_TTS_VOICES,
-} from '@shared/comfyuiPresets';
+import { COMFYUI_WORKFLOW_PRESETS, DRAMA_TTS_VOICES } from '@shared/comfyuiPresets';
 import type { ComfyUiConfig, ComfyUiHealthStatus } from '@shared/types';
+import { Field } from '@renderer/components/ui/Field';
+import { Input, inputVariants } from '@renderer/components/ui/Input';
+import { ToggleChip } from '@renderer/components/ui/ToggleChip';
+import { cn } from '@renderer/components/ui/cn';
 import { PRESET_ORDER } from './constants';
 
 export interface ComfyPresetPanelProps {
@@ -18,14 +19,13 @@ export function ComfyPresetPanel({ comfyDraft, setComfyDraft, health }: ComfyPre
   return (
     <section className="p-5 rounded-2xl bg-surface border border-border space-y-4">
       <div>
-        <h2 className="text-sm font-bold text-slate-100">
-          2. 选择 ComfyUI 短剧渲染工作流（内置 4 套 + 自定义 API JSON）
-        </h2>
+        <h2 className="text-sm font-bold text-slate-100">2. 选择 ComfyUI 短剧渲染工作流（内置 4 套 + 自定义 API JSON）</h2>
         <p className="text-xs text-slate-400 mt-0.5">
           根据你的显卡显存选择「分镜出图+运镜」或「Wan 2.2/2.1 视频直出」，也可以直接导入你自己调好的任意 ComfyUI 工作流 JSON。
         </p>
       </div>
 
+      {/* 预设卡片是大块的说明卡，不是小标签，保留原生按钮 */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {PRESET_ORDER.map((pid) => {
           const meta = COMFYUI_WORKFLOW_PRESETS[pid];
@@ -34,22 +34,20 @@ export function ComfyPresetPanel({ comfyDraft, setComfyDraft, health }: ComfyPre
             <button
               key={pid}
               type="button"
+              aria-pressed={selected}
               onClick={() => setComfyDraft((prev) => ({ ...prev, activePresetId: pid }))}
-              className={`p-3.5 rounded-xl border text-left space-y-1.5 transition-all ${
-                selected
-                  ? 'bg-accent/12 border-accent shadow-sm'
-                  : 'bg-panel/70 border-border hover:border-slate-500'
-              }`}
+              className={cn(
+                'p-3.5 rounded-xl border text-left space-y-1.5 transition-all',
+                selected ? 'bg-accent/12 border-accent shadow-sm' : 'bg-panel/70 border-border hover:border-slate-500',
+              )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-100">{meta.label}</span>
                 {selected && <Check className="w-4 h-4 text-accent shrink-0" />}
               </div>
-              <div className="text-[10px] font-mono text-cyber">{meta.vramHint}</div>
+              <div className="text-[10px] font-mono text-cyber-ink">{meta.vramHint}</div>
               <p className="text-[11px] text-slate-400 leading-relaxed">{meta.description}</p>
-              <div className="text-[10px] text-slate-500 pt-1">
-                推荐模型：{meta.recommendedModels}
-              </div>
+              <div className="text-[10px] text-slate-500 pt-1">推荐模型：{meta.recommendedModels}</div>
             </button>
           );
         })}
@@ -57,134 +55,111 @@ export function ComfyPresetPanel({ comfyDraft, setComfyDraft, health }: ComfyPre
 
       {/* Model Selection & Sampler Parameters */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border/80">
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-slate-200">
-            Checkpoint 模型名（分镜/漫剧模式使用）
-          </label>
-          <input
-            type="text"
+        <Field label="Checkpoint 模型名（分镜/漫剧模式使用）">
+          <Input
+            size="sm"
+            className="font-mono"
             value={comfyDraft.checkpointName}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({ ...prev, checkpointName: e.target.value }))
-            }
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, checkpointName: e.target.value }))}
             placeholder="sd_xl_base_1.0.safetensors"
-            className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-xs font-mono text-slate-100"
           />
           {health && health.availableCheckpoints.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-0.5">
               {health.availableCheckpoints.slice(0, 6).map((ckpt) => (
-                <button
+                <ToggleChip
                   key={ckpt}
-                  type="button"
-                  onClick={() =>
-                    setComfyDraft((prev) => ({ ...prev, checkpointName: ckpt }))
-                  }
-                  className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-cyber/10 hover:bg-cyber/20 text-cyber border border-cyber/30 truncate max-w-[220px]"
+                  size="sm"
+                  selected={comfyDraft.checkpointName === ckpt}
+                  onClick={() => setComfyDraft((prev) => ({ ...prev, checkpointName: ckpt }))}
+                  className="font-mono truncate max-w-[220px]"
                 >
                   {ckpt}
-                </button>
+                </ToggleChip>
               ))}
             </div>
           )}
-        </div>
+        </Field>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-slate-200">
-            Wan / Flux UNET 模型名（Wan T2V / I2V 模式使用）
-          </label>
-          <input
-            type="text"
+        <Field label="Wan / Flux UNET 模型名（Wan T2V / I2V 模式使用）">
+          <Input
+            size="sm"
+            className="font-mono"
             value={comfyDraft.unetName}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({ ...prev, unetName: e.target.value }))
-            }
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, unetName: e.target.value }))}
             placeholder="wan2.1_t2v_1.3B_fp16.safetensors"
-            className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-xs font-mono text-slate-100"
           />
           {health && health.availableUnets.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-0.5">
               {health.availableUnets.slice(0, 6).map((unet) => (
-                <button
+                <ToggleChip
                   key={unet}
-                  type="button"
+                  size="sm"
+                  tone="accent"
+                  selected={comfyDraft.unetName === unet}
                   onClick={() => setComfyDraft((prev) => ({ ...prev, unetName: unet }))}
-                  className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 truncate max-w-[220px]"
+                  className="font-mono truncate max-w-[220px]"
                 >
                   {unet}
-                </button>
+                </ToggleChip>
               ))}
             </div>
           )}
-        </div>
+        </Field>
       </div>
 
       {/* Numeric Parameters & TTS Voice */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-        <div className="space-y-1">
-          <label className="text-[11px] text-slate-400">采样步数 Steps</label>
-          <input
+        <Field label="采样步数 Steps">
+          <Input
+            size="xs"
             type="number"
             min={4}
             max={80}
+            className="font-mono"
             value={comfyDraft.steps}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({ ...prev, steps: Number(e.target.value) || 20 }))
-            }
-            className="w-full px-2.5 py-1.5 rounded-lg bg-panel border border-border text-xs font-mono text-slate-100"
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, steps: Number(e.target.value) || 20 }))}
           />
-        </div>
-        <div className="space-y-1">
-          <label className="text-[11px] text-slate-400">引导强度 CFG</label>
-          <input
+        </Field>
+        <Field label="引导强度 CFG">
+          <Input
+            size="xs"
             type="number"
             step={0.5}
             min={1}
             max={20}
+            className="font-mono"
             value={comfyDraft.cfg}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({ ...prev, cfg: Number(e.target.value) || 7 }))
-            }
-            className="w-full px-2.5 py-1.5 rounded-lg bg-panel border border-border text-xs font-mono text-slate-100"
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, cfg: Number(e.target.value) || 7 }))}
           />
-        </div>
-        <div className="space-y-1">
-          <label className="text-[11px] text-slate-400">帧率 FPS</label>
-          <input
+        </Field>
+        <Field label="帧率 FPS">
+          <Input
+            size="xs"
             type="number"
             min={12}
             max={30}
+            className="font-mono"
             value={comfyDraft.fps}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({ ...prev, fps: Number(e.target.value) || 24 }))
-            }
-            className="w-full px-2.5 py-1.5 rounded-lg bg-panel border border-border text-xs font-mono text-slate-100"
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, fps: Number(e.target.value) || 24 }))}
           />
-        </div>
-        <div className="space-y-1">
-          <label className="text-[11px] text-slate-400">Wan 视频帧数</label>
-          <input
+        </Field>
+        <Field label="Wan 视频帧数">
+          <Input
+            size="xs"
             type="number"
             min={17}
             max={161}
             step={4}
+            className="font-mono"
             value={comfyDraft.videoFrames}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({
-                ...prev,
-                videoFrames: Number(e.target.value) || 49,
-              }))
-            }
-            className="w-full px-2.5 py-1.5 rounded-lg bg-panel border border-border text-xs font-mono text-slate-100"
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, videoFrames: Number(e.target.value) || 49 }))}
           />
-        </div>
-        <div className="space-y-1 md:col-span-2">
-          <label className="text-[11px] text-slate-400">中文短剧配音音色（macOS 原生 TTS）</label>
+        </Field>
+        <Field label="中文短剧配音音色（macOS 原生 TTS）" className="md:col-span-2">
           <select
             value={comfyDraft.ttsVoice}
-            onChange={(e) =>
-              setComfyDraft((prev) => ({ ...prev, ttsVoice: e.target.value }))
-            }
-            className="w-full px-2.5 py-1.5 rounded-lg bg-panel border border-border text-xs text-slate-100"
+            onChange={(e) => setComfyDraft((prev) => ({ ...prev, ttsVoice: e.target.value }))}
+            className={cn(inputVariants({ size: 'xs' }), 'w-full')}
           >
             {DRAMA_TTS_VOICES.map((voice) => (
               <option key={voice.id} value={voice.id}>
@@ -192,7 +167,7 @@ export function ComfyPresetPanel({ comfyDraft, setComfyDraft, health }: ComfyPre
               </option>
             ))}
           </select>
-        </div>
+        </Field>
       </div>
     </section>
   );

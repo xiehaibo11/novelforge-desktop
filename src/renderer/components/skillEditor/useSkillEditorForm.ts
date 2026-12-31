@@ -1,5 +1,5 @@
-// 跨视图共享技能编辑弹窗状态 Hook：封装表单、AI 提炼 IPC、卸载保护与 Escape 快捷键。
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+// 跨视图共享技能编辑弹窗状态 Hook：封装表单、AI 提炼 IPC 与卸载保护（Esc 关闭由弹窗组件自己管）。
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useDesktopApi } from '@renderer/hooks/useDesktopApi';
 import { useMountedRef } from '@renderer/hooks/useMountedRef';
 import type { CustomWriterSkill, WriterSkillStage, WriterSkillTab } from '@shared/types';
@@ -69,16 +69,6 @@ export function useSkillEditorForm({
   const [rawNotes, setRawNotes] = useState<string>('');
   const [extracting, setExtracting] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !saving && !extracting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [extracting, onClose, saving]);
 
   function toggleStage(stageId: WriterSkillStage): void {
     setStages((prev) =>

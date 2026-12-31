@@ -36,7 +36,6 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       characters: SAMPLE_CHARACTERS,
       openForeshadows: SAMPLE_FORESHADOWS,
       targetWords: 2500,
-      useLlm: true,
     });
 
     // 2500 字目标下首幕硬控区间：旧逻辑上限约 850 字（34%），修复后应至少约 1250 字（上限由 clamp 决定）
@@ -59,7 +58,7 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     );
     await writer.generateChapterText({
       mode: 'expand', chapter: { ...SAMPLE_CHAPTER, content: '' }, project: DEFAULT_PROJECT, characters: SAMPLE_CHARACTERS,
-      openForeshadows: SAMPLE_FORESHADOWS, targetWords: 4000, useLlm: true,
+      openForeshadows: SAMPLE_FORESHADOWS, targetWords: 4000,
     });
     expect(prompts.length).toBeGreaterThanOrEqual(4);
     expect(prompts[3]).toContain('新规明天才下发');
@@ -84,7 +83,6 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       openForeshadows: SAMPLE_FORESHADOWS,
       previousChapterSummary: '第1章 退婚\n上章结尾：他推开柴房门，红棺赫然在目。',
       targetWords: 2500,
-      useLlm: true,
     });
     expect(prompts[0]).toContain('紧接上一章结尾');
     expect(prompts[0]).toContain('红棺赫然在目');
@@ -113,10 +111,8 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       openForeshadows: SAMPLE_FORESHADOWS,
       issues: [],
       targetWords: 4000,
-      useLlm: true,
     });
 
-    expect(out.modeUsed).toBe('llm');
     expect(out.revisedContent).toContain('REVISED_FIRST_HALF');
     expect(out.revisedContent).toContain(paragraphs[89]);
     expect(out.warning).toBeTruthy();
@@ -133,7 +129,6 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       openForeshadows: SAMPLE_FORESHADOWS,
       issues: [],
       targetWords: 4000,
-      useLlm: true,
     });
     await expect(revise).rejects.toThrow('正文没有改动');
   });
@@ -153,10 +148,8 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       openForeshadows: SAMPLE_FORESHADOWS,
       issues: [],
       targetWords: 4000,
-      useLlm: true,
     });
     expect(calls).toBe(2);
-    expect(out.modeUsed).toBe('llm');
     expect(out.revisedContent.replace(/\s+/g, '').length).toBeGreaterThanOrEqual(4000);
   });
 
@@ -171,9 +164,7 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       characters: SAMPLE_CHARACTERS,
       openForeshadows: SAMPLE_FORESHADOWS,
       targetWords: 4000,
-      useLlm: true,
     });
-    expect(out.modeUsed).toBe('llm');
     expect(out.text.replace(/\s+/g, '').length).toBeGreaterThanOrEqual(4000);
   });
 
@@ -212,7 +203,6 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       openForeshadows: SAMPLE_FORESHADOWS,
       styleSample: sample,
       targetWords: 1600,
-      useLlm: true,
     });
     expect(prompts[0]).toContain('TAIL_SAMPLE_MARK');
     expect(prompts[0]).toContain('文风防 AI 味底线');

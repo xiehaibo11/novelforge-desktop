@@ -6,7 +6,7 @@ import type {
   WriterSkillStage,
 } from '../../../shared/types';
 import { isWriterSkillStage, isWriterSkillTab } from '../../../shared/writerSkills';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { isRecord } from '../llm/utils';
 
 export async function extractCustomSkillFromNotes(
@@ -24,33 +24,27 @@ export async function extractCustomSkillFromNotes(
       : ['ideation', 'outline', 'chapter'];
 
   const llmConfig = await getLlmConfig();
-  if (isLlmConfigured(llmConfig)) {
-    try {
-      const reply = await callLlmChat(
-        llmConfig,
-        [
-          {
-            role: 'system',
-            content:
-              '你是网文写作技能结构化提炼器。请将用户提供的写作心得、拆书总结或 SKILL.md 提炼为严格 JSON 对象：{"title":"4-12字技能标题","summary":"28字内一句话摘要","genres":["适用题材标签，通用则空数组"],"stages":["ideation","outline","chapter","review"],"triggerKeywords":["触发词1","触发词2"],"rules":["可直接注入提示词的祈使句规则（3-6条）"],"checklist":["审稿自检问句（2-4条）"]}。只输出 JSON。',
-          },
-          {
-            role: 'user',
-            content: `${req.preferredTitle ? `期望技能标题：${req.preferredTitle}\n` : ''}原始素材：\n${rawNotes.slice(0, 4000)}`,
-          },
-        ],
-        900,
-      );
-      const parsed = extractJsonFromLlmResponse(reply);
-      if (isRecord(parsed)) {
-        return buildNormalizedCustomSkill(parsed, rawNotes, req.preferredTitle, defaultStages);
-      }
-    } catch {
-      // 平滑回退至本地 Markdown / 规则句提取器
-    }
+  requireLlm(llmConfig);
+  const reply = await callLlmChat(
+    llmConfig,
+    [
+      {
+        role: 'system',
+        content:
+          '你是网文写作技能结构化提炼器。请将用户提供的写作心得、拆书总结或 SKILL.md 提炼为严格 JSON 对象：{"title":"4-12字技能标题","summary":"28字内一句话摘要","genres":["适用题材标签，通用则空数组"],"stages":["ideation","outline","chapter","review"],"triggerKeywords":["触发词1","触发词2"],"rules":["可直接注入提示词的祈使句规则（3-6条）"],"checklist":["审稿自检问句（2-4条）"]}。只输出 JSON。',
+      },
+      {
+        role: 'user',
+        content: `${req.preferredTitle ? `期望技能标题：${req.preferredTitle}\n` : ''}原始素材：\n${rawNotes.slice(0, 4000)}`,
+      },
+    ],
+    900,
+  );
+  const parsed = extractJsonFromLlmResponse(reply);
+  if (!isRecord(parsed)) {
+    throw new Error('AI 返回的技能看不懂，没有保存，可以再点一次');
   }
-
-  return extractCustomSkillLocally(rawNotes, req.preferredTitle, defaultStages);
+  return buildNormalizedCustomSkill(parsed, rawNotes, req.preferredTitle, defaultStages);
 }
 
 function cleanStringItems(raw: unknown, maxLen: number, maxItems: number): string[] {

@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FusionService } from '../../src/main/services/fusionService';
-import { createUnconfiguredLlm } from './fixtures';
+import { localScaffold } from './fixtures';
 
 describe('FusionService', () => {
   const tempDirs: string[] = [];
@@ -15,7 +14,7 @@ describe('FusionService', () => {
   });
 
   it('deconstructs a web novel locally with 4 pacing beats and bounded metrics', async () => {
-    const service = new FusionService(async () => createUnconfiguredLlm());
+    const service = localScaffold;
     const result = await service.deconstructBook({
       book: {
         bookId: 'fq-test-001',
@@ -28,7 +27,6 @@ describe('FusionService', () => {
         sampleText:
           '“掌门，你这阵法内存泄漏了！”林默拍掉袖口灰尘，指着冒黑烟的阵盘乐了，“再跑两秒天道就得把你们宗门进程直接Kill掉！”',
       },
-      useLlm: false,
     });
 
     expect(result.mode).toBe('local');

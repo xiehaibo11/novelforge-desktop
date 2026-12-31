@@ -1,6 +1,6 @@
 // 主编审稿诊断：本地质检报告 + 大模型深度审稿叠加（从 chapterRevise.ts 拆出以保持单职责 ≤ 100 行）。
 import type { ChapterReviewReport, ChapterReviewRequest } from '../../../shared/types';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
 import type { WriterDeps } from './deps';
 import { buildLocalChapterReview } from './localReview';
@@ -8,25 +8,21 @@ import { normalizeReviewReport } from './reviewNormalize';
 import { formatSceneBeatsOverview } from './sceneBeats';
 import { buildWriterSkillBlock } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
-import { countChars } from './textUtils';
+import { countChars, isRecord } from './textUtils';
 
 /** 主编审稿：本地质检报告，配置大模型时叠加深度审稿 */
 export async function reviewChapter(
   deps: WriterDeps,
   req: ChapterReviewRequest,
 ): Promise<ChapterReviewReport> {
+  // 本地这份只在空章时原样返回，以及给 AI 漏填的分数垫底；审稿意见由 AI 出，出不来就报错
   const localReport = buildLocalChapterReview(req);
-  if (!req.useLlm || countChars(req.chapter.content) === 0) {
+  if (countChars(req.chapter.content) === 0) {
     return localReport;
   }
 
   const llmConfig = await deps.getLlmConfig();
-  if (!isLlmConfigured(llmConfig)) {
-    return {
-      ...localReport,
-      warning: '未配置大模型，已使用本地主编质检规则完成标题贴合、设定一致性与细节密度诊断。',
-    };
-  }
+  requireLlm(llmConfig);
 
   const ledgerBlock = formatStoryLedgerContext(req.storyLedger);
   const beatsBlock =
@@ -46,7 +42,7 @@ export async function reviewChapter(
         {
           role: 'system',
           content:
-            '你是苛刻且专业的爆款网文总编，专门审查 AI 写出来的网文章节是否存在：1) 标题/细纲与正文跑偏（例如标题写废丹房开局但正文跑去演武场）；2) 吃设定、人物串名、道具凭空出现或战力矛盾；3) 宏观概括偷懒、缺乏五感与微动作细节；4) 节奏注水或过度超字数。严格只输出单个 JSON 对象，不要附加任何解释。',
+            '你是苛刻且专业的爆款网文总编，专门审查 AI 写出来的网文章节是否存在：1) 标题/细纲与正文跑偏（例如标题写废丹房开局但正文跑去演武场）；2) 吃设定、人物串名、道具凭空出现或战力矛盾；3) 宏观概括偷懒（该写出来的交手和对话被一句话带过），或反过来描写堆砌：名词前叠两三个修饰词、整段氛围或设定介绍、迟迟不进事；4) 节奏注水或过度超字数。严格只输出单个 JSON 对象，不要附加任何解释。',
         },
         {
           role: 'user',
@@ -71,12 +67,15 @@ export async function reviewChapter(
     );
 
     const parsed = extractJsonFromLlmResponse(raw);
+    if (!isRecord(parsed)) throw new Error('AI 返回的审稿结果看不懂');
+    const hasScore = ['overallScore', 'titleAlignmentScore', 'detailRichnessScore', 'consistencyScore'].some(
+      (k) => typeof parsed[k] === 'number' && Number.isFinite(parsed[k]),
+    );
+    const hasVerdict = typeof parsed.verdict === 'string' && parsed.verdict.trim().length > 0;
+    if (!hasScore && !hasVerdict) throw new Error('AI 返回的审稿结果缺评分与总评');
     return normalizeReviewReport(parsed, localReport);
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '请求失败';
-    return {
-      ...localReport,
-      warning: `大模型深度审稿失败（${reason}），已返回本地主编质检报告。`,
-    };
+    throw new Error(`AI 审稿没审成（${reason}），可以再点一次`);
   }
 }

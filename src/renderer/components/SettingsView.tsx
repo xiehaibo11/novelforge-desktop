@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
-import { Loader2, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useMountedRef } from '@renderer/hooks/useMountedRef';
 import {
   DEFAULT_FANQIE_CATEGORY_URL,
@@ -18,6 +18,9 @@ import type {
   AppearanceConfig,
   LlmProviderPreset,
 } from '@shared/types';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Spinner } from './ui/Spinner';
 import { AppearanceSection } from './settings/AppearanceSection';
 import { DataStorageSection } from './settings/DataStorageSection';
 import { FanqieSection } from './settings/FanqieSection';
@@ -135,9 +138,9 @@ export function SettingsView({
               外观主题与接口配置
             </h1>
             {isDirty && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <Badge tone="warning" size="md" pill className="px-2">
                 有未保存更改
-              </span>
+              </Badge>
             )}
           </div>
           <p className="text-sm text-slate-400 mt-1">
@@ -145,15 +148,16 @@ export function SettingsView({
           </p>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="lg"
           onClick={() => void handleSaveSettings()}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-accent hover:bg-orange-500 text-white shadow-sm shadow-accent/25 transition-colors disabled:opacity-50"
+          className="shadow-sm shadow-accent/25"
         >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           保存配置
-        </button>
+        </Button>
       </div>
 
       {/* Section 0: Appearance & Theme Studio */}

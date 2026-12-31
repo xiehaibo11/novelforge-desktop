@@ -1,33 +1,35 @@
 import { useEffect } from 'react';
-import { measureSlotBounds } from './drawerHelpers';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type { DesktopApi } from '@shared/ipc';
+import type { ReaderBounds } from '@shared/types';
+import type { ReaderTarget } from './drawerHelpers';
+
+// 阅读器是独立窗口，位置和尺寸由窗口系统决定。共享协议要求宽高至少为 1，宿主忽略这组值。
+const UNUSED_READER_BOUNDS: ReaderBounds = { x: 0, y: 0, width: 1, height: 1 };
 
 export interface FanqieReaderSyncOptions {
   api: DesktopApi;
   isMountedRef: RefObject<boolean>;
   activeLiveUrl: string | null;
-  readerSlotRef: RefObject<HTMLDivElement | null>;
+  /** 依赖它：点同一章时 URL 不变，但对象变了，阅读窗口要再提到最前 */
+  readerTarget: ReaderTarget | null;
   readerLoadSeqRef: RefObject<number>;
   readerRetryTick: number;
-  showReaderSidebar: boolean;
   setReaderLoading: Dispatch<SetStateAction<boolean>>;
   setReaderError: Dispatch<SetStateAction<string | null>>;
 }
 
-/** 同步 Electron 原生 WebContentsView 的位置与尺寸到阅读槽位 */
+/** 在独立的番茄阅读窗口里打开当前章节（同名窗口已开着就跳转并提到最前） */
 export function useFanqieReaderSync({
   api,
   isMountedRef,
   activeLiveUrl,
-  readerSlotRef,
+  readerTarget,
   readerLoadSeqRef,
   readerRetryTick,
-  showReaderSidebar,
   setReaderLoading,
   setReaderError,
 }: FanqieReaderSyncOptions): void {
-  // Mount & sync Electron native WebContentsView directly onto readerSlotRef
   useEffect(() => {
     if (!activeLiveUrl) {
       void api.closeInAppReader();
@@ -40,72 +42,31 @@ export function useFanqieReaderSync({
     setReaderLoading(true);
     setReaderError(null);
 
-    const openNow = async (): Promise<void> => {
-      const bounds = measureSlotBounds(readerSlotRef.current);
-      if (!bounds || cancelled) {
-        return;
-      }
+    const isCurrent = (): boolean => !cancelled && isMountedRef.current && readerLoadSeqRef.current === seq;
+
+    void (async (): Promise<void> => {
       try {
-        const res = await api.openInAppReader({ url: activeLiveUrl, bounds });
-        if (cancelled || !isMountedRef.current || readerLoadSeqRef.current !== seq) {
+        const res = await api.openInAppReader({ url: activeLiveUrl, bounds: UNUSED_READER_BOUNDS });
+        if (!isCurrent()) {
           return;
         }
         if (!res.ok) {
           setReaderError(res.error.message);
         }
       } catch (err: unknown) {
-        if (cancelled || !isMountedRef.current || readerLoadSeqRef.current !== seq) {
+        if (!isCurrent()) {
           return;
         }
-        setReaderError(err instanceof Error ? err.message : '内嵌阅读器加载异常');
+        setReaderError(err instanceof Error ? err.message : '阅读窗口打开异常');
       } finally {
-        if (!cancelled && isMountedRef.current && readerLoadSeqRef.current === seq) {
+        if (isCurrent()) {
           setReaderLoading(false);
         }
       }
-    };
-
-    const rafId = window.requestAnimationFrame(() => {
-      void openNow();
-    });
-
-    const syncBounds = (): void => {
-      if (cancelled) {
-        return;
-      }
-      const bounds = measureSlotBounds(readerSlotRef.current);
-      if (bounds) {
-        void api.resizeInAppReader(bounds);
-      }
-    };
-
-    const observer = new ResizeObserver(syncBounds);
-    if (readerSlotRef.current) {
-      observer.observe(readerSlotRef.current);
-    }
-    window.addEventListener('resize', syncBounds);
+    })();
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
-      observer.disconnect();
-      window.removeEventListener('resize', syncBounds);
     };
-  }, [activeLiveUrl, api, readerRetryTick]);
-
-  // Re-sync native WebContentsView bounds immediately when collapsing/expanding the left chapter rail
-  useEffect(() => {
-    if (!activeLiveUrl) {
-      return;
-    }
-    const rafId = window.requestAnimationFrame(() => {
-      const bounds = measureSlotBounds(readerSlotRef.current);
-      if (bounds) {
-        void api.resizeInAppReader(bounds);
-      }
-    });
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [activeLiveUrl, api, showReaderSidebar]);
+  }, [activeLiveUrl, api, readerTarget, readerRetryTick]);
 }

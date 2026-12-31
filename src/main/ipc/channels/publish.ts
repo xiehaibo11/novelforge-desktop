@@ -10,7 +10,7 @@ import { redactSensitiveText, toSafeResult, validationError } from '../safeResul
 import { parsePublishApiConfig, parsePublishBundleExportRequest, parsePublishChapterRequest } from '../validators/publish';
 
 export function registerPublishChannels(deps: IpcHandlerDeps): void {
-  const { storage, publish, getMainWindow } = deps;
+  const { storage, publish } = deps;
   registerChannel<{ latencyMs: number; target: string; detail: string }>(
     IPC_CHANNELS.PUBLISH_TEST_CONNECTOR,
     async (_event, rawConfig) => {
@@ -74,14 +74,11 @@ export function registerPublishChannels(deps: IpcHandlerDeps): void {
       }
       try {
         const bundle = await publish.buildPublishBundle(req);
-        const exportRes = await handleExportTextFile(
-          {
-            defaultFileName: bundle.defaultFileName,
-            content: bundle.content,
-            extension: bundle.extension,
-          },
-          getMainWindow,
-        );
+        const exportRes = await handleExportTextFile({
+          defaultFileName: bundle.defaultFileName,
+          content: bundle.content,
+          extension: bundle.extension,
+        });
         if (!exportRes.ok) {
           return exportRes;
         }

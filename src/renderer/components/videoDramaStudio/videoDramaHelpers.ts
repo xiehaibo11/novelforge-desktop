@@ -1,15 +1,14 @@
 import type { DramaEpisode, DramaShot } from '@shared/types';
 import { DRAMA_CAMERA_MOTION_META, DRAMA_VISUAL_STYLES } from '@shared/comfyuiPresets';
+import { localMediaUrl } from '../../platform/tauri/media';
 
 export function toMediaUrl(filePath?: string, cacheKey?: string): string | null {
   if (!filePath || !filePath.trim()) {
     return null;
   }
-  const params = new URLSearchParams({ path: filePath });
-  if (cacheKey) {
-    params.set('v', cacheKey);
-  }
-  return `novelforge-media://file/?${params.toString()}`;
+  const url = localMediaUrl(filePath);
+  // 重新渲染后路径不变，靠查询串让页面重新取；asset 协议只认路径，不看查询串
+  return url && cacheKey ? `${url}?v=${encodeURIComponent(cacheKey)}` : url;
 }
 
 export function buildSrtClientPreview(shots: readonly DramaShot[]): string {

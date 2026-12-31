@@ -5,7 +5,7 @@ import { isFiniteNumber, isRecord, isStringArray, pickWriterSkillIds } from '../
 import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseStoryLedger } from './writer';
 
 export function parseExtractLedgerRequest(raw: unknown): ExtractLedgerRequest | null {
-  if (!isRecord(raw) || !isRecord(raw.project) || typeof raw.useLlm !== 'boolean') return null;
+  if (!isRecord(raw) || !isRecord(raw.project)) return null;
   const chapter = parseChapterItem(raw.chapter);
   const currentLedger = parseStoryLedger(raw.currentLedger);
   if (!chapter || !currentLedger) return null;
@@ -42,7 +42,6 @@ export function parseExtractLedgerRequest(raw: unknown): ExtractLedgerRequest | 
     characters,
     openForeshadows,
     currentLedger,
-    useLlm: raw.useLlm,
   };
 }
 
@@ -89,7 +88,6 @@ export function parseNextChapterOutlineRequest(raw: unknown): NextChapterOutline
   if (!isFiniteNumber(raw.nextChapterNo) || raw.nextChapterNo < 1 || raw.nextChapterNo > 5000) {
     return null;
   }
-  if (typeof raw.useLlm !== 'boolean') return null;
   if (
     typeof raw.project.title !== 'string' ||
     typeof raw.project.premise !== 'string' ||
@@ -175,6 +173,5 @@ export function parseNextChapterOutlineRequest(raw: unknown): NextChapterOutline
     openForeshadows,
     ...(storyLedger ? { storyLedger } : {}),
     ...(draftOutline ? { draftOutline } : {}),
-    useLlm: raw.useLlm,
   };
 }

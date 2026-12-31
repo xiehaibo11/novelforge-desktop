@@ -18,7 +18,7 @@ const REVIEW_SEVERITIES: ReadonlySet<ChapterReviewSeverity> = new Set<ChapterRev
 ]);
 
 export function parsePlanSceneBeatsRequest(raw: unknown): PlanSceneBeatsRequest | null {
-  if (!isRecord(raw) || !isRecord(raw.project) || typeof raw.useLlm !== 'boolean') return null;
+  if (!isRecord(raw) || !isRecord(raw.project)) return null;
   const chapter = parseChapterItem(raw.chapter);
   if (!chapter) return null;
   if (
@@ -69,12 +69,11 @@ export function parsePlanSceneBeatsRequest(raw: unknown): PlanSceneBeatsRequest 
       : {}),
     ...(typeof raw.nextChapterOutline === 'string' ? { nextChapterOutline: raw.nextChapterOutline.slice(0, 1200) } : {}),
     ...(typeof raw.avoidRepeatNote === 'string' ? { avoidRepeatNote: raw.avoidRepeatNote.slice(0, 1500) } : {}),
-    useLlm: raw.useLlm,
   };
 }
 
 export function parseChapterReviewRequest(raw: unknown): ChapterReviewRequest | null {
-  if (!isRecord(raw) || !isRecord(raw.project) || typeof raw.useLlm !== 'boolean') return null;
+  if (!isRecord(raw) || !isRecord(raw.project)) return null;
   const chapter = parseChapterItem(raw.chapter);
   if (!chapter) return null;
   if (
@@ -123,7 +122,6 @@ export function parseChapterReviewRequest(raw: unknown): ChapterReviewRequest | 
     openForeshadows,
     ...(storyLedger ? { storyLedger } : {}),
     ...(typeof raw.targetWords === 'number' ? { targetWords: Math.floor(raw.targetWords) } : {}),
-    useLlm: raw.useLlm,
   };
 }
 

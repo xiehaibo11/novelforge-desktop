@@ -61,3 +61,11 @@ export const SAMPLE_FORESHADOWS: ForeshadowItem[] = [
     status: 'open',
   },
 ];
+
+/** 同时过得了细纲、分场、融书蓝图校验的一份 AI 回复，给只核对提示词的测试用 */
+export const AI_PLAN_REPLY = JSON.stringify({
+  title: '门后有人', outlineHook: '门自己开了', outlineConflict: '两人抢钥匙', outlinePayoff: '钥匙是假的',
+  sceneBeats: [1, 2, 3, 4].map((n) => ({ location: `走廊${n}`, goal: '抢钥匙' })),
+  logline: '失踪案', worldRule: '夜里不能开门', goldenFinger: '听得见锁芯', protagonistCard: '陆沉：守夜修锁匠',
+  goldenThreeChapters: [{ title: '第1章：门', hook: '钩', conflict: '冲', payoff: '爽' }],
+});

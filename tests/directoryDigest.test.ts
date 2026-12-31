@@ -92,7 +92,6 @@ describe('directoryDigest full-book unlock & structural extraction', () => {
         abstract: '进入恐怖游戏后冷静破解规则反杀并暴富。',
         sampleText: digest,
       },
-      useLlm: false,
     });
 
     expect(decon.pacingBeats[3]).toContain('396 章');
@@ -139,7 +138,6 @@ describe('directoryDigest full-book unlock & structural extraction', () => {
           volumeName: c.volumeName,
         })),
       },
-      useLlm: false,
     });
 
     expect(decon.sourceChapterCount).toBe(120);
@@ -158,7 +156,6 @@ describe('directoryDigest full-book unlock & structural extraction', () => {
           pacingAndCoolPoints: 90,
           comedyAndMemes: 60,
         },
-        useLlm: false,
         genreFocus: 'auto',
         chapterCount: 3,
         fullBookReference: true,
@@ -191,7 +188,6 @@ describe('directoryDigest full-book unlock & structural extraction', () => {
           pacingAndCoolPoints: 80,
           comedyAndMemes: 55,
         },
-        useLlm: false,
         genreFocus: 'auto',
         chapterCount: 45,
         fullBookReference: false,

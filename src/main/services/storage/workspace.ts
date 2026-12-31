@@ -1,5 +1,5 @@
 import { withShortNames } from '../fusion/legacyTitles';
-import fs from 'node:fs/promises';
+import { getPlatform } from '../../platform';
 import type { NovelProject, ProjectSummary, WorkspaceState } from '../../../shared/types';
 import type { ProjectRegistryData, StorageContext } from './types';
 import {
@@ -11,29 +11,40 @@ import {
   readOrSeedSettings,
 } from './loaders';
 
-export async function buildProjectSummaries(ctx: StorageContext, projects: readonly NovelProject[]): Promise<ProjectSummary[]> {
+type LoadedAssets = Awaited<ReturnType<typeof loadOrSeedProjectAssets>>;
+
+function toProjectSummary(proj: NovelProject, assets: LoadedAssets): ProjectSummary {
+  const totalWordCount = assets.chapters.reduce(
+    (sum, ch) => sum + countNonWhitespaceChars(ch.content),
+    0,
+  );
+  return {
+    id: proj.id,
+    title: proj.title,
+    subtitle: proj.subtitle,
+    targetPlatform: proj.targetPlatform,
+    ...(proj.sourceBlueprintId ? { sourceBlueprintId: proj.sourceBlueprintId } : {}),
+    chapterCount: assets.chapters.length,
+    totalWordCount,
+    updatedAt: proj.updatedAt,
+  };
+}
+
+export async function buildProjectSummaries(
+  ctx: StorageContext,
+  projects: readonly NovelProject[],
+  preloaded?: ReadonlyMap<string, LoadedAssets>,
+): Promise<ProjectSummary[]> {
   return Promise.all(
     projects.map(async (proj) => {
-      const assets = await loadOrSeedProjectAssets(ctx, proj);
-      const totalWordCount = assets.chapters.reduce(
-        (sum, ch) => sum + countNonWhitespaceChars(ch.content),
-        0,
-      );
-      return {
-        id: proj.id,
-        title: proj.title,
-        subtitle: proj.subtitle,
-        targetPlatform: proj.targetPlatform,
-        chapterCount: assets.chapters.length,
-        totalWordCount,
-        updatedAt: proj.updatedAt,
-      };
+      const assets = preloaded?.get(proj.id) ?? (await loadOrSeedProjectAssets(ctx, proj));
+      return toProjectSummary(proj, assets);
     }),
   );
 }
 
 export async function assembleWorkspaceState(ctx: StorageContext): Promise<WorkspaceState> {
-  await fs.mkdir(ctx.dataDir, { recursive: true });
+  await getPlatform().fs.mkdir(ctx.dataDir);
   const [registry, settings, deconstructedBooks, fusionHistory] = await Promise.all([
     loadOrSeedProjectRegistry(ctx),
     readOrSeedSettings(ctx),
@@ -43,9 +54,19 @@ export async function assembleWorkspaceState(ctx: StorageContext): Promise<Works
 
   const activeProject =
     registry.projects.find((p) => p.id === registry.activeProjectId) ?? registry.projects[0];
+  // 当前书与其余书并行读盘，但当前书本身只读、解析、初始化一次
+  const activeAssetsPromise = loadOrSeedProjectAssets(ctx, activeProject);
   const [assets, projectSummaries] = await Promise.all([
-    loadOrSeedProjectAssets(ctx, activeProject),
-    buildProjectSummaries(ctx, registry.projects),
+    activeAssetsPromise,
+    Promise.all(
+      registry.projects.map(async (proj) => {
+        const projAssets =
+          proj.id === activeProject.id
+            ? await activeAssetsPromise
+            : await loadOrSeedProjectAssets(ctx, proj);
+        return toProjectSummary(proj, projAssets);
+      }),
+    ),
   ]);
 
   return {

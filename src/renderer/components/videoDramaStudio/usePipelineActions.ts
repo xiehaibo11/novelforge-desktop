@@ -30,8 +30,6 @@ export interface PipelineActionsOptions {
   readonly visualStyle: DramaVisualStyle;
   readonly renderEngine: DramaRenderEngine;
   readonly setRenderEngine: Dispatch<SetStateAction<DramaRenderEngine>>;
-  readonly useLlmStoryboard: boolean;
-  readonly hasLlmConfigured: boolean;
   readonly enableTts: boolean;
   readonly enableSubtitleBurn: boolean;
   readonly isMountedRef: MutableRefObject<boolean>;
@@ -68,8 +66,6 @@ export function usePipelineActions(options: PipelineActionsOptions): PipelineAct
     visualStyle,
     renderEngine,
     setRenderEngine,
-    useLlmStoryboard,
-    hasLlmConfigured,
     enableTts,
     enableSubtitleBurn,
     isMountedRef,
@@ -100,7 +96,6 @@ export function usePipelineActions(options: PipelineActionsOptions): PipelineAct
         shotCount,
         aspectRatio,
         visualStyle,
-        useLlm: useLlmStoryboard && hasLlmConfigured,
       });
       if (!isMountedRef.current) return;
       if (res.ok) {
@@ -184,7 +179,6 @@ export function usePipelineActions(options: PipelineActionsOptions): PipelineAct
         aspectRatio,
         visualStyle,
         engine: effectiveEngine,
-        useLlm: useLlmStoryboard && hasLlmConfigured,
         enableTts,
         enableSubtitleBurn,
       });

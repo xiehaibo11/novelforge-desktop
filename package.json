@@ -1,6 +1,6 @@
 {
   "name": "novelforge-desktop",
-  "version": "1.0.24",
+  "version": "1.0.32",
   "description": "穿书热更工坊 — 番茄热门抓取、拆书融书、一键去AI味与小说AI检测桌面工具",
   "private": true,
   "license": "MIT",
@@ -16,14 +16,24 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "package:mac": "npm run build && electron-builder --mac"
+    "package:mac": "npm run build && electron-builder --mac",
+    "dev:tauri": "tauri dev",
+    "package:tauri": "tauri build",
+    "smoke": "sh scripts/smoke.sh"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "lucide-react": "^0.469.0",
+    "pathe": "^2.0.3",
+    "radix-ui": "^1.10.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^2.6.2"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

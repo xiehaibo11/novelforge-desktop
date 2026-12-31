@@ -47,8 +47,9 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
     expect(matched.some((s) => s.id === 'fq-opening-hook')).toBe(true);
     expect(matched.some((s) => s.id === 'fq-neirong-hongxian')).toBe(true);
 
+    // 没接 AI：直接报错，不用本地模板代答，也不往会话里写东西
     const events: ProjectChatStreamEvent[] = [];
-    const res = await agent.sendMessage(
+    await expect(agent.sendMessage(
       {
         requestId: 'req-local-1',
         projectId: ws.project.id,
@@ -58,10 +59,9 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
         referenceBookIds: [ws.deconstructedBooks[0]?.id ?? ''],
       },
       (ev) => events.push(ev),
-    );
-    expect(res.assistantMessage.isFallback).toBe(true);
-    expect(res.assistantMessage.cards?.some((c) => c.kind === 'title-candidates')).toBe(true);
-    expect(events.some((e) => e.type === 'skill_loaded')).toBe(true);
+    )).rejects.toThrow('还没接入 AI');
+    expect(events.some((e) => e.type === 'error')).toBe(true);
+    expect((await storage.loadProjectChatSession(ws.project.id)).messages).toHaveLength(0);
   });
 
   it('在线多跳循环：覆盖书名查重（含二创源书专名泄漏告警）、动态加载/挂载/保存技能与设定提案', async () => {
@@ -128,7 +128,7 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
     );
   });
 
-  it('首包前接口报错自动回退本地向导；半途报错或用户手动 abortRequest 时绝不误回退或脏写会话', async () => {
+  it('接口报错就照实报错，不用本地模板代答；用户手动 abortRequest 时不脏写会话', async () => {
     const { storage, agent } = await createAgentHarness();
     const ws = await storage.loadWorkspace();
     await storage.saveSettings({
@@ -136,13 +136,13 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
       llm: { ...ws.settings.llm, model: 'deepseek-flash', apiKey: 'sk-mock-online' },
     });
 
-    // 1) 首包前 500 -> 平滑回退本地向导
+    // 1) 首包前 500 -> 报错，会话里不留半截消息
     vi.stubGlobal('fetch', async (url: unknown) =>
       String(url).includes('/chat/completions')
         ? new Response('upstream down', { status: 500 })
         : new Response('[]', { status: 200 }),
     );
-    const fallbackRes = await agent.sendMessage(
+    await expect(agent.sendMessage(
       {
         requestId: 'req-pre-err',
         projectId: ws.project.id,
@@ -150,8 +150,8 @@ describe('ProjectAgentService 多跳工具执行、防源书词泄漏与中断�
         creationMode: 'original',
       },
       () => undefined,
-    );
-    expect(fallbackRes.assistantMessage.isFallback).toBe(true);
+    )).rejects.toThrow();
+    expect((await storage.loadProjectChatSession(ws.project.id)).messages).toHaveLength(0);
 
     // 2) 用户主动 abortRequest -> 抛 AbortError 且不写入半截消息
     expect(agent.abortRequest('non-existent')).toBe(false);

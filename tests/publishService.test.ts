@@ -12,12 +12,7 @@ import {
 import { StorageService } from '../src/main/services/storageService';
 import type { SecretCipher } from '../src/main/services/storageService';
 
-vi.mock('electron', () => ({
-  WebContentsView: class {},
-  session: { fromPartition: () => ({}) },
-}));
-
-import { isAllowedCreatorPortalUrl } from '../src/main/services/creatorPortalService';
+import { isAllowedCreatorPortalUrl } from '../src/main/services/publish/creatorPortalAllowlist';
 
 function createFakeCipher(): SecretCipher {
   return {

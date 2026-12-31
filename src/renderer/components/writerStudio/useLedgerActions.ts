@@ -4,8 +4,8 @@ import type { WriterStudioShared, ChapterListActions, LedgerActions } from './wr
 export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): LedgerActions {
   const {
     api, project, characters, foreshadows, onCharactersSaved, onForeshadowsSaved, onStoryLedgerSaved, onNotify,
-    isMountedRef, stopRequestedRef, projectIdRef, setBibleTab, useLlm, premiseDraft, setExtractingLedger, setSavingLedger, ledgerDraft, hasLlmConfigured,
-    setLedgerDraft, ledgerSaveTimerRef, activeChapterIdRef, charactersRef, foreshadowsRef, storyLedgerRef, chaptersRef, buildUpdatedActiveChapter, persistChapterList,
+    isMountedRef, stopRequestedRef, projectIdRef, setBibleTab, premiseDraft, setExtractingLedger, setSavingLedger, setGenWarning, ledgerDraft,
+    setLedgerDraft, ledgerSaveTimerRef, activeChapterIdRef, charactersRef, foreshadowsRef, chaptersRef, storyLedgerRef, buildUpdatedActiveChapter, persistChapterList,
   } = ctx;
   function handleLedgerDraftChange(next: StoryLedger): void {
     const originProjectId = projectIdRef.current;
@@ -29,56 +29,6 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
         }
       })();
     }, 450);
-  }
-
-  /** 写完正文后用本地规则先更新账本（不到 10 毫秒）；没接大模型时顺带认出新人物 */
-  async function autoSyncCastAndLedger(
-    savedChapter: ChapterItem,
-    originProjectId: string,
-  ): Promise<void> {
-    try {
-      const res = await api.extractChapterLedger({
-        chapter: savedChapter,
-        project: {
-          title: project.title,
-          premise: premiseDraft.trim() || project.premise,
-          goldenFinger: project.goldenFinger,
-          styles: project.styles,
-          writerSkillIds: project.writerSkillIds,
-        },
-        characters: charactersRef.current,
-        openForeshadows: foreshadowsRef.current.filter((f) => f.status === 'open'),
-        currentLedger: storyLedgerRef.current,
-        useLlm: false,
-      });
-      if (!isMountedRef.current || !res.ok) return;
-      const data = res.data;
-
-      const savedLedgerRes = await api.saveStoryLedger(data.updatedLedger, originProjectId);
-      if (isMountedRef.current && savedLedgerRes.ok && projectIdRef.current === originProjectId) {
-        setLedgerDraft(savedLedgerRes.data);
-        onStoryLedgerSaved(savedLedgerRes.data);
-      }
-
-      // 本地规则认人名常认错（「闻言」「双手」）；接了大模型就等写下一章前记账时由它来认，身份性格也一并写全
-      if (data.newCharacters.length > 0 && !(useLlm && hasLlmConfigured)) {
-        const existingNames = new Set(charactersRef.current.map((c) => c.name.trim()));
-        const uniqueNew = data.newCharacters.filter((nc) => !existingNames.has(nc.name.trim()));
-        if (uniqueNew.length > 0) {
-          const mergedChars = [...charactersRef.current, ...uniqueNew];
-          const charRes = await api.saveCharacters(mergedChars, originProjectId);
-          if (isMountedRef.current && charRes.ok && projectIdRef.current === originProjectId) {
-            onCharactersSaved(charRes.data);
-            onNotify(
-              `已自动识别并新增 ${uniqueNew.length} 位出场角色入右侧角色卡：${uniqueNew.map((c) => c.name).join('、')}`,
-              'success',
-            );
-          }
-        }
-      }
-    } catch {
-      // Best-effort post-write cast discovery
-    }
   }
 
   /** 同步记忆账本，不传章节就是正在看的这一章；返回账本和本章（含草稿与摘要）是否已存好 */
@@ -105,18 +55,22 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
         characters,
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
         currentLedger: ledgerDraft,
-        useLlm,
       });
       if (!isMountedRef.current) return false;
       if (!res.ok) {
-        if (!stopRequestedRef.current) onNotify(`同步记忆账本失败：${res.error.message}`, 'error');
+        if (!stopRequestedRef.current) {
+          setGenWarning(`没记成账（第 ${current.chapterNo} 章）：${res.error.message}`);
+          onNotify(`同步记忆账本失败：${res.error.message}`, 'error');
+        }
         return false;
       }
 
       const data = res.data;
       const savedLedgerRes = await api.saveStoryLedger(data.updatedLedger, originProjectId);
       if (!isMountedRef.current || projectIdRef.current !== originProjectId) return false;
-      setLedgerDraft(data.updatedLedger);
+      const nextLedger = savedLedgerRes.ok ? savedLedgerRes.data : data.updatedLedger;
+      if (storyLedgerRef) storyLedgerRef.current = nextLedger;
+      setLedgerDraft(nextLedger);
       if (savedLedgerRes.ok) {
         onStoryLedgerSaved(savedLedgerRes.data);
       }
@@ -157,6 +111,7 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
         const mergedChars = [...updatedExisting, ...uniqueNew];
         const charRes = await api.saveCharacters(mergedChars, originProjectId);
         if (isMountedRef.current && charRes.ok && projectIdRef.current === originProjectId) {
+          charactersRef.current = charRes.data;
           onCharactersSaved(charRes.data);
         }
       }
@@ -173,6 +128,7 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
         const freshFs = data.newForeshadows.filter((nf) => !existingTitles.has(nf.title.trim()));
         const fsRes = await api.saveForeshadows([...freshFs, ...updatedFs], originProjectId);
         if (isMountedRef.current && fsRes.ok && projectIdRef.current === originProjectId) {
+          foreshadowsRef.current = fsRes.data;
           onForeshadowsSaved(fsRes.data);
         }
       }
@@ -182,13 +138,12 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
         `记忆账本已同步（第 ${current.chapterNo} 章摘要已记账${addedCharsCount > 0 ? ` · 自动沉淀 ${addedCharsCount} 位新人物入角色卡` : ''}）`,
         'success',
       );
-      if (data.warning) {
-        onNotify(data.warning, 'info');
-      }
       return chaptersSaved;
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        onNotify(err instanceof Error ? err.message : '同步记忆账本异常', 'error');
+        const reason = err instanceof Error ? err.message : '同步记忆账本异常';
+        setGenWarning(`没记成账（第 ${current.chapterNo} 章）：${reason}`);
+        onNotify(reason, 'error');
       }
       return false;
     } finally {
@@ -201,7 +156,6 @@ export function useLedgerActions(ctx: WriterStudioShared & ChapterListActions): 
 
   return {
     handleLedgerDraftChange,
-    autoSyncCastAndLedger,
     handleExtractLedger,
   };
 }

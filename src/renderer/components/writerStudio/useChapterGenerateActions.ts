@@ -10,12 +10,12 @@ import type { WriterStudioShared, ChapterListActions, LedgerActions, ChapterGene
 export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListActions & LedgerActions): ChapterGenerateAction {
   const {
     api, project, characters, foreshadows, setWritingChapterId,
-    onNotify, isMountedRef, stopRequestedRef, generatingChapterIdRef, projectIdRef, useLlm, direction, customContinuePrompt, injectFusionDna,
-    setWriterProgress, setDraftStatus, setDraftSceneBeats, setDraftContent, premiseDraft, autoDiscoverCast, autoPlanBeats,
-    ledgerDraft, setGeneratingMode, setGenWarning, baseContinueContentRef, chaptersRef, activeChapterIdRef, targetChapterWordsRef,
-    activeFusionDna, buildUpdatedActiveChapter, persistChapterList, autoSyncCastAndLedger, hasLlmConfigured,
+    onNotify, isMountedRef, stopRequestedRef, generatingChapterIdRef, projectIdRef, direction, customContinuePrompt, injectFusionDna,
+    setWriterProgress, setDraftStatus, setDraftSceneBeats, setDraftContent, premiseDraft, autoPlanBeats,
+    ledgerDraft, setGeneratingMode, setGenWarning, baseContinueContentRef, chaptersRef, charactersRef, foreshadowsRef, storyLedgerRef, activeChapterIdRef, targetChapterWordsRef,
+    activeFusionDna, buildUpdatedActiveChapter, persistChapterList, handleExtractLedger,
   } = ctx;
-  async function generateChapter(...[action, chapterOverride, targetWordsOverride, ledgerOverride, requireLlm = false]: GenerateArgs): Promise<string | null> {
+  async function generateChapter(...[action, chapterOverride, targetWordsOverride, ledgerOverride]: GenerateArgs): Promise<string | null> {
     const source = chapterOverride ?? buildUpdatedActiveChapter();
     if (!source) return null;
     // 平台规范：第 1 章开篇必须先写，第 1 章还空着时不生成后面章节的正文
@@ -29,16 +29,33 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
     stopRequestedRef.current = false;
     setWritingChapterId(source.id);
     const originProjectId = projectIdRef.current;
+    // 手动逐章开写前，上一章写过正文却还没摘要的，先让 AI 记账；没记成就停下，免得带着旧账往后写
+    const sourceIdx = chaptersRef.current.findIndex((c) => c.id === source.id);
+    const prevChapter =
+      sourceIdx > 0
+        ? chaptersRef.current[sourceIdx - 1]
+        : chaptersRef.current.find((c) => c.chapterNo === source.chapterNo - 1);
+    if (prevChapter && prevChapter.content.trim().length > 0 && !prevChapter.chapterSummary) {
+      const synced = await handleExtractLedger(prevChapter);
+      if (!synced || !isMountedRef.current || projectIdRef.current !== originProjectId || stopRequestedRef.current) {
+        if (isMountedRef.current) setWritingChapterId(null);
+        return null;
+      }
+    }
+    const liveCharacters = charactersRef?.current ?? characters;
+    const liveForeshadows = foreshadowsRef?.current ?? foreshadows;
+    const effectiveLedger = ledgerOverride ?? storyLedgerRef?.current ?? ledgerDraft;
     const effectiveTarget = targetWordsOverride ?? targetChapterWordsRef.current;
     // 还没定标题，或标题和别的章重复的空白章：先自动规划标题与细纲，再接着写正文
-    const isTemplate = useLlm && hasLlmConfigured && source.content.trim().length === 0 && isDuplicateChapterTitle(source, chaptersRef.current);
+    const isTemplate = source.content.trim().length === 0 && isDuplicateChapterTitle(source, chaptersRef.current);
     const needsPlan = action === 'expand' && (isTemplate || isPlaceholderChapterTitle(source.title));
-    const current = needsPlan ? await planBlankChapter(ctx, source, effectiveTarget, !isTemplate) : source;
+    const current = needsPlan
+      ? await planBlankChapter({ ...ctx, characters: liveCharacters, foreshadows: liveForeshadows, ledgerDraft: effectiveLedger }, source, effectiveTarget, !isTemplate)
+      : source;
     if (!current) {
       if (isMountedRef.current) setWritingChapterId(null);
       return null;
     }
-    const effectiveLedger = ledgerOverride ?? ledgerDraft;
     const apiMode: 'expand' | 'continue' = action === 'expand' ? 'expand' : 'continue';
     const existingLen = countWords(current.content);
     const requestedWords =
@@ -94,8 +111,8 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
           styles: project.styles,
           writerSkillIds: project.writerSkillIds,
         },
-        characters,
-        openForeshadows: foreshadows.filter((f) => f.status === 'open'),
+        characters: liveCharacters,
+        openForeshadows: liveForeshadows.filter((f) => f.status === 'open'),
         storyLedger: effectiveLedger,
         ...(current.sceneBeats && current.sceneBeats.length > 0
           ? { sceneBeats: current.sceneBeats }
@@ -107,11 +124,9 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
         ...buildNeighborContext(chaptersRef.current, current.id),
         avoidRepeatNote: buildAvoidRepeatNote(
           chaptersRef.current.filter((c) => c.chapterNo < current.chapterNo),
-          { project, characters, storyLedger: effectiveLedger },
+          { project, characters: liveCharacters, storyLedger: effectiveLedger },
         ),
         targetWords: requestedWords,
-        useLlm,
-        ...(requireLlm && useLlm && hasLlmConfigured ? { requireLlm: true } : {}),
       });
       // 结果已到手，不再算「写到一半」：这时切回这一章，编辑器要跟着存档走
       generatingChapterIdRef.current = null;
@@ -135,7 +150,6 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
           }
         }
         const totalNow = countWords(nextContent);
-        const engineLabel = res.data.modeUsed === 'llm' ? 'LLM' : '本地引擎';
         const segNote =
           typeof res.data.segmentsGenerated === 'number' && res.data.segmentsGenerated > 1
             ? ` · ${res.data.segmentsGenerated}幕接力`
@@ -154,22 +168,19 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
           const saved = await persistChapterList(
             replaceWith(savedChapter),
             action === 'expand'
-              ? `第 ${current.chapterNo} 章已扩写至 ${totalNow.toLocaleString()} 字（${engineLabel}${segNote}）`
+              ? `第 ${current.chapterNo} 章已扩写至 ${totalNow.toLocaleString()} 字${segNote}`
               : action === 'fill'
-                ? `第 ${current.chapterNo} 章已补写 +${res.data.addedChars.toLocaleString()} 字（${engineLabel} · 当前 ${totalNow.toLocaleString()} 字）`
-                : `第 ${current.chapterNo} 章续写完成（+${res.data.addedChars.toLocaleString()} 字 · ${engineLabel} · 当前 ${totalNow.toLocaleString()} 字）`,
+                ? `第 ${current.chapterNo} 章已补写 +${res.data.addedChars.toLocaleString()} 字（当前 ${totalNow.toLocaleString()} 字）`
+                : `第 ${current.chapterNo} 章续写完成（+${res.data.addedChars.toLocaleString()} 字 · 当前 ${totalNow.toLocaleString()} 字）`,
             originProjectId,
           );
-          if (autoDiscoverCast && totalNow >= 120) {
-            await autoSyncCastAndLedger(savedChapter, originProjectId);
-          }
-          // 整章由大模型完整写完才接着写下一章；中途断掉或用了本地模板就停在这里，等作者看过
-          if (saved && action !== 'continue' && res.data.modeUsed === 'llm' && !res.data.warning) {
+          // 整章完整写完才接着写下一章；中途断掉就停在这里，等作者看过
+          if (saved && action !== 'continue' && !res.data.warning) {
             finishedId = current.id;
           }
         } else {
           onNotify(
-            `后台章节「${current.title}」已生成并自动落盘至原作品（${totalNow.toLocaleString()} 字 · ${engineLabel}）`,
+            `后台章节「${current.title}」已生成并自动落盘至原作品（${totalNow.toLocaleString()} 字）`,
             'success',
           );
         }
@@ -188,12 +199,18 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
       } else {
         // 没写成：编辑器里可能已显示新写的半章，换回原来的正文
         if (activeChapterIdRef.current === current.id) setDraftContent(current.content);
-        if (stopRequestedRef.current) onNotify(current.content.trim() ? `已停止，第 ${current.chapterNo} 章正文没有改动` : `已停止，第 ${current.chapterNo} 章还空着；点「四幕写满」可以接着写`, 'info');
-        else onNotify(`写作生成失败：${res.error.message}`, 'error');
+        if (stopRequestedRef.current) {
+          onNotify(current.content.trim() ? `已停止，第 ${current.chapterNo} 章正文没有改动` : `已停止，第 ${current.chapterNo} 章还空着；点「四幕写满」可以接着写`, 'info');
+        } else {
+          setGenWarning(`没写成：${res.error.message}`);
+          onNotify(`写作生成失败：${res.error.message}`, 'error');
+        }
       }
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        onNotify(err instanceof Error ? err.message : '写作生成异常', 'error');
+        const reason = err instanceof Error ? err.message : '写作生成异常';
+        setGenWarning(`没写成：${reason}`);
+        onNotify(reason, 'error');
       }
     } finally {
       generatingChapterIdRef.current = null;

@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { CheckCircle2, Download, FileCode2, FileText, Film, FolderOpen, Video } from 'lucide-react';
 import type { DramaEpisode } from '@shared/types';
+import { Badge } from '@renderer/components/ui/Badge';
+import { Button } from '@renderer/components/ui/Button';
 
 export interface FinalPlayerPanelProps {
   readonly activeEpisode: DramaEpisode;
@@ -27,10 +29,10 @@ export function FinalPlayerPanel({
           成片预览播放器
         </h3>
         {activeEpisode.finalVideoPath ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+          <Badge tone="success" size="sm" pill className="gap-1 font-medium">
             <CheckCircle2 className="w-3 h-3" />
             MP4 已合成 ({activeEpisode.totalDurationSec}s)
-          </span>
+          </Badge>
         ) : (
           <span className="text-[11px] text-slate-400">尚未合成 MP4</span>
         )}
@@ -61,38 +63,22 @@ export function FinalPlayerPanel({
 
       {/* Quick Export Buttons */}
       <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => void openVideoOutputDir(activeEpisode.bundleDir)}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-accent/15 hover:bg-accent/25 text-accent border border-accent/40"
-        >
+        <Button variant="tinted" tone="accent" size="md" onClick={() => void openVideoOutputDir(activeEpisode.bundleDir)} className="justify-center rounded-xl">
           <FolderOpen className="w-3.5 h-3.5" />
           打开成片与剪映包
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleExportSrt()}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-panel hover:bg-canvas text-slate-200 border border-border"
-        >
+        </Button>
+        <Button variant="secondary" size="md" onClick={() => void handleExportSrt()} className="justify-center rounded-xl">
           <Download className="w-3.5 h-3.5 text-cyber" />
           导出 SRT 字幕
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleExportScriptMd()}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
-        >
+        </Button>
+        <Button variant="secondary" size="md" onClick={() => void handleExportScriptMd()} className="justify-center rounded-xl font-medium">
           <FileText className="w-3.5 h-3.5 text-accent" />
           导出导演脚本 (.md)
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleExportComfyWorkflowJson()}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-panel hover:bg-canvas text-cyber border border-cyber/35"
-        >
+        </Button>
+        <Button variant="tinted" tone="cyber" size="md" onClick={() => void handleExportComfyWorkflowJson()} className="justify-center rounded-xl font-medium">
           <FileCode2 className="w-3.5 h-3.5" />
           导出 ComfyUI JSON
-        </button>
+        </Button>
       </div>
     </section>
   );

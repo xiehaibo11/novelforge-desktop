@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import {
   buildComfyWorkflowPrompt,
   DRAMA_ASPECT_DIMENSIONS,
@@ -31,7 +31,7 @@ export async function renderSingleShotInternal(
   const { episode, shot, engine, config, signal, onStatus } = opts;
   const episodeDir = getEpisodeDir(ctx, episode.id);
   const shotsDir = path.join(episodeDir, 'shots');
-  await fs.mkdir(shotsDir, { recursive: true });
+  await getPlatform().fs.mkdir(shotsDir);
   const filePrefix = `shot_${String(shot.shotNo).padStart(2, '0')}_${shot.seed}`;
 
   if (engine === 'local-storyboard') {

@@ -108,11 +108,17 @@ export function buildWebhookHeaders(config: PublishApiConfig): Record<string, st
   return headers;
 }
 
+/** btoa 只认单字节字符，中文要先编成 UTF-8 字节 */
+export function utf8ToBase64(text: string): string {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(text)) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
 export function buildWpHeaders(config: PublishApiConfig): Record<string, string> {
-  const basic = Buffer.from(
-    `${config.wpUsername.trim()}:${config.wpAppPassword.trim()}`,
-    'utf8',
-  ).toString('base64');
+  const basic = utf8ToBase64(`${config.wpUsername.trim()}:${config.wpAppPassword.trim()}`);
   return {
     'Content-Type': 'application/json',
     Authorization: `Basic ${basic}`,

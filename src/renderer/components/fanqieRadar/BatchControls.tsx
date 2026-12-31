@@ -1,7 +1,12 @@
 import type { ReactElement } from 'react';
 import { FANQIE_CATEGORIES, FANQIE_CHANNEL_META, FANQIE_RANK_META } from '@shared/constants';
 import type { FanqieChannel, FanqieRankType } from '@shared/types';
-import { CheckSquare, Layers, Loader2, Radar, RefreshCw, Square } from 'lucide-react';
+import { CheckSquare, Layers, Radar, RefreshCw, Square } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { Spinner } from '../ui/Spinner';
+import { ToggleChip } from '../ui/ToggleChip';
 import type { SetState } from './types';
 
 export interface BatchControlsProps {
@@ -21,6 +26,14 @@ export interface BatchControlsProps {
   readonly plannedBatchApiCount: number;
   readonly handleRunBatchFetch: (forceRefresh: boolean) => Promise<void>;
 }
+
+const PRESETS: readonly { readonly id: 'male-all' | 'female-all' | 'core-all' | 'hot-mega' | 'clear'; readonly label: string }[] = [
+  { id: 'male-all', label: '男频全榜包' },
+  { id: 'female-all', label: '女频全榜包' },
+  { id: 'core-all', label: '全站三频道核心榜' },
+];
+
+const DEPTH_OPTIONS = [1, 2].map((p) => ({ value: String(p), label: `${p * 30}本` }));
 
 export function BatchControls({
   keyword,
@@ -57,41 +70,17 @@ export function BatchControls({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => applyBatchPreset('male-all')}
-            className="px-2.5 py-1 rounded-lg text-xs bg-panel hover:bg-canvas text-slate-200 border border-border"
-          >
-            男频全榜包
-          </button>
-          <button
-            type="button"
-            onClick={() => applyBatchPreset('female-all')}
-            className="px-2.5 py-1 rounded-lg text-xs bg-panel hover:bg-canvas text-slate-200 border border-border"
-          >
-            女频全榜包
-          </button>
-          <button
-            type="button"
-            onClick={() => applyBatchPreset('core-all')}
-            className="px-2.5 py-1 rounded-lg text-xs bg-panel hover:bg-canvas text-slate-200 border border-border"
-          >
-            全站三频道核心榜
-          </button>
-          <button
-            type="button"
-            onClick={() => applyBatchPreset('hot-mega')}
-            className="px-2.5 py-1 rounded-lg text-xs bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 font-medium"
-          >
+          {PRESETS.map((preset) => (
+            <Button key={preset.id} variant="secondary" size="xs" onClick={() => applyBatchPreset(preset.id)}>
+              {preset.label}
+            </Button>
+          ))}
+          <Button variant="tinted" tone="cyber" size="xs" onClick={() => applyBatchPreset('hot-mega')}>
             全公开爆款大礼包
-          </button>
-          <button
-            type="button"
-            onClick={() => applyBatchPreset('clear')}
-            className="px-2.5 py-1 rounded-lg text-xs bg-panel hover:bg-canvas text-slate-400 border border-border"
-          >
+          </Button>
+          <Button variant="secondary" size="xs" onClick={() => applyBatchPreset('clear')}>
             清空
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -104,19 +93,16 @@ export function BatchControls({
               {FANQIE_CHANNEL_META.map((item) => {
                 const checked = batchChannels.includes(item.value);
                 return (
-                  <button
+                  <ToggleChip
                     key={item.value}
-                    type="button"
+                    size="sm"
+                    tone="accent"
+                    selected={checked}
                     onClick={() => toggleBatchChannel(item.value)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-colors ${
-                      checked
-                        ? 'bg-accent/15 text-orange-100 border-accent/50'
-                        : 'bg-surface text-slate-400 border-border hover:text-slate-200'
-                    }`}
                   >
                     {checked ? <CheckSquare className="w-3.5 h-3.5 text-accent" /> : <Square className="w-3.5 h-3.5" />}
                     {item.label}
-                  </button>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -128,19 +114,16 @@ export function BatchControls({
               {FANQIE_RANK_META.map((item) => {
                 const checked = batchRankTypes.includes(item.value);
                 return (
-                  <button
+                  <ToggleChip
                     key={item.value}
-                    type="button"
+                    size="xs"
+                    tone="accent"
+                    selected={checked}
                     onClick={() => toggleBatchRank(item.value)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors ${
-                      checked
-                        ? 'bg-accent/15 text-orange-100 border-accent/50'
-                        : 'bg-surface text-slate-400 border-border hover:text-slate-200'
-                    }`}
                   >
                     {checked ? <CheckSquare className="w-3 h-3 text-accent" /> : <Square className="w-3 h-3" />}
                     {item.label}
-                  </button>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -154,41 +137,27 @@ export function BatchControls({
               3. 附加分类子榜（new_category/book_list/v1 · 已选 {batchCategoryIds.length} 个）
             </span>
             <div className="flex items-center gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setBatchCategoryIds(FANQIE_CATEGORIES.map((c) => c.id))}
-                className="text-cyber hover:underline"
-              >
+              <Button variant="link" size="xs" className="text-cyber hover:underline" onClick={() => setBatchCategoryIds(FANQIE_CATEGORIES.map((c) => c.id))}>
                 全选 31 分类
-              </button>
-              <button
-                type="button"
-                onClick={() => setBatchCategoryIds([])}
-                className="text-slate-400 hover:text-slate-200"
-              >
+              </Button>
+              <Button variant="link" size="xs" onClick={() => setBatchCategoryIds([])}>
                 取消分类
-              </button>
+              </Button>
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5 max-h-[120px] overflow-y-auto pr-1">
-            {FANQIE_CATEGORIES.map((cat) => {
-              const checked = batchCategoryIds.includes(cat.id);
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => toggleBatchCategory(cat.id)}
-                  className={`px-2 py-1 rounded-lg text-[11px] border transition-colors ${
-                    checked
-                      ? 'bg-cyber/15 text-cyber border-cyber/45 font-medium'
-                      : 'bg-surface text-slate-400 border-border hover:text-slate-200'
-                  }`}
-                >
-                  {cat.channel === 'female' ? '女·' : '男·'}
-                  {cat.name}
-                </button>
-              );
-            })}
+            {FANQIE_CATEGORIES.map((cat) => (
+              <ToggleChip
+                key={cat.id}
+                size="xs"
+                tone="cyber"
+                selected={batchCategoryIds.includes(cat.id)}
+                onClick={() => toggleBatchCategory(cat.id)}
+              >
+                {cat.channel === 'female' ? '女·' : '男·'}
+                {cat.name}
+              </ToggleChip>
+            ))}
           </div>
         </div>
       </div>
@@ -202,54 +171,47 @@ export function BatchControls({
           </span>
           <div className="inline-flex items-center gap-1.5">
             <span>每源深度</span>
-            {[1, 2].map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setBatchPagesPerSource(p)}
-                className={`px-2 py-0.5 rounded font-mono tabular-nums border ${
-                  batchPagesPerSource === p
-                    ? 'bg-cyber/15 text-cyber border-cyber/40'
-                    : 'bg-panel text-slate-400 border-border'
-                }`}
-              >
-                {p * 30}本
-              </button>
-            ))}
+            <SegmentedControl<string>
+              aria-label="每源深度"
+              variant="soft"
+              tone="cyber"
+              size="xs"
+              value={String(batchPagesPerSource)}
+              onValueChange={(next) => setBatchPagesPerSource(Number(next))}
+              options={DEPTH_OPTIONS}
+            />
           </div>
-          <input
-            type="text"
+          <Input
+            size="sm"
+            aria-label="聚合后按关键词筛选"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="可选：聚合后按关键词筛选…"
-            className="px-3 py-1.5 rounded-lg bg-panel border border-border text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyber/70 w-[200px]"
+            className="w-[200px] rounded-lg"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
             onClick={() => void handleRunBatchFetch(false)}
             disabled={batchLoading || plannedBatchApiCount === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-accent hover:bg-orange-500 text-white shadow-sm shadow-accent/25 transition-colors disabled:opacity-50"
+            className="px-4 py-2 shadow-sm shadow-accent/25"
           >
-            {batchLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Radar className="w-4 h-4" />
-            )}
+            {batchLoading ? <Spinner className="w-4 h-4" /> : <Radar className="w-4 h-4" />}
             {batchLoading ? '正在合规限频聚合抓取…' : '一键抓取全部已选 API'}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
             onClick={() => void handleRunBatchFetch(true)}
             disabled={batchLoading || plannedBatchApiCount === 0}
             title="跳过 3 分钟缓存强制重新请求所有已选接口"
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border transition-colors disabled:opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             强制刷新
-          </button>
+          </Button>
         </div>
       </div>
     </div>

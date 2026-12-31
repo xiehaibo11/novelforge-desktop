@@ -1,36 +1,25 @@
 import type { PlanSceneBeatsRequest, PlanSceneBeatsResponse } from '../../../shared/types';
 import { parseChapterSkillPicks } from '../../../shared/writerSkills';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { buildStyleDemandBlock } from '../writerMemes';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
 import { buildContinuityRules, formatAvoidRepeatBlock } from './continuityRules';
 import type { WriterDeps } from './deps';
 import { preferFastCliJsonConfig } from './deps';
 import { describeFocus, formatEarlierChapters, recentText } from './recall';
-import { buildLocalSceneBeats, normalizeSceneBeats } from './sceneBeats';
+import { normalizeSceneBeats } from './sceneBeats';
 import { buildWriterSkillBlock, listChapterSkillCandidates } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
 import { isRecord } from './textUtils';
 import { extractTitleLocationAndKeywords } from './titleAnchors';
 
-/** 分场剧本规划：大模型拆 4 幕分场，未配置或失败时回退确定性本地分场 */
+/** 分场剧本规划：大模型拆 4 幕分场；没接上或没拆成就报错，由调用方决定是否直接按细纲写 */
 export async function planChapterSceneBeats(
   deps: WriterDeps,
   req: PlanSceneBeatsRequest,
 ): Promise<PlanSceneBeatsResponse> {
-  const fallback = buildLocalSceneBeats(req);
-  if (!req.useLlm) {
-    return { sceneBeats: fallback, modeUsed: 'local' };
-  }
-
   const llmConfig = await deps.getLlmConfig();
-  if (!isLlmConfigured(llmConfig)) {
-    return {
-      sceneBeats: fallback,
-      modeUsed: 'local',
-      warning: '未检测到已配置的大模型，已使用本地分场引擎锁定本章 4 幕节拍剧本。',
-    };
-  }
+  requireLlm(llmConfig);
 
   const anchors = extractTitleLocationAndKeywords(req.chapter.title, req.chapter.outlineHook);
   const ledgerBlock = formatStoryLedgerContext(req.storyLedger);
@@ -80,7 +69,7 @@ export async function planChapterSceneBeats(
               `- charactersPresent: 本幕真实出场人物姓名数组（优先用角色圣经里的真名；若需新配角请给出具体中文真名，禁用“反派/路人甲”）\n` +
               `- startState: 本幕起点局面\n` +
               `- endState: 本幕终点红线（必须严格防剧透，第1/2幕绝不能提前破局！）\n` +
-              `- sensoryAnchors: 2~3个必写的具体五感或器物细节（声音/气味/触感/道具特写）\n` +
+              `- sensoryAnchors: 1~2个后面剧情用得上的器物或痕迹（如一张契书、一道刀口），不要气味、光线这类纯氛围描写\n` +
               `- goal: 本幕核心动作博弈与信息推进要求`,
             skillCandidates.length
               ? `分场定好后，从下面的写作技能里挑 4～8 个写这一章正文最用得上的，把编号按重要程度填进 skills。看这一章实际要写什么（打斗、谈判、推理、过渡、收伏笔、感情……）来挑，别挑放在哪章都行的：\n${skillCandidates
@@ -98,18 +87,18 @@ export async function planChapterSceneBeats(
 
     const parsed = extractJsonFromLlmResponse(raw);
     const skillIds = parseChapterSkillPicks(isRecord(parsed) ? parsed.skills : undefined, skillCandidates);
+    // AI 没给满 4 幕时不凑数；单幕缺了器物等次要栏目直接留空，不拿带氛围描写的本地模板补
+    const given = isRecord(parsed) ? parsed.sceneBeats ?? parsed.beats : parsed;
+    if (!Array.isArray(given) || given.length < 4) throw new Error('AI 没有给满 4 幕分场');
+    const sceneBeats = normalizeSceneBeats(parsed, []);
+    if (sceneBeats.length < 4) throw new Error('AI 没有给满 4 幕分场');
     return {
-      sceneBeats: normalizeSceneBeats(parsed, fallback),
+      sceneBeats,
       ...(skillIds ? { skillIds } : {}),
-      modeUsed: 'llm',
     };
   } catch (err: unknown) {
     if (deps.signal?.aborted) throw err;
     const reason = err instanceof Error ? err.message : '请求失败';
-    return {
-      sceneBeats: fallback,
-      modeUsed: 'local',
-      warning: `大模型拆解分场剧本失败（${reason}），已使用本地锁定剧本兜底。`,
-    };
+    throw new Error(`AI 拆分场没拆成（${reason}）`);
   }
 }

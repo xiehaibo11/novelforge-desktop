@@ -5,7 +5,7 @@ import { isRecord } from './guards';
 import { decryptSecretField } from './secrets';
 import type { SecretCipher } from './types';
 
-export function normalizePublishConfig(raw: unknown, cipher?: SecretCipher): PublishApiConfig {
+export async function normalizePublishConfig(raw: unknown, cipher?: SecretCipher): Promise<PublishApiConfig> {
   const def = DEFAULT_PUBLISH_CONFIG;
   if (!isRecord(raw)) {
     return { ...def };
@@ -28,10 +28,10 @@ export function normalizePublishConfig(raw: unknown, cipher?: SecretCipher): Pub
       typeof raw.webhookAuthHeader === 'string' && raw.webhookAuthHeader.trim().length > 0
         ? raw.webhookAuthHeader.trim()
         : def.webhookAuthHeader,
-    webhookToken: decryptSecretField(raw.webhookToken, raw.webhookTokenEncrypted, def.webhookToken, cipher),
+    webhookToken: await decryptSecretField(raw.webhookToken, raw.webhookTokenEncrypted, def.webhookToken, cipher),
     wpSiteUrl: typeof raw.wpSiteUrl === 'string' ? raw.wpSiteUrl.trim() : def.wpSiteUrl,
     wpUsername: typeof raw.wpUsername === 'string' ? raw.wpUsername.trim() : def.wpUsername,
-    wpAppPassword: decryptSecretField(raw.wpAppPassword, raw.wpAppPasswordEncrypted, def.wpAppPassword, cipher),
+    wpAppPassword: await decryptSecretField(raw.wpAppPassword, raw.wpAppPasswordEncrypted, def.wpAppPassword, cipher),
     wpCategoryId: typeof raw.wpCategoryId === 'string' ? raw.wpCategoryId.trim() : def.wpCategoryId,
     githubOwner: typeof raw.githubOwner === 'string' ? raw.githubOwner.trim() : def.githubOwner,
     githubRepo: typeof raw.githubRepo === 'string' ? raw.githubRepo.trim() : def.githubRepo,
@@ -43,7 +43,7 @@ export function normalizePublishConfig(raw: unknown, cipher?: SecretCipher): Pub
       typeof raw.githubDir === 'string' && raw.githubDir.trim().length > 0
         ? raw.githubDir.trim().replace(/^\/+|\/+$/g, '')
         : def.githubDir,
-    githubToken: decryptSecretField(raw.githubToken, raw.githubTokenEncrypted, def.githubToken, cipher),
+    githubToken: await decryptSecretField(raw.githubToken, raw.githubTokenEncrypted, def.githubToken, cipher),
     defaultMode,
     minWordCountGate:
       typeof raw.minWordCountGate === 'number' && Number.isFinite(raw.minWordCountGate)
@@ -59,7 +59,7 @@ export function normalizePublishConfig(raw: unknown, cipher?: SecretCipher): Pub
   };
 }
 
-export function normalizeComfyUiConfig(raw: unknown, cipher?: SecretCipher): ComfyUiConfig {
+export async function normalizeComfyUiConfig(raw: unknown, cipher?: SecretCipher): Promise<ComfyUiConfig> {
   const def = DEFAULT_COMFYUI_CONFIG;
   if (!isRecord(raw)) {
     return { ...def };
@@ -94,7 +94,7 @@ export function normalizeComfyUiConfig(raw: unknown, cipher?: SecretCipher): Com
       typeof raw.authHeader === 'string' && raw.authHeader.trim().length > 0
         ? raw.authHeader.trim()
         : def.authHeader,
-    authToken: decryptSecretField(raw.authToken, raw.authTokenEncrypted, def.authToken, cipher),
+    authToken: await decryptSecretField(raw.authToken, raw.authTokenEncrypted, def.authToken, cipher),
     activePresetId,
     customWorkflowJson: typeof raw.customWorkflowJson === 'string' ? raw.customWorkflowJson : def.customWorkflowJson,
     checkpointName:

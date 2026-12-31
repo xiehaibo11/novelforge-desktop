@@ -96,7 +96,7 @@ describe('设定提案落盘（防连载覆盖保护 / 删书清理）与自定�
     await expect(fs.access(chatPath)).rejects.toThrow();
   });
 
-  it('extractCustomSkill 支持在线 JSON 结构化提炼，并在在线返回脏数据时平滑降级本地解析', async () => {
+  it('extractCustomSkill 由大模型结构化提炼；大模型回的不是 JSON 就报错，不用本地规则顶替', async () => {
     const { storage, agent } = await createAgentHarness();
     const ws = await storage.loadWorkspace();
     await storage.saveSettings({
@@ -127,14 +127,11 @@ describe('设定提案落盘（防连载覆盖保护 / 删书清理）与自定�
     expect(onlineSkill.title).toBe('黄金三百字入戏法');
     expect(onlineSkill.genres).toEqual(['玄幻']);
 
-    // 在线返回坏 JSON 时自动降级解析 SKILL.md，不抛异常
     vi.stubGlobal('fetch', async () =>
       Response.json({ choices: [{ message: { content: '这不是JSON' } }] }),
     );
     const md = `---\nname: 悬疑物证锚点法\ndescription: 每章埋一个反常物证\n---\n- 开篇两百字必须出现违背常理的物证细节。`;
-    const fallbackSkill = await agent.extractCustomSkill({ rawNotes: md });
-    expect(fallbackSkill.title).toBe('悬疑物证锚点法');
-    expect(fallbackSkill.isCustom).toBe(true);
+    await expect(agent.extractCustomSkill({ rawNotes: md })).rejects.toThrow('解析有效 JSON');
   });
 
   it('全面覆盖 IPC 入参校验器正向规整与非法载荷拦截', () => {

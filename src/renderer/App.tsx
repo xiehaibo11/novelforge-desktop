@@ -20,7 +20,6 @@ import { useDeAiBridge } from './app/useDeAiBridge';
 import { useExportProject } from './app/useExportProject';
 import { useInlineTitleEdit } from './app/useInlineTitleEdit';
 import { useLibraryActions } from './app/useLibraryActions';
-import { useMenuDismiss } from './app/useMenuDismiss';
 import { useProjectActions } from './app/useProjectActions';
 import { useToasts } from './app/useToasts';
 import { useWorkspaceLoader } from './app/useWorkspaceLoader';
@@ -98,7 +97,6 @@ export function App(): ReactElement {
     session,
     notify,
   );
-  const { headerMenusRef } = useMenuDismiss(session);
   const { exportingProject, handleExportWholeProject } = useExportProject(api, session, notify);
 
   if (loadingWorkspace) {
@@ -156,7 +154,6 @@ export function App(): ReactElement {
         setTitleDraft={setTitleDraft}
         savingTitle={savingTitle}
         titleInputRef={titleInputRef}
-        headerMenusRef={headerMenusRef}
         handleStartEditTitle={handleStartEditTitle}
         handleCommitInlineTitle={handleCommitInlineTitle}
         handleInlineTitleKeyDown={handleInlineTitleKeyDown}

@@ -4,7 +4,7 @@ import type {
   PublishActionMode,
   PublishApiConfig,
 } from '../../../shared/types';
-import { buildGitHubHeaders, fetchJsonWithTimeout, extractApiErrorDetail, isRecord } from './publishHttp';
+import { buildGitHubHeaders, fetchJsonWithTimeout, extractApiErrorDetail, isRecord, utf8ToBase64 } from './publishHttp';
 import { countNonWsChars, sanitizeFileSlug } from './publishFormat';
 
 export async function publishSingleChapterViaGitHub(
@@ -77,7 +77,7 @@ export async function publishSingleChapterViaGitHub(
       headers: buildGitHubHeaders(config),
       body: JSON.stringify({
         message: `${existingSha ? 'update' : 'publish'}: ${chapter.title}`,
-        content: Buffer.from(markdownDoc, 'utf8').toString('base64'),
+        content: utf8ToBase64(markdownDoc),
         branch,
         ...(existingSha ? { sha: existingSha } : {}),
       }),

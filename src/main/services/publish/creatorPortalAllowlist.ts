@@ -1,10 +1,6 @@
-import type { Event, WebContents } from 'electron';
+// 作家后台窗口的放行规则。纯函数；真正拦跳转的是宿主（Rust 在每次跳转、重定向和 iframe 加载时查同一份域名名单）。
 import { CREATOR_PLATFORMS } from '../../../shared/constants';
 import type { CreatorPlatformId } from '../../../shared/types';
-
-export const CREATOR_USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-export const CREATOR_PORTAL_PARTITION = 'persist:creator-portal';
 
 export function matchesDomainList(hostname: string, domains: readonly string[]): boolean {
   const lower = hostname.toLowerCase();
@@ -32,20 +28,4 @@ export function isAllowedCreatorPortalUrl(
     return null;
   }
   return parsed.toString();
-}
-
-/** 重定向与 iframe 内导航同样要过白名单，否则可被 30x 或子框架绕过 */
-export function guardPortalNavigation(contents: WebContents, getPlatform: () => CreatorPlatformId): void {
-  const guard = (event: Event, targetUrl: string): void => {
-    if (!isAllowedCreatorPortalUrl(getPlatform(), targetUrl)) {
-      event.preventDefault();
-    }
-  };
-  contents.on('will-navigate', (event, targetUrl) => guard(event, targetUrl));
-  contents.on('will-redirect', (event, targetUrl) => guard(event, targetUrl));
-  contents.on('will-frame-navigate', (event) => guard(event, event.url));
-  // 番茄写作页会拦截离开，而 Electron 不弹确认框，页面就卡住出不来；番茄自己会存云端草稿，直接放行
-  contents.on('will-prevent-unload', (event) => {
-    if (getPlatform() === 'fanqie') event.preventDefault();
-  });
 }

@@ -19,8 +19,8 @@ export async function saveSettings(ctx: StorageContext, settings: AppSettings): 
   const disk = await readEnvelope<unknown>(ctx, 'settings.json');
   const diskRaw = disk?.data;
   // 渲染端未携带的 comfyui/publishing 沿用磁盘原值，不能被默认值覆盖（D1）
-  const diskSettings = normalizeSettings(diskRaw, ctx.secretCipher);
-  const normalized = normalizeSettings(
+  const diskSettings = await normalizeSettings(diskRaw, ctx.secretCipher);
+  const normalized = await normalizeSettings(
     {
       ...settings,
       publishing: settings.publishing ?? diskSettings.publishing,
@@ -29,7 +29,7 @@ export async function saveSettings(ctx: StorageContext, settings: AppSettings): 
     },
     ctx.secretCipher,
   );
-  const sealed = toPersistedSettings(ctx, normalized, diskRaw);
+  const sealed = await toPersistedSettings(ctx, normalized, diskRaw);
   await writeEnvelope(ctx, 'settings.json', sealed.persisted);
   if (sealed.blocked) {
     // 其他设置已保存，只有新密钥未落盘

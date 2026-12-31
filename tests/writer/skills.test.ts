@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { WRITER_SKILL_MODULES, matchGenreSkills, resolveWriterSkillIds } from '@shared/writerSkills';
+import { WRITER_SKILL_MODULES, matchGenreSkills, resolveWriterSkillIds, writerSkillsForStage } from '@shared/writerSkills';
+import { IDEATION_PRESET_SKILLS } from '@shared/writerSkills';
+import { buildWriterSkillBlock as buildSharedSkillBlock } from '@shared/writerSkills/prompt';
 import { buildWriterSkillBlock } from '../../src/main/services/writer/skillBlock';
-import { buildChapterSharedContextLines } from '../../src/main/services/writer/chapterPrompt';
+import { CHAPTER_SYSTEM_PROMPT, buildChapterSharedContextLines } from '../../src/main/services/writer/chapterPrompt';
 import { parseProjectPatch } from '../../src/main/ipc/validators/project';
 import { normalizeProject } from '../../src/main/services/storage/normalizers';
 import { parseChapterGenerateRequest } from '../../src/main/ipc/validators/writerGenerate';
@@ -102,14 +104,13 @@ describe('番茄作家课堂技能包', () => {
       project: { title: '测试书', premise: '前提', goldenFinger: '金手指', styles: [], writerSkillIds: [skill.id] },
       characters: SAMPLE_CHARACTERS,
       openForeshadows: SAMPLE_FORESHADOWS,
-      useLlm: true,
     });
     expect(lines.join('\n')).toContain(skill.rules[0].replace(/[。；;.\s]+$/, ''));
   });
 
   it('写作类 IPC 校验器都把 writerSkillIds 传给主进程', () => {
     const project = { title: '书', premise: '前提', goldenFinger: '金手指', styles: [], writerSkillIds: ['x'] };
-    const base = { chapter: SAMPLE_CHAPTER, project, characters: SAMPLE_CHARACTERS, openForeshadows: SAMPLE_FORESHADOWS, useLlm: true };
+    const base = { chapter: SAMPLE_CHAPTER, project, characters: SAMPLE_CHARACTERS, openForeshadows: SAMPLE_FORESHADOWS };
     const parsed = [
       parseChapterGenerateRequest({ ...base, mode: 'expand' }),
       parsePlanSceneBeatsRequest(base),
@@ -130,5 +131,50 @@ describe('番茄作家课堂技能包', () => {
     // 「默认」传 null：校验放行，落盘时清掉手动选择，回到自动匹配
     expect(parseProjectPatch({ writerSkillIds: null })).toEqual({ writerSkillIds: null });
     expect(normalizeProject({ id: 'p1', writerSkillIds: null }).writerSkillIds).toBeUndefined();
+  });
+
+  it('长篇节奏与追读预设默认进细纲；正文阶段只带管单章写法的三条', () => {
+    const settings = { customSkills: [], disabledBuiltinIds: [], autoLoadInChat: true };
+    const ids = (stage: 'outline' | 'chapter'): string[] =>
+      writerSkillsForStage({ styles: ['玄幻升级'] }, stage, 6, settings).map((m) => m.id);
+    expect(ids('outline')).toEqual(
+      expect.arrayContaining([
+        'preset-mainline-hold',
+        'preset-pacing-gears',
+        'preset-hook-rotate',
+        'preset-small-gains',
+        'preset-three-threads',
+        'preset-payoff-variety',
+      ]),
+    );
+    expect(ids('chapter')).toEqual(
+      expect.arrayContaining(['preset-mainline-hold', 'preset-hook-rotate', 'preset-small-gains']),
+    );
+    for (const id of ['preset-pacing-gears', 'preset-three-threads', 'preset-payoff-variety']) {
+      expect(ids('chapter')).not.toContain(id);
+    }
+  });
+
+  it('追读预设在一本玄幻爽文的细纲和审稿提示词里：第一句完整保留，整块不超上限', () => {
+    const settings = { customSkills: [], disabledBuiltinIds: [], autoLoadInChat: true };
+    const project = { styles: ['玄幻升级', '杀伐果断', '底牌反杀', '搞笑', '爽文', '对话玩梗'] };
+    const added = IDEATION_PRESET_SKILLS.filter((m) =>
+      ['preset-hook-rotate', 'preset-small-gains', 'preset-three-threads', 'preset-payoff-variety'].includes(m.id),
+    );
+    expect(added).toHaveLength(4);
+    const outline = buildSharedSkillBlock(project, 'outline', 112, settings);
+    const review = buildSharedSkillBlock(project, 'review', 112, settings);
+    expect(outline.length).toBeLessThanOrEqual(2000);
+    expect(review.length).toBeLessThanOrEqual(2000);
+    for (const m of added) {
+      // 被压成短句就等于没说清分哪几种，所以第一句必须原样在
+      expect(outline).toContain(firstRule(m));
+      expect(review).toContain(m.checklist[0]);
+    }
+  });
+
+  it('正文系统提示词不再要求堆感官细节，改成一个名词最多一个修饰词', () => {
+    expect(CHAPTER_SYSTEM_PROMPT).not.toMatch(/感官细节|镜头级|声光气味/);
+    expect(CHAPTER_SYSTEM_PROMPT).toContain('一个名词前面最多一个修饰词');
   });
 });

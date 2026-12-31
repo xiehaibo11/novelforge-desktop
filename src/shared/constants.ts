@@ -3,6 +3,7 @@ export * from './defaults/project';
 export * from './defaults/fusion';
 export * from './defaults/llmProviders';
 export * from './defaults/fanqie';
+export * from './defaults/bookStart';
 export * from './defaults/deai';
 export * from './defaults/theme';
 export * from './defaults/creator';

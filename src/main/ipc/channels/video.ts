@@ -1,27 +1,23 @@
 // IPC 通道：ComfyUI 探测、短剧分镜渲染与合成。
 
-import type { OpenDialogOptions } from 'electron';
-import { dialog, shell } from 'electron';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { IPC_CHANNELS } from '../../../shared/ipc';
 import type { ComfyUiConfig, ComfyUiHealthStatus, DramaEpisode, VideoPipelineProgressEvent } from '../../../shared/types';
 import type { IpcHandlerDeps } from '../deps';
 import { registerChannel } from '../registerChannel';
+import { emitUiEvent } from '../uiEvents';
 import { toSafeResult, validationError } from '../safeResult';
 import { isDramaEpisodePayload, parseDramaComposeRequest, parseDramaOneClickRequest, parseDramaRenderShotRequest, parseDramaStoryboardRequest } from '../validators/drama';
 import { parseComfyUiConfig } from '../validators/settings';
 
 export function registerVideoChannels(deps: IpcHandlerDeps): void {
-  const { storage, videoDrama, getMainWindow } = deps;
+  const { storage, videoDrama } = deps;
   // ============================================================================
   // AI Short-Drama Video & ComfyUI Workflow IPC Handlers
   // ============================================================================
   const emitVideoProgress = (payload: VideoPipelineProgressEvent): void => {
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      win.webContents.send(IPC_CHANNELS.VIDEO_PROGRESS, payload);
-    }
+    emitUiEvent(IPC_CHANNELS.VIDEO_PROGRESS, payload);
   };
 
   registerChannel<ComfyUiHealthStatus>(
@@ -131,7 +127,8 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
     async (_event, rawDirPath) =>
       toSafeResult(async () => {
         const rootDir = path.resolve(videoDrama.getVideoStudioRootDir());
-        await fs.mkdir(rootDir, { recursive: true });
+        const { fs, shell } = getPlatform();
+        await fs.mkdir(rootDir);
         let targetDir = rootDir;
         if (typeof rawDirPath === 'string' && rawDirPath.trim().length > 0) {
           const resolved = path.resolve(rawDirPath.trim());
@@ -139,10 +136,9 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
             targetDir = resolved;
           }
         }
-        const err = await shell.openPath(targetDir);
-        if (err) {
-          throw new Error(`无法打开短剧输出目录：${err}`);
-        }
+        await shell.openPath(targetDir).catch((err: unknown) => {
+          throw new Error(`无法打开短剧输出目录：${err instanceof Error ? err.message : '未知错误'}`);
+        });
         return targetDir;
       }, 'VIDEO_OPEN_DIR_ERROR'),
   );
@@ -151,22 +147,19 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
     IPC_CHANNELS.VIDEO_IMPORT_WORKFLOW_JSON,
     async () =>
       toSafeResult(async () => {
-        const win = getMainWindow();
-        const opts: OpenDialogOptions = {
+        const { fs, shell } = getPlatform();
+        const filePath = await shell.pickFile({
           title: '导入 ComfyUI 工作流 JSON（Save API Format）',
-          properties: ['openFile'],
           filters: [{ name: 'ComfyUI Workflow JSON', extensions: ['json'] }],
-        };
-        const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
-        if (res.canceled || res.filePaths.length === 0) {
+        });
+        if (!filePath) {
           return null;
         }
-        const filePath = res.filePaths[0];
         const stat = await fs.stat(filePath);
         if (stat.size > 5 * 1024 * 1024) {
           throw new Error('工作流 JSON 文件过大（上限 5MB）');
         }
-        const content = await fs.readFile(filePath, 'utf8');
+        const content = await fs.readText(filePath);
         return { fileName: path.basename(filePath), content };
       }, 'VIDEO_IMPORT_WORKFLOW_ERROR'),
   );
@@ -184,10 +177,9 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
           };
         }
         if (found.endsWith('.app')) {
-          const err = await shell.openPath(found);
-          if (err) {
-            throw new Error(`启动 ComfyUI 失败：${err}`);
-          }
+          await getPlatform().shell.openPath(found).catch((err: unknown) => {
+            throw new Error(`启动 ComfyUI 失败：${err instanceof Error ? err.message : '未知错误'}`);
+          });
           return {
             launched: true,
             path: found,
@@ -195,7 +187,7 @@ export function registerVideoChannels(deps: IpcHandlerDeps): void {
           };
         }
         const folder = path.dirname(found);
-        await shell.openPath(folder);
+        await getPlatform().shell.openPath(folder).catch(() => undefined);
         return {
           launched: false,
           path: folder,

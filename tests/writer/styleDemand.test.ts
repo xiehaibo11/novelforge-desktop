@@ -31,7 +31,6 @@ describe('风格标签写进提示词', () => {
       characters: SAMPLE_CHARACTERS,
       openForeshadows: SAMPLE_FORESHADOWS,
       targetWords: 4000,
-      useLlm: true,
     });
     const planning = prompts.filter((p) => p.includes('4 幕'));
     const acts = prompts.filter((p) => p.includes('当前写作阶段'));

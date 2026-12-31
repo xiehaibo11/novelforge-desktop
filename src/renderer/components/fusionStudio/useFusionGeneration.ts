@@ -41,7 +41,7 @@ export function useFusionGeneration({
   setActiveBlueprintId,
   setSubTab,
 }: UseFusionGenerationParams): FusionGenerationState {
-  const { weights, useLlm, genreFocus, chapterCount, fullBookReference, sourceDrivenOnly, fusionStyles } = config;
+  const { weights, genreFocus, chapterCount, fullBookReference, sourceDrivenOnly, fusionStyles } = config;
   const { selectedIds, refBookChapterCount, resolvedReferenceBook, elementMapping } = selection;
   const blueprintCardRef = useRef<HTMLDivElement | null>(null);
   const [generating, setGenerating] = useState<boolean>(false);
@@ -67,7 +67,6 @@ export function useFusionGeneration({
         premise: sourceDrivenOnly ? '' : project.premise,
         styles: fusionStyles,
         weights,
-        useLlm,
         genreFocus,
         chapterCount: effectiveChapterCount,
         fullBookReference,

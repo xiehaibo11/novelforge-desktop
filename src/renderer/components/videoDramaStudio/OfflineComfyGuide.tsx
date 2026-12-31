@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { AlertCircle, ExternalLink, Play, RefreshCw, Rocket } from 'lucide-react';
 import type { ComfyUiConfig, ComfyUiHealthStatus } from '@shared/types';
+import { Button } from '@renderer/components/ui/Button';
 
 export interface OfflineComfyGuideProps {
   readonly busy: boolean;
@@ -24,8 +25,8 @@ export function OfflineComfyGuide({
   openExternalUrl,
 }: OfflineComfyGuideProps): ReactElement {
   return (
-    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2.5 text-xs">
-      <div className="flex items-start gap-2 text-amber-300">
+    <div className="p-3.5 rounded-xl bg-warning/10 border border-warning/35 space-y-2.5 text-xs">
+      <div className="flex items-start gap-2 text-warning">
         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
         <div className="space-y-0.5">
           <div className="font-semibold">本机尚未运行 ComfyUI 服务</div>
@@ -33,42 +34,24 @@ export function OfflineComfyGuide({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 pl-6">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleRunOneClick(false, 'local-storyboard')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-accent hover:bg-orange-500 text-white"
-        >
+        <Button variant="primary" size="xs" disabled={busy} onClick={() => void handleRunOneClick(false, 'local-storyboard')} className="font-bold">
           <Rocket className="w-3.5 h-3.5" />
           用本地预览引擎一键成片（无需 ComfyUI）
-        </button>
-        <button
-          type="button"
-          disabled={checkingHealth}
-          onClick={() => void handleCheckHealth(comfyDraft, false)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-panel hover:bg-canvas text-cyber border border-cyber/35"
-        >
+        </Button>
+        <Button variant="secondary" size="xs" disabled={checkingHealth} onClick={() => void handleCheckHealth(comfyDraft, false)}>
           <RefreshCw className={`w-3 h-3 ${checkingHealth ? 'animate-spin' : ''}`} />
           自动扫描 8188 / 8000 端口
-        </button>
+        </Button>
         {health.localInstallPath ? (
-          <button
-            type="button"
-            onClick={() => void handleLaunchLocalComfy()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35"
-          >
+          <Button variant="tinted" tone="success" size="xs" onClick={() => void handleLaunchLocalComfy()} className="font-semibold">
             <Play className="w-3 h-3" />
             一键启动本机 ComfyUI
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
-            onClick={() => void openExternalUrl('https://www.comfy.org/download')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
-          >
+          <Button variant="secondary" size="xs" onClick={() => void openExternalUrl('https://www.comfy.org/download')}>
             <ExternalLink className="w-3 h-3 text-cyber" />
             下载 Mac ComfyUI 桌面版
-          </button>
+          </Button>
         )}
       </div>
     </div>

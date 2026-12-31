@@ -9,7 +9,7 @@ import { stubAi, verdict } from '../deAi/fixtures';
 import { DeAiService } from '../../src/main/services/deAiService';
 import { createEmptyStoryLedger } from '../../src/main/services/writer/storyLedger';
 import { parseDeAiOptions } from '../../src/main/ipc/validators/deai';
-import { SAMPLE_CHAPTER, createConfiguredLlm } from './fixtures';
+import { AI_PLAN_REPLY, SAMPLE_CHAPTER, createConfiguredLlm } from './fixtures';
 
 describe('作家课堂目录与自动加载', () => {
   it('按官方栏目和文章 ID 核对，全部课程能回到技能，所有技能能找到来源', () => {
@@ -68,16 +68,16 @@ const deAi = new DeAiService(config);
 const writer = new WriterService(config);
 const project = { ...DEFAULT_PROJECT, styles: ['悬疑'] };
 const base = {
-  project, characters: [], openForeshadows: [], useLlm: true,
+  project, characters: [], openForeshadows: [],
   chapter: { ...SAMPLE_CHAPTER, chapterNo: 4, content: '他捡起断掉的钥匙。'.repeat(70) },
 };
 
-function capture(): string[] {
+function capture(reply = base.chapter.content): string[] {
   const prompts: string[] = [];
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     const req = JSON.parse(String(init.body)) as { messages: { content: string }[] };
     prompts.push(req.messages.map((m) => m.content).join('\n'));
-    return Response.json({ choices: [{ message: { content: base.chapter.content } }] });
+    return Response.json({ choices: [{ message: { content: reply } }] });
   });
   return prompts;
 }
@@ -86,10 +86,10 @@ describe('核对发给模型的实际请求，不访问外网', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it('融书、下一章和分场按题材加载细纲技能', async () => {
-    const prompts = capture();
+    const prompts = capture(AI_PLAN_REPLY);
     await new FusionService(config).generateFusion({
       sourceIds: [], projectTitle: '钥匙', premise: '失踪案', styles: ['悬疑'], chapterCount: 3,
-      genreFocus: 'suspense', weights: DEFAULT_FUSION_WEIGHTS, useLlm: true,
+      genreFocus: 'suspense', weights: DEFAULT_FUSION_WEIGHTS,
     }, []);
     await writer.generateNextChapterOutline({ ...base, nextChapterNo: 4, recentChapters: [] });
     await writer.planChapterSceneBeats(base);
@@ -117,7 +117,7 @@ describe('核对发给模型的实际请求，不访问外网', () => {
   });
 
   it('审稿、抽取账本和去 AI 味走各自规则，改写保留手选 ID', async () => {
-    const prompts = capture();
+    const prompts = capture('{"verdict":"主线扎实","chapterSummary":"他捡起断钥匙下楼"}');
     await writer.reviewChapter(base);
     await writer.extractChapterLedger({ ...base, currentLedger: createEmptyStoryLedger() });
     const options = parseDeAiOptions({

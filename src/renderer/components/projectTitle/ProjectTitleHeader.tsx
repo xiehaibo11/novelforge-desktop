@@ -1,6 +1,9 @@
 import type { FormEvent, ReactElement } from 'react';
-import { Download, Loader2, PanelLeftClose, PanelLeftOpen, Save } from 'lucide-react';
+import { Download, PanelLeftClose, PanelLeftOpen, Save } from 'lucide-react';
 import type { NovelProject } from '@shared/types';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
 import { formatUpdatedAt } from './formatters';
 
 export interface ProjectTitleHeaderProps {
@@ -14,6 +17,7 @@ export interface ProjectTitleHeaderProps {
   readonly handleExportMarkdown: () => Promise<void>;
 }
 
+/** 作品设定页头：保存状态、收起项目卡、导出和保存 */
 export function ProjectTitleHeader({
   project,
   isDirty,
@@ -30,13 +34,13 @@ export function ProjectTitleHeader({
         <div className="flex items-center gap-2.5">
           <h1 className="text-xl font-semibold tracking-tight text-slate-100">作品设定 · AI 立项工坊</h1>
           {isDirty ? (
-            <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            <Badge tone="warning" size="md" pill className="px-2">
               有未保存修改
-            </span>
+            </Badge>
           ) : (
-            <span className="px-2 py-0.5 text-xs font-mono tabular-nums rounded-full bg-surface text-slate-400 border border-border">
+            <Badge size="md" pill className="px-2 font-mono tabular-nums font-normal text-slate-400">
               更新于 {formatUpdatedAt(project.updatedAt)}
-            </span>
+            </Badge>
           )}
         </div>
         <p className="text-sm text-slate-400 mt-1">
@@ -46,33 +50,25 @@ export function ProjectTitleHeader({
 
       <div className="flex flex-wrap items-center gap-2">
         {onToggleCardCollapsed && (
-          <button
-            type="button"
-            onClick={onToggleCardCollapsed}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-panel hover:bg-panel/80 text-slate-300 border border-border transition-colors"
-          >
-            {cardCollapsed ? <PanelLeftOpen className="w-4 h-4 text-cyber" /> : <PanelLeftClose className="w-4 h-4 text-slate-400" />}
+          <Button size="md" onClick={onToggleCardCollapsed} className="px-3 rounded-lg text-slate-300">
+            {cardCollapsed ? <PanelLeftOpen className="w-4 h-4 text-cyber-ink" /> : <PanelLeftClose className="w-4 h-4 text-slate-400" />}
             {cardCollapsed ? '展开左侧项目卡' : '全屏专注对话'}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          onClick={() => void handleExportMarkdown()}
-          disabled={exporting}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-panel hover:bg-panel/80 text-slate-200 border border-border transition-colors disabled:opacity-50"
-        >
-          {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4 text-cyber" />}
+        <Button size="lg" onClick={() => void handleExportMarkdown()} disabled={exporting} className="px-3.5 rounded-lg">
+          {exporting ? <Spinner className="w-4 h-4" /> : <Download className="w-4 h-4 text-cyber-ink" />}
           导出 Markdown
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="primary"
+          size="lg"
           onClick={() => void handleSaveProject()}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-accent hover:bg-orange-500 text-white shadow-sm shadow-accent/20 transition-colors disabled:opacity-50"
+          className="rounded-lg shadow-sm shadow-accent/20"
         >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           保存作品设定
-        </button>
+        </Button>
       </div>
     </div>
   );

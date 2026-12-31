@@ -69,12 +69,14 @@ export function useContinuousWriting(ctx: WriterStudioShared & ChapterListAction
     stopRequestedRef.current = false;
     setWritingChapterId(current.id);
     try {
-      const synced = hasContent && !current.chapterSummary && (await handleExtractLedger(current));
+      const needSync = hasContent && !current.chapterSummary;
+      const synced = needSync && (await handleExtractLedger(current));
       if (!isMountedRef.current || projectIdRef.current !== originProjectId) return;
       if (stopRequestedRef.current) {
         onNotify('已停止，没有开写下一章', 'info');
         return;
       }
+      if (needSync && !synced) return;
       if (!synced && hasUnsaved && !(await persistChapterList(replaceWith(current)))) return;
       let target = chapterAfter(current.id);
       if (!target) {
@@ -101,7 +103,7 @@ export function useContinuousWriting(ctx: WriterStudioShared & ChapterListAction
     } else if (chapter.content.trim()) {
       onNotify(`第 ${chapter.chapterNo} 章你已经动笔了，AI 没有接着写`, 'info');
     } else {
-      void handleGenerate('expand', chapter, undefined, undefined, true);
+      void handleGenerate('expand', chapter);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queued, generatingMode]);

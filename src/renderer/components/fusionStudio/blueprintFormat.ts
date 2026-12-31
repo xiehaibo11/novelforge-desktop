@@ -50,7 +50,7 @@ export function formatBlueprintMarkdown(bp: FusionBlueprint, projectTitle: strin
   return [
     `# 融书创作蓝图 · ${projectTitle}`,
     '',
-    `- **生成模式**：${bp.mode === 'llm' ? 'LLM 深度融书' : '本地融书引擎'}`,
+    `- **生成模式**：${bp.mode === 'llm' ? 'AI 融书' : '旧版（非 AI）'}`,
     ...(bp.genreApplied ? [`- **应用题材**：${bp.genreApplied}`] : []),
     `- **融合源书**：${bp.sourceBookTitles.join(' + ')}`,
     `- **生成时间**：${bp.createdAt}`,

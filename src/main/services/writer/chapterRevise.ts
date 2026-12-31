@@ -3,7 +3,7 @@ import type {
   ChapterReviseResponse,
 } from '../../../shared/types';
 import { CHAPTER_MIN_CHARS } from '../../../shared/constants';
-import { callLlmChat, isLlmConfigured } from '../llmClient';
+import { callLlmChat, requireLlm } from '../llmClient';
 import { cleanChapterChunk } from './actRelay';
 import { formatCharacterSummary } from './characters';
 import { DEFAULT_CHAPTER_TARGET_WORDS } from './constants';
@@ -25,14 +25,11 @@ export async function reviseChapterByReview(
     return {
       revisedContent: '',
       fixedSummary: '本章暂无正文可精修。',
-      modeUsed: 'local',
     };
   }
 
   const llmConfig = await deps.getLlmConfig();
-  if (!req.useLlm || !isLlmConfigured(llmConfig)) {
-    throw new Error('按意见精修由 AI 来做，请先到「设置」里连接大模型，并在写作工坊选用大模型');
-  }
+  requireLlm(llmConfig);
 
   const targetWords = clamp(req.targetWords ?? DEFAULT_CHAPTER_TARGET_WORDS, 1200, 5500);
   const issueLines = req.issues
@@ -105,7 +102,6 @@ export async function reviseChapterByReview(
       return {
         revisedContent: revised,
         fixedSummary: `已按 ${req.issues.length || 1} 条主编审稿意见完成全章精修（成稿 ${countChars(revised).toLocaleString()} 字）。`,
-        modeUsed: 'llm',
       };
     }
 
@@ -128,7 +124,7 @@ export async function reviseChapterByReview(
             ledgerBlock,
             beatsBlock,
             `【审稿意见】\n${issueLines}`,
-            `当前精修【上半章】（请修正跑偏、拉满具体感官细节并精简注水，字数控制在约 ${halfBudget} 字、不得少于 ${halfFloor(firstHalf)} 字，严禁提前写完下半章高潮）：\n${firstHalf}`,
+            `当前精修【上半章】（请修正跑偏、删掉叠在名词前的修饰词和纯氛围描写、精简注水，字数控制在约 ${halfBudget} 字、不得少于 ${halfFloor(firstHalf)} 字，严禁提前写完下半章高潮）：\n${firstHalf}`,
           ]
             .filter((line) => line.length > 0)
             .join('\n\n'),
@@ -180,7 +176,6 @@ export async function reviseChapterByReview(
     return {
       revisedContent: merged,
       fixedSummary: `已分上下半章按审稿意见完成精修与去水收紧（${originalChars.toLocaleString()} 字 → ${countChars(merged).toLocaleString()} 字）。`,
-      modeUsed: 'llm',
       ...(halfWarning ? { warning: halfWarning } : {}),
     };
   } catch (err: unknown) {

@@ -77,13 +77,18 @@ async function runInspectReferenceBooks(
   args: Readonly<Record<string, unknown>>,
 ): Promise<ToolExecutionOutcome> {
   let books: DeconstructedBook[] = await ctx.storage.getDeconstructedBooks();
+  let failNote = '';
   const fanqieId = typeof args.deconstructFanqieBookId === 'string' ? args.deconstructFanqieBookId.trim() : '';
   if (fanqieId && !books.some((b) => b.bookId === fanqieId)) {
     const rankRes = await ctx.fanqie.fetchRanking({ channel: 'male', rankType: 'hot', limit: 20 });
     const found = rankRes.books.find((b) => b.bookId === fanqieId);
     if (found) {
-      const decon = await ctx.fusion.deconstructBook({ book: found, useLlm: false });
-      books = await ctx.storage.addDeconstructedBook(decon);
+      // 现拆要调 AI，没拆成不该让整轮对话报错：照实写进结果，对话接着用库里已有的书
+      try {
+        books = await ctx.storage.addDeconstructedBook(await ctx.fusion.deconstructBook({ book: found }));
+      } catch (err) {
+        failNote = `；「${found.title}」现拆没拆成（${err instanceof Error ? err.message : '原因不明'}）`;
+      }
     }
   }
   const kw = typeof args.keyword === 'string' ? args.keyword.trim().toLowerCase() : '';
@@ -108,9 +113,9 @@ async function runInspectReferenceBooks(
   return {
     ok: true,
     summary:
-      filtered.length > 0
+      (filtered.length > 0
         ? `已读取 ${filtered.length} 本拆书资产结构骨架`
-        : '当前拆书库暂无匹配样本，可先搜番茄榜现拆或直接口述对标书',
+        : '当前拆书库暂无匹配样本，可先搜番茄榜现拆或直接口述对标书') + failNote,
     llmResultJson: JSON.stringify(
       filtered.map((b) => ({
         id: b.id,

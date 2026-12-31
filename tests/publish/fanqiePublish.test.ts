@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { ChapterItem, PublishBatchResponse, PublishChapterRequest } from '@shared/types';
 import { fillChapterScript, submitChapterScript } from '../../src/main/services/publish/fanqieScripts';
@@ -10,8 +10,6 @@ import { openFanqieSession } from '../../src/main/services/publish/fanqieSession
 import { PublishService } from '../../src/main/services/publishService';
 import { StorageService } from '../../src/main/services/storageService';
 import { withChapterLock } from '../../src/main/services/writer/chapterLock';
-
-vi.mock('electron', () => ({ WebContentsView: class {}, session: { fromPartition: () => ({}) } }));
 
 const tempDirs: string[] = [];
 afterEach(async () => {

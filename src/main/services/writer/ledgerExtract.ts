@@ -193,6 +193,5 @@ export function extractLocalChapterLedger(req: ExtractLedgerRequest): ExtractLed
     characterStateUpdates: [],
     resolvedForeshadowIds,
     newForeshadows: [],
-    modeUsed: 'local',
   };
 }

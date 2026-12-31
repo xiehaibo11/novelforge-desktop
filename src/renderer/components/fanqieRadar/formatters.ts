@@ -14,13 +14,13 @@ export function formatFetchTime(iso: string): string {
 
 export function getRankMedalClass(rank: number): string {
   if (rank === 1) {
-    return 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-sm shadow-amber-500/20';
+    return 'bg-warning/20 text-warning border-warning/50 shadow-sm shadow-warning/20';
   }
   if (rank === 2) {
     return 'bg-slate-300/15 text-slate-200 border-slate-300/40';
   }
   if (rank === 3) {
-    return 'bg-orange-500/20 text-orange-300 border-orange-400/40';
+    return 'bg-accent/20 text-accent-ink border-accent/40';
   }
   return 'bg-panel text-slate-400 border-border';
 }

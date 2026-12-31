@@ -1,7 +1,6 @@
 // 厂商型号名单：直接向厂商要当前在用的型号，不在程序里写死型号名（厂商几个月就换一批）。
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { LLM_PROVIDER_PRESETS } from '../../../shared/constants';
 import type { LlmConfig, ProviderModelList } from '../../../shared/types';
 import { resolveHttpFetch } from '../httpFetch';
@@ -111,9 +110,10 @@ async function listAgyModels(): Promise<string[]> {
 
 /** Codex 自己会定期把会员可用型号写进这个缓存文件 */
 export async function listCodexModels(): Promise<string[]> {
-  const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+  const { env } = getPlatform();
+  const home = env.get('CODEX_HOME') || path.join(env.homeDir, '.codex');
   try {
-    const parsed: unknown = JSON.parse(await fs.readFile(path.join(home, 'models_cache.json'), 'utf8'));
+    const parsed: unknown = JSON.parse(await getPlatform().fs.readText(path.join(home, 'models_cache.json')));
     const models = isRecord(parsed) && Array.isArray(parsed.models) ? parsed.models : [];
     return models.flatMap((m: unknown) => (isRecord(m) && m.visibility === 'list' && typeof m.slug === 'string' ? [m.slug] : []));
   } catch {

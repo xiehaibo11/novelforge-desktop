@@ -1,13 +1,15 @@
 import type { FusionMatchKind } from '@shared/types';
+import type { BadgeTone } from '../ui/Badge';
 
 export type KindFilter = 'all' | FusionMatchKind;
 
-export function getKindBadgeStyle(kind: FusionMatchKind): string {
+/** 推荐类型标签用哪种颜色 */
+export function getKindBadgeTone(kind: FusionMatchKind): BadgeTone {
   if (kind === 'same-genre') {
-    return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+    return 'success';
   }
   if (kind === 'tag-synergy') {
-    return 'bg-cyber/15 text-cyber border-cyber/35';
+    return 'cyber';
   }
-  return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+  return 'warning';
 }

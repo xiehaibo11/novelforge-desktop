@@ -128,7 +128,6 @@ export function buildNextOutlineRequest(input: {
   readonly foreshadows: readonly ForeshadowItem[];
   readonly storyLedger: StoryLedger;
   readonly draftOutline?: DraftOutline;
-  readonly useLlm: boolean;
 }): NextChapterOutlineRequest {
   const { project } = input;
   return {
@@ -160,7 +159,6 @@ export function buildNextOutlineRequest(input: {
           },
         }
       : {}),
-    useLlm: input.useLlm,
   };
 }
 

@@ -12,6 +12,7 @@ import { useRadarDerived } from './fanqieRadar/useRadarDerived';
 import { useRadarModeActions } from './fanqieRadar/useRadarModeActions';
 import { useRadarViewState } from './fanqieRadar/useRadarViewState';
 import { useTrendProjectLaunch } from './fanqieRadar/useTrendProjectLaunch';
+import { Button } from './ui/Button';
 import { FanqieBookDrawer } from './FanqieBookDrawer';
 import { FusionCompanionModal } from './FusionCompanionModal';
 import { RadarHeader } from './fanqieRadar/RadarHeader';
@@ -26,7 +27,6 @@ import { ResultsArea } from './fanqieRadar/ResultsArea';
 export interface FanqieRadarViewProps {
   api: DesktopApi;
   deconstructedBooks: DeconstructedBook[];
-  hasLlmConfigured: boolean;
   cachedResponse: FanqieFetchResponse | null;
   cachedBatchResponse: FanqieBatchResponse | null;
   onResponseChange: (response: FanqieFetchResponse) => void;
@@ -44,7 +44,6 @@ export interface FanqieRadarViewProps {
 export function FanqieRadarView({
   api,
   deconstructedBooks,
-  hasLlmConfigured,
   cachedResponse,
   cachedBatchResponse,
   onResponseChange,
@@ -55,7 +54,7 @@ export function FanqieRadarView({
   onNotify,
 }: FanqieRadarViewProps): ReactElement {
   const state = useRadarViewState(cachedResponse, cachedBatchResponse);
-  const { radarMode, channel, rankType, categoryGender, categoryId, pages, keyword, searchQuery, trendFilter, useLlmDeconstruct, batchChannels, batchRankTypes, batchCategoryIds, batchPagesPerSource, showBatchDiagnostics, loading, loadingMore, batchLoading, fetchError, deconstructingIds, batchDeconstructing, batchProgress, importingTxt, exportingFormat, showInsights, creatingFromTrend, activeDirectoryBook, companionSeedBook, setCategoryGender, setPages, setKeyword, setSearchQuery, setTrendFilter, setUseLlmDeconstruct, setBatchCategoryIds, setBatchPagesPerSource, setShowBatchDiagnostics, setShowInsights, setActiveDirectoryBook, setCompanionSeedBook, setSelectedBookIds } = state;
+  const { radarMode, channel, rankType, categoryGender, categoryId, pages, keyword, searchQuery, trendFilter, batchChannels, batchRankTypes, batchCategoryIds, batchPagesPerSource, showBatchDiagnostics, loading, loadingMore, batchLoading, fetchError, deconstructingIds, batchDeconstructing, batchProgress, importingTxt, exportingFormat, showInsights, creatingFromTrend, activeDirectoryBook, companionSeedBook, setCategoryGender, setPages, setKeyword, setSearchQuery, setTrendFilter, setBatchCategoryIds, setBatchPagesPerSource, setShowBatchDiagnostics, setShowInsights, setActiveDirectoryBook, setCompanionSeedBook, setSelectedBookIds } = state;
   // 稳定 seedBook 引用，避免父组件重渲染时推荐弹窗重新请求
   const companionSeed = useMemo(
     () =>
@@ -92,10 +91,7 @@ export function FanqieRadarView({
       {/* 4 API Mode Switcher */}
       <RadarModeSwitcher
         radarMode={radarMode}
-        useLlmDeconstruct={useLlmDeconstruct}
-        setUseLlmDeconstruct={setUseLlmDeconstruct}
         handleModeSwitch={handleModeSwitch}
-        hasLlmConfigured={hasLlmConfigured}
       />
       {/* Mode-Specific Control Panel */}
       {radarMode === 'ranking' && (
@@ -190,21 +186,19 @@ export function FanqieRadarView({
 
       {/* Error State */}
       {fetchError && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-danger/10 border border-danger/30 text-slate-100 text-sm">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-danger shrink-0" />
             <span>{fetchError}</span>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              radarMode === 'batch' ? void handleRunBatchFetch(true) : handleSingleRefresh()
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-100"
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => (radarMode === 'batch' ? void handleRunBatchFetch(true) : handleSingleRefresh())}
           >
             <RefreshCw className="w-3.5 h-3.5" />
             重试抓取
-          </button>
+          </Button>
         </div>
       )}
 
@@ -254,7 +248,6 @@ export function FanqieRadarView({
           seedBook={companionSeed}
           candidatePool={rawBooks}
           deconstructedBooks={deconstructedBooks}
-          useLlmDeconstruct={useLlmDeconstruct}
           confirmLabel="一键拆书并去融书台"
           onBookDeconstructed={onBookDeconstructed}
           onConfirmFusionSelection={onJumpToFusionWithBooks}

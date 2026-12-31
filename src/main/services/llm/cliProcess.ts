@@ -1,10 +1,9 @@
-import { spawn } from 'node:child_process';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 
 export function buildAugmentedPath(): string {
-  const home = os.homedir();
+  const { env } = getPlatform();
+  const home = env.homeDir;
   const extraDirs = [
     '/opt/homebrew/bin',
     '/opt/homebrew/sbin',
@@ -14,7 +13,7 @@ export function buildAugmentedPath(): string {
     path.join(home, '.volta/bin'),
     path.join(home, '.asdf/shims'),
   ];
-  const existing = (process.env.PATH ?? '').split(path.delimiter).filter((p) => p.length > 0);
+  const existing = (env.get('PATH') ?? '').split(path.delimiter).filter((p) => p.length > 0);
   const merged = Array.from(new Set([...extraDirs, ...existing]));
   return merged.join(path.delimiter);
 }
@@ -25,11 +24,8 @@ export async function resolveCliBinary(
   const dirs = buildAugmentedPath().split(path.delimiter);
   for (const dir of dirs) {
     const candidate = path.join(dir, binaryName);
-    try {
-      await fs.access(candidate);
+    if (await getPlatform().fs.exists(candidate)) {
       return candidate;
-    } catch {
-      // keep probing
     }
   }
   return null;
@@ -47,7 +43,8 @@ export interface CliAutoReplyRule {
   readonly reply: string;
 }
 
-export function runCliProcess(
+/** 超时、中止、杀进程的细节都在宿主里（见 platform/types.ts）；这里只补上命令行都要的环境变量 */
+export async function runCliProcess(
   binaryPath: string,
   args: readonly string[],
   options: {
@@ -61,125 +58,24 @@ export function runCliProcess(
     readonly signal?: AbortSignal;
   },
 ): Promise<ExecResult> {
-  return new Promise((resolve, reject) => {
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      PATH: buildAugmentedPath(),
-      NO_COLOR: '1',
-      ...options.env,
-    };
-    for (const key of options.stripEnvKeys ?? []) {
-      delete env[key];
+  try {
+    return await getPlatform().process.run(binaryPath, args, {
+      env: { PATH: buildAugmentedPath(), NO_COLOR: '1', ...options.env },
+      stripEnv: options.stripEnvKeys,
+      stdin: options.stdinText,
+      autoReply: options.autoConfirmPrompts,
+      timeoutMs: options.timeoutMs,
+      signal: options.signal,
+      onStdout: (chunk) => {
+        options.onOutputChunk?.(chunk);
+        options.onStdoutChunk?.(chunk);
+      },
+      onStderr: options.onOutputChunk,
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw Object.assign(new Error('生成已由用户手动停止'), { name: 'AbortError' });
     }
-
-    const child = spawn(binaryPath, [...args], {
-      shell: false,
-      env,
-      cwd: os.tmpdir(),
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
-    let settled = false;
-    const repliedRuleIndexes = new Set<number>();
-
-    const handleAbort = (): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
-      child.kill('SIGTERM');
-      const forceTimer = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) {
-          child.kill('SIGKILL');
-        }
-      }, 800);
-      forceTimer.unref();
-      reject(Object.assign(new Error('生成已由用户手动停止'), { name: 'AbortError' }));
-    };
-
-    if (options.signal?.aborted) {
-      child.kill('SIGTERM');
-      reject(Object.assign(new Error('生成已由用户手动停止'), { name: 'AbortError' }));
-      return;
-    }
-    options.signal?.addEventListener('abort', handleAbort, { once: true });
-
-    const checkAutoConfirm = (combined: string): void => {
-      if (!options.autoConfirmPrompts || options.autoConfirmPrompts.length === 0) {
-        return;
-      }
-      options.autoConfirmPrompts.forEach((rule, idx) => {
-        if (!repliedRuleIndexes.has(idx) && rule.match.test(combined)) {
-          repliedRuleIndexes.add(idx);
-          try {
-            if (!child.stdin.destroyed && child.stdin.writable) {
-              child.stdin.write(rule.reply, 'utf8');
-            }
-          } catch {
-            // Ignore write race if child already exited
-          }
-        }
-      });
-    };
-
-    let killTimer: NodeJS.Timeout | undefined;
-    const finish = (code: number | null): void => {
-      if (settled) return;
-      settled = true;
-      options.signal?.removeEventListener('abort', handleAbort);
-      clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
-      resolve({ code, stdout, stderr, timedOut });
-    };
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGTERM');
-      killTimer = setTimeout(() => {
-        // child.killed 只表示“信号已发出”，忽略 SIGTERM 的进程仍会存活，必须看 exitCode/signalCode
-        if (child.exitCode === null && child.signalCode === null) {
-          child.kill('SIGKILL');
-          // SIGKILL 后不再等待 'close'（管道可能仍被占用），直接以超时结束
-          finish(null);
-        }
-      }, 2000);
-      killTimer.unref();
-    }, options.timeoutMs);
-
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-      options.onOutputChunk?.(chunk);
-      options.onStdoutChunk?.(chunk);
-      checkAutoConfirm(`${stdout}\n${stderr}`);
-    });
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-      options.onOutputChunk?.(chunk);
-      checkAutoConfirm(`${stdout}\n${stderr}`);
-    });
-
-    child.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      options.signal?.removeEventListener('abort', handleAbort);
-      clearTimeout(timer);
-      reject(err);
-    });
-
-    child.on('close', (code) => {
-      finish(code);
-    });
-
-    if (options.stdinText !== undefined) {
-      child.stdin.write(options.stdinText, 'utf8');
-      child.stdin.end();
-    } else if (!options.autoConfirmPrompts || options.autoConfirmPrompts.length === 0) {
-      child.stdin.end();
-    }
-  });
+    throw err;
+  }
 }

@@ -3,6 +3,9 @@ import type { ReactElement } from 'react';
 import { Edit3, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type { CustomWriterSkill } from '@shared/types';
 import { WRITER_SKILL_STAGE_SHORT_LABELS } from '@shared/writerSkills';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
 
 export interface CustomSkillsGridProps {
   readonly customSkills: readonly CustomWriterSkill[];
@@ -29,24 +32,14 @@ export function CustomSkillsGrid({
           你可以把独家爽点公式、二创防撞名规范或 SKILL.md 添加进来，在立项对话与写正文中自动注入。
         </p>
         <div className="flex items-center justify-center gap-2 pt-1">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onCreateNew}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent text-white disabled:opacity-50"
-          >
+          <Button variant="primary" disabled={disabled} onClick={onCreateNew} className="px-3.5">
             <Plus className="w-3.5 h-3.5" />
             新建 / AI 提炼技能
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onSeedStarter}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-cyber/15 text-cyber border border-cyber/35 disabled:opacity-50"
-          >
+          </Button>
+          <Button variant="tinted" disabled={disabled} onClick={onSeedStarter} className="font-medium">
             <Sparkles className="w-3.5 h-3.5" />
             一键填入二创示例技能
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -60,48 +53,30 @@ export function CustomSkillsGrid({
             <div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs font-semibold text-slate-100">{skill.title}</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] bg-accent/15 text-accent border border-accent/30">
-                  {skill.tab}
-                </span>
-                {skill.defaultOn && (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                    默认启用
-                  </span>
-                )}
+                <Badge tone="accent">{skill.tab}</Badge>
+                {skill.defaultOn && <Badge tone="success">默认启用</Badge>}
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">{skill.summary}</p>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                title="编辑技能"
-                disabled={disabled}
-                onClick={() => onEdit(skill)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-surface disabled:opacity-45"
-              >
+              <IconButton aria-label="编辑技能" disabled={disabled} onClick={() => onEdit(skill)}>
                 <Edit3 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                title="删除技能"
-                disabled={disabled}
-                onClick={() => onDelete(skill)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-surface disabled:opacity-45"
-              >
+              </IconButton>
+              <IconButton aria-label="删除技能" tone="danger" disabled={disabled} onClick={() => onDelete(skill)}>
                 <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              </IconButton>
             </div>
           </div>
-          <div className="flex flex-wrap gap-1 text-[10px]">
+          <div className="flex flex-wrap gap-1">
             {skill.stages.map((st) => (
-              <span key={st} className="px-1.5 py-0.5 rounded bg-surface text-cyber border border-border">
+              <Badge key={st} className="text-cyber-ink font-normal">
                 {WRITER_SKILL_STAGE_SHORT_LABELS[st]}
-              </span>
+              </Badge>
             ))}
             {skill.genres.map((g) => (
-              <span key={g} className="px-1.5 py-0.5 rounded bg-surface text-slate-300 border border-border">
+              <Badge key={g} className="font-normal">
                 #{g}
-              </span>
+              </Badge>
             ))}
           </div>
           <ul className="text-[11px] text-slate-300 list-disc pl-4 space-y-0.5">

@@ -35,6 +35,36 @@ interface Ranked {
   readonly score: number;
 }
 
+interface CachedCorpus {
+  readonly key: string;
+  readonly docs: readonly string[];
+  readonly rank: (query: string) => Ranked[];
+}
+
+let cachedPassages: CachedCorpus | null = null;
+let cachedSummaries: CachedCorpus | null = null;
+
+function hashText(hash: number, text: string, step = 1): number {
+  let h = hash;
+  for (let i = 0; i < text.length; i += step) {
+    h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  }
+  return h;
+}
+
+/** 为旧章集合算轻量指纹：写同一章的四幕与核对共用同一份倒排索引，任何一章改动立刻失效 */
+function corpusKey(chapters: readonly ChapterItem[], includeSummary: boolean): string {
+  let h = 2166136261;
+  for (const c of chapters) {
+    h = hashText(h, `${c.id}:${c.chapterNo}:${c.content.length}:${c.updatedAt};`);
+    h = hashText(h, c.content, Math.max(1, c.content.length >> 6));
+    if (includeSummary && c.chapterSummary) {
+      h = hashText(h, c.chapterSummary);
+    }
+  }
+  return `${chapters.length}:${h >>> 0}`;
+}
+
 /** 把 docs 按和 query 的相关程度从高到低排队；共有的字对越多、越少见，分越高 */
 function rankerFor(docs: readonly string[]): (query: string) => Ranked[] {
   const holders = new Map<string, number[]>();
@@ -76,8 +106,12 @@ export function pickRelated<T>(items: readonly T[], textOf: (item: T) => string,
 
 /** 从 chapters 里挑出和 query 有关的原文，按章排好；query 每一小段各自去找，免得只围着一件事转 */
 export function recallPassages(chapters: readonly ChapterItem[], query: string, maxChars: number): string {
-  const passages = chapters.flatMap((c) => toPassages(c.content).map((text) => `〔第${c.chapterNo}章〕${text}`));
-  const rank = rankerFor(passages);
+  const key = corpusKey(chapters, false);
+  if (cachedPassages?.key !== key) {
+    const docs = chapters.flatMap((c) => toPassages(c.content).map((text) => `〔第${c.chapterNo}章〕${text}`));
+    cachedPassages = { key, docs, rank: rankerFor(docs) };
+  }
+  const { docs: passages, rank } = cachedPassages;
   const best = new Map<number, number>();
   for (const part of toPassages(query)) {
     for (const { index, score } of rank(part).slice(0, PER_PART)) {
@@ -91,8 +125,13 @@ export function recallPassages(chapters: readonly ChapterItem[], query: string, 
 /** 动笔前递给新来的 AI：前面每一章的梗概，和这一章会碰到的旧事原文；几百章的梗概放不下时只留最相关的 */
 export function formatEarlierChapters(chapters: readonly ChapterItem[] | undefined, chapterNo: number, query: string): string {
   const prior = (chapters ?? []).filter((c) => c.chapterNo < chapterNo && c.content.trim());
-  const summaries = prior.filter((c) => c.chapterSummary).map((c) => `第${c.chapterNo}章：${c.chapterSummary}`);
-  const digest = fit(summaries, rankerFor(summaries)(query), MAX_SUMMARY_CHARS);
+  const summaryChapters = prior.filter((c) => c.chapterSummary);
+  const sKey = corpusKey(summaryChapters, true);
+  if (cachedSummaries?.key !== sKey) {
+    const docs = summaryChapters.map((c) => `第${c.chapterNo}章：${c.chapterSummary}`);
+    cachedSummaries = { key: sKey, docs, rank: rankerFor(docs) };
+  }
+  const digest = fit(cachedSummaries.docs, cachedSummaries.rank(query), MAX_SUMMARY_CHARS);
   const passages = recallPassages(prior, query, MAX_PASSAGE_CHARS);
   return [
     digest ? `【前面各章梗概】\n${digest}` : '',

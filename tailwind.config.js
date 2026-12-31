@@ -1,4 +1,6 @@
 module.exports = {
+  // dark: 跟随应用主题（data-theme-mode），不跟系统
+  darkMode: ['selector', '[data-theme-mode="dark"]'],
   content: ['./index.html', './src/renderer/**/*.{ts,tsx}'],
   theme: {
     extend: {
@@ -9,6 +11,12 @@ module.exports = {
         border: 'rgb(var(--nf-border) / <alpha-value>)',
         accent: 'rgb(var(--nf-accent) / <alpha-value>)',
         cyber: 'rgb(var(--nf-cyber) / <alpha-value>)',
+        success: 'rgb(var(--nf-success) / <alpha-value>)',
+        warning: 'rgb(var(--nf-warning) / <alpha-value>)',
+        danger: 'rgb(var(--nf-danger) / <alpha-value>)',
+        // 彩色文字专用：已按明暗主题调好对比度，不支持透明度写法
+        'accent-ink': 'var(--nf-accent-ink)',
+        'cyber-ink': 'var(--nf-cyber-ink)',
         slate: {
           50: '#f8fafc',
           100: 'rgb(var(--nf-ink-100) / <alpha-value>)',

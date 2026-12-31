@@ -1,11 +1,9 @@
-// AI 立项单轮辅助器：技能徽章映射、离线向导降级包装与不可变工具批执行（保持 agentLoop 主循环精炼 ≤ 60 行）。
+// AI 立项单轮辅助器：技能徽章映射与不可变工具批执行（保持 agentLoop 主循环精炼 ≤ 60 行）。
 import type {
   AppSettings,
-  DeconstructedBook,
   DerivativeSubMode,
   NovelProject,
   ProjectChatCard,
-  ProjectChatMessage,
   ProjectChatSendRequest,
   ProjectChatStreamEvent,
   ProjectChatToolTrace,
@@ -16,7 +14,6 @@ import type { FanqieService } from '../fanqieService';
 import type { FusionService } from '../fusionService';
 import type { StorageService } from '../storageService';
 import type { TitleCheckService } from '../titleCheckService';
-import { runLocalIdeationWizard } from './localWizard';
 import { describeToolStart, executeProjectAgentTool } from './toolExecutor';
 import type { ParsedToolInvocation } from './toolProtocol';
 
@@ -33,55 +30,6 @@ export function toSkillBadges(skills: readonly WriterSkillModule[]): SkillBadgeS
     ...(s.isCustom ? { isCustom: true } : {}),
     ...(s.isPreset ? { isPreset: true } : {}),
   }));
-}
-
-export async function runFallbackAgentTurn(params: {
-  readonly req: ProjectChatSendRequest;
-  readonly history: readonly ProjectChatMessage[];
-  readonly project: NovelProject;
-  readonly derivativeSubMode: DerivativeSubMode;
-  readonly referenceBooks: readonly DeconstructedBook[];
-  readonly referenceSnippet: string;
-  readonly loadedSkills: readonly WriterSkillModule[];
-  readonly titleCheck: TitleCheckService;
-  readonly emit: (event: ProjectChatStreamEvent) => void;
-  readonly reason?: string;
-}): Promise<ProjectChatMessage> {
-  params.emit({
-    requestId: params.req.requestId,
-    type: 'status',
-    label: '正在运行本地立项引导与全网查重…',
-  });
-  const wizard = await runLocalIdeationWizard({
-    userMessage: params.req.userMessage,
-    history: params.history,
-    project: params.project,
-    creationMode: params.req.creationMode,
-    derivativeSubMode: params.derivativeSubMode,
-    referenceBooks: params.referenceBooks,
-    referenceSnippet: params.referenceSnippet,
-    loadedSkills: params.loadedSkills,
-    titleCheck: params.titleCheck,
-    fallbackReason: params.reason,
-    onDelta: (delta) =>
-      params.emit({ requestId: params.req.requestId, type: 'delta', text: delta }),
-  });
-  for (const card of wizard.cards) {
-    params.emit({ requestId: params.req.requestId, type: 'card', card });
-  }
-  params.emit({ requestId: params.req.requestId, type: 'suggestions', items: wizard.suggestions });
-  return {
-    id: `msg-${Date.now()}-ai`,
-    role: 'assistant',
-    content: wizard.content,
-    createdAt: new Date().toISOString(),
-    creationMode: params.req.creationMode,
-    loadedSkills: toSkillBadges(params.loadedSkills),
-    toolTraces: wizard.toolTraces,
-    cards: wizard.cards,
-    suggestions: wizard.suggestions,
-    isFallback: true,
-  };
 }
 
 export interface ExecuteToolBatchParams {

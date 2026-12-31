@@ -28,15 +28,15 @@ export function buildActPlan(
   const cleanPremiseHint = sanitizeProseConcept(project.premise).slice(0, 220);
   const openingPremiseLine = isOpeningChapter
     ? [
-        '【第 1 章开篇前提硬要求（先立背景因果，绝不无头无尾硬切打架！）】',
-        '开篇前 250–450 字必须用具体动作、环境细节与简短心境闪回，自然交代清三大故事前提（严禁写成枯燥说明书，但绝不能省略前提！）：',
+        '【第 1 章开篇前提硬要求（先讲事，背景跟着事走）】',
+        '开头三句之内主角就得碰上眼前的麻烦。下面三样前提不许单独写成一段介绍，拆成一句一句放进人物的对话和动作里，分散在本幕各处带出，只交代本章用得上的：',
         `1) 主角身份与处境前提：交待主角原本来历/身份（如穿越、重生、落魄杂役、底层新人等）、如何落到眼下处境，以及眼前迫在眉睫的生存或利益倒计时；`,
         `2) 世界运转与阶层前提：结合核心设定（${cleanPremiseHint || '本书世界观与残酷规则'}），点明这个世界/宗门/行业/副本的基本规矩与弱肉强食现状，让读者一眼看懂为何常人无解；`,
         `3) 冲突因果前提：交代清楚对手为何盯上主角、背后靠山或规则偏袒是什么，再引出对手上门刁难，让后续破局与反击有根有据。`,
       ].join('\n')
     : '';
   const dynamicCastDirective =
-    '【群像与新角色自然生长要求】严禁整章只有 2 个人唱独角戏！在严格保留已有角色卡姓名的同时，结合当前场景自然安排 1–3 位有具体中文姓名、鲜明言行与立场的配角/见证人/同伙/上位人物（例如偏袒的执事、递消息的同门、推波助澜的旁观者、幕后靠山或新势力来使），禁用“路人甲/某执事”敷衍，让后续角色库随剧情自然扩充。';
+    '【群像要求】别让整章只有 2 个人对话：让在场的第三个人有立场、有动作（偏袒的执事、递消息的同门、起哄的旁观者）。已有角色卡的姓名照用，优先用角色卡和前文已经出场的人；确实要新人物时，一章最多新添 1 个有名字的，其余用身份称呼就够（掌柜、差役、守门弟子），不为凑群像硬起名字。';
 
   const formatBeatDirective = (actIndex: number): string => {
     const beat = sceneBeats?.[actIndex];
@@ -45,11 +45,15 @@ export function buildActPlan(
       `【本幕锁定分场剧本】`,
       `- 精确场景地点：${beat.location}`,
       `- 本幕出场人物：${beat.charactersPresent.join('、') || '主角与对手'}（严禁给已命名人物改名或凭空换角）`,
-      `- 本幕起点：${beat.startState}`,
-      `- 必写细节与动作节拍：${beat.goal}`,
-      `- 强制落地的感官/器物锚点（至少写实 2 项）：${beat.sensoryAnchors.join('；')}`,
-      `- 本幕终点红线（写到此状态立即收笔，严禁越界写下一幕）：${beat.endState}`,
-    ].join('\n');
+      beat.startState ? `- 本幕起点：${beat.startState}` : '',
+      beat.goal ? `- 必写细节与动作节拍：${beat.goal}` : '',
+      beat.sensoryAnchors.length > 0
+        ? `- 可用的器物锚点（最多挑 1–2 项，只写接下来派得上用场的，一笔带过）：${beat.sensoryAnchors.join('；')}`
+        : '',
+      beat.endState ? `- 本幕终点红线（写到此状态立即收笔，严禁越界写下一幕）：${beat.endState}` : '',
+    ]
+      .filter((s) => s.length > 0)
+      .join('\n');
   };
 
   if (targetWords < 2200) {
@@ -81,7 +85,7 @@ export function buildActPlan(
           titleLockLine,
           openingPremiseLine,
           dynamicCastDirective,
-          `聚焦开局入场与局势压迫：直接落笔具体场景与感官细节，切入「${hook}」，引出对峙双方的站位、具名旁观者反应与初步语言试探。注意：只写到矛盾正式激化前，严禁提前破局或写完本章！`,
+          `聚焦开局入场与局势压迫：直接从人物的一个动作或一句话切入「${hook}」，引出对峙双方的站位、具名旁观者反应与初步语言试探。注意：只写到矛盾正式激化前，严禁提前破局或写完本章！`,
           formatBeatDirective(0),
         ]
           .filter((s) => s.length > 0)
@@ -113,7 +117,7 @@ export function buildActPlan(
 
   const cliffhangerSource = req.nextChapterOutline?.trim()
     ? '顺着「下一章已定细纲」的开头，用本章已有的人和事'
-    : '借一位新登场或幕后具名人物（如上位大佬、神秘来使或新势力代表）';
+    : '借一位已经出场或提到过的人物，或一件刚露头的具体的事';
 
   // 标准 4000 字（3000–6000 字）四幕起承转合结构
   return [
@@ -126,7 +130,7 @@ export function buildActPlan(
         titleLockLine,
         openingPremiseLine,
         dynamicCastDirective,
-        `本幕负责“起”（约占全章 1/4）：从具体画面、器物、动作和声音直切现场，在自然立住背景前提与处境因果后落地开篇钩子「${hook}」。写清环境细节、具名旁观者的态度和主角留意的破绽，把局面压力立起来。严禁在本幕提前揭露底牌或解决冲突，幕尾不要写总结句！`,
+        `本幕负责“起”（约占全章 1/4）：从人物的一个动作或一句话直切现场，尽快落地开篇钩子「${hook}」，背景前提跟着对话和动作带出。写清具名旁观者的态度和主角留意的破绽，把局面压力立起来。严禁在本幕提前揭露底牌或解决冲突，幕尾不要写总结句！`,
         formatBeatDirective(0),
       ]
         .filter((s) => s.length > 0)

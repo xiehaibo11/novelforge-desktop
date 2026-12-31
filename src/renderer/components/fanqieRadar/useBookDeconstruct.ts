@@ -31,7 +31,7 @@ interface UseUseBookDeconstructParams {
 }
 
 export function useBookDeconstruct({ state, api, onBookDeconstructed, onNotify, onJumpToFusion, onJumpToFusionWithBooks }: UseUseBookDeconstructParams): BookDeconstruct {
-  const { isMountedRef, useLlmDeconstruct, deconstructingIds, setDeconstructingIds, setImportingTxt } = state;
+  const { isMountedRef, deconstructingIds, setDeconstructingIds, setImportingTxt } = state;
   async function handleDeconstructBook(book: DeconstructTarget): Promise<DeconstructedBook | null> {
     if (deconstructingIds.includes(book.bookId)) {
       return null;
@@ -57,7 +57,6 @@ export function useBookDeconstruct({ state, api, onBookDeconstructed, onNotify, 
             ? { sourceChapters: [...book.sourceChapters] }
             : {}),
         },
-        useLlm: useLlmDeconstruct,
       });
       if (!isMountedRef.current) {
         return null;
@@ -113,7 +112,6 @@ export function useBookDeconstruct({ state, api, onBookDeconstructed, onNotify, 
           abstract: abstractPreview || '本地导入的小说文本样本',
           sampleText: content,
         },
-        useLlm: useLlmDeconstruct,
       });
       if (!isMountedRef.current) {
         return;

@@ -1,6 +1,8 @@
 import { Eye, EyeOff, Webhook } from 'lucide-react';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import type { PublishApiConfig } from '@shared/types';
+import { Button } from '../ui/Button';
+import { FOCUS_RING } from '../ui/cn';
 
 export interface ConnectorSelectorProps {
   readonly pubConfig: PublishApiConfig;
@@ -19,19 +21,15 @@ export function ConnectorSelector({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/80">
         <div className="flex items-center gap-2">
-          <Webhook className="w-4 h-4 text-accent" />
+          <Webhook className="w-4 h-4 text-accent-ink" />
           <h2 className="text-sm font-semibold text-slate-100">
             一键发布到哪里（密钥系统级加密存储）
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowSecret((prev) => !prev)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-panel border border-border text-slate-300"
-        >
+        <Button variant="secondary" size="xs" onClick={() => setShowSecret((prev) => !prev)}>
           {showSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           {showSecret ? '隐藏密钥' : '显示密钥'}
-        </button>
+        </Button>
       </div>
 
       {/* Connector Selector Pills */}
@@ -68,11 +66,12 @@ export function ConnectorSelector({
               onClick={() =>
                 setPubConfig((prev) => ({ ...prev, activeConnector: item.id }))
               }
+              aria-pressed={active}
               className={`p-3 rounded-xl border text-left transition-all ${
                 active
                   ? 'bg-accent/15 border-accent/60 shadow-sm'
                   : 'bg-panel/60 border-border hover:border-slate-500'
-              }`}
+              } ${FOCUS_RING}`}
             >
               <div className="text-xs font-bold text-slate-100">{item.title}</div>
               <div className="text-[11px] text-slate-400 mt-1 leading-relaxed">

@@ -1,5 +1,6 @@
 import { DEFAULT_FANQIE_SEARCH_URL } from '../../../shared/constants';
 import type { TitleConflictMatch } from '../../../shared/types';
+import { hostFetch } from '../httpFetch';
 import { DEFAULT_USER_AGENT, ZONGHENG_SEARCH_URL } from './constants';
 import { evaluateCandidateHit, isRecord, normalizeBookTitle, stripHtmlTags } from './normalize';
 import type { RemoteSourceResult, TitleCheckRuntime } from './types';
@@ -10,7 +11,7 @@ export async function fetchJson(runtime: TitleCheckRuntime, url: string): Promis
     controller.abort();
   }, runtime.timeoutMs);
   try {
-    const response = await fetch(url, {
+    const response = await hostFetch(url, {
       method: 'GET',
       headers: {
         'User-Agent': DEFAULT_USER_AGENT,

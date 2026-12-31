@@ -1,11 +1,11 @@
 {
+  // 只用来做类型检查：核心代码（src/main）由 Vite 打进界面包，在这里按「没有 DOM 的环境」查一遍
   "compilerOptions": {
     "target": "ES2022",
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "lib": ["ES2022"],
-    "outDir": "dist-electron",
-    "rootDir": "src",
+    "noEmit": true,
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

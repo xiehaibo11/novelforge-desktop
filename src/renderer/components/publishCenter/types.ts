@@ -21,7 +21,6 @@ export interface PublishCenterViewProps {
   chapters: ChapterItem[];
   polish: BatchPolish;
   settings: AppSettings;
-  suppressNativeView?: boolean;
   resetVersion?: number;
   initialSubTab?: PublishSubTab | null;
   onInitialSubTabConsumed?: () => void;
@@ -41,13 +40,11 @@ export interface PublishStats {
 
 export interface PublishFormState {
   readonly isMountedRef: MutableRefObject<boolean>;
-  readonly portalHostRef: MutableRefObject<HTMLDivElement | null>;
   readonly portalOpenRef: MutableRefObject<boolean>;
   readonly portalReqSeqRef: MutableRefObject<number>;
   readonly subTab: PublishSubTab;
   readonly setSubTab: Dispatch<SetStateAction<PublishSubTab>>;
   readonly subTabRef: MutableRefObject<PublishSubTab>;
-  readonly suppressNativeViewRef: MutableRefObject<boolean>;
   readonly selectedIds: string[];
   readonly setSelectedIds: Dispatch<SetStateAction<string[]>>;
   readonly scheduleStartDate: string;
@@ -113,6 +110,5 @@ export interface PublishFormState {
 export interface PortalSync {
   readonly refreshAllPortalAuth: () => Promise<void>;
   readonly refreshPortalAuth: (platform: CreatorPlatformId, notifyOnLogin?: boolean) => Promise<void>;
-  readonly computeVisiblePortalBounds: () => { x: number; y: number; width: number; height: number } | null;
   readonly openOrSyncPortalView: (platform: CreatorPlatformId, customUrl?: string) => Promise<void>;
 }

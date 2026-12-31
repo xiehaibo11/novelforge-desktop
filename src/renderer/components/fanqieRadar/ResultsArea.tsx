@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import type { FanqieBatchResponse, FanqieBook, FanqieFetchResponse } from '@shared/types';
-import { Flame, Loader2, Radar, RefreshCw } from 'lucide-react';
+import { Flame, Radar, RefreshCw } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
 import { BookResultCard } from './BookResultCard';
 import type { RadarMode, SetState } from './types';
 
@@ -54,10 +56,7 @@ export function ResultsArea({
       {busy && visibleBooks.length === 0 ? (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {[1, 2, 3, 4, 5, 6].map((idx) => (
-            <div
-              key={idx}
-              className="p-5 rounded-2xl bg-surface border border-border animate-pulse space-y-3"
-            >
+            <div key={idx} className="p-5 rounded-2xl bg-surface border border-border animate-pulse space-y-3">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-panel" />
                 <div className="space-y-1.5 flex-1">
@@ -80,9 +79,7 @@ export function ResultsArea({
           </div>
           <div className="space-y-1">
             <p className="text-sm font-medium text-slate-200">
-              {radarMode === 'batch' && !cachedBatchResponse
-                ? '尚未执行全公开 API 批量聚合'
-                : '未匹配到符合条件的热榜作品'}
+              {radarMode === 'batch' && !cachedBatchResponse ? '尚未执行全公开 API 批量聚合' : '未匹配到符合条件的热榜作品'}
             </p>
             <p className="text-xs text-slate-400">
               {radarMode === 'batch' && !cachedBatchResponse
@@ -92,28 +89,24 @@ export function ResultsArea({
           </div>
           <div className="flex items-center justify-center gap-2 pt-1">
             {radarMode === 'batch' ? (
-              <button
-                type="button"
-                onClick={() => void handleRunBatchFetch(false)}
-                disabled={plannedBatchApiCount === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-accent text-white hover:bg-orange-500 disabled:opacity-50"
-              >
+              <Button variant="primary" size="md" onClick={() => void handleRunBatchFetch(false)} disabled={plannedBatchApiCount === 0} className="px-4 py-2 rounded-lg">
                 <Radar className="w-3.5 h-3.5" />
                 立即开始全公开 API 抓取
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="md"
+                className="px-3.5 py-2 rounded-lg"
                 onClick={() => {
                   setKeyword('');
                   setTrendFilter('');
                   handleSingleRefresh();
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-accent text-white hover:bg-orange-500"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 重置筛选并抓取
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -139,21 +132,10 @@ export function ResultsArea({
           {/* Load Next Page CTA for single-API paginated modes */}
           {radarMode !== 'batch' && cachedResponse?.hasMore && (
             <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                onClick={handleLoadNextPage}
-                disabled={loadingMore}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-panel hover:bg-surface text-cyber border border-cyber/35 transition-colors disabled:opacity-50"
-              >
-                {loadingMore ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-4 h-4" />
-                )}
-                {loadingMore
-                  ? '正在拉取下一页…'
-                  : `加载下一页（当前偏移 offset=${cachedResponse.nextOffset ?? visibleBooks.length}）`}
-              </button>
+              <Button variant="secondary" size="md" onClick={handleLoadNextPage} disabled={loadingMore} className="px-5 py-2.5 rounded-xl text-cyber border-cyber/35">
+                {loadingMore ? <Spinner className="w-4 h-4" /> : <RefreshCw className="w-4 h-4" />}
+                {loadingMore ? '正在拉取下一页…' : `加载下一页（当前偏移 offset=${cachedResponse.nextOffset ?? visibleBooks.length}）`}
+              </Button>
             </div>
           )}
         </>

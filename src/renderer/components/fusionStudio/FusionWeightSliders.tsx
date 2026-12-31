@@ -26,7 +26,7 @@ export function FusionWeightSliders({ config }: FusionWeightSlidersProps): React
                 >
                   {slider.label}
                 </label>
-                <span className="text-xs font-mono tabular-nums font-bold text-accent">
+                <span className="text-xs font-mono tabular-nums font-bold text-accent-ink">
                   {value}%
                 </span>
               </div>

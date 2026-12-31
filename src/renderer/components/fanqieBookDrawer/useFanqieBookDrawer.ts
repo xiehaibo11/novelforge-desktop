@@ -101,10 +101,9 @@ export function useFanqieBookDrawer({
     api,
     isMountedRef,
     activeLiveUrl: reader.activeLiveUrl,
-    readerSlotRef: reader.readerSlotRef,
+    readerTarget: reader.readerTarget,
     readerLoadSeqRef: reader.readerLoadSeqRef,
     readerRetryTick: reader.readerRetryTick,
-    showReaderSidebar: reader.showReaderSidebar,
     setReaderLoading: reader.setReaderLoading,
     setReaderError: reader.setReaderError,
   });

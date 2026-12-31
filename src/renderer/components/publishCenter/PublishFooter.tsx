@@ -1,9 +1,13 @@
-import { Loader2, Rocket } from 'lucide-react';
+import { Rocket } from 'lucide-react';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import type { PublishActionMode, PublishApiConfig, PublishApiConnectorId } from '@shared/types';
 import { UsedAiSelect } from './FanqiePublishBox';
 import type { UsedAiSelectProps } from './FanqiePublishBox';
 import type { PublishSubTab } from './types';
+import { cn } from '../ui/cn';
+import { inputVariants } from '../ui/Input';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
 
 export interface PublishFooterProps extends UsedAiSelectProps {
   readonly bypassGate: boolean;
@@ -47,7 +51,7 @@ export function PublishFooter({
             activeConnector: e.target.value as PublishApiConnectorId,
           }))
         }
-        className="px-2.5 py-1.5 rounded-lg bg-panel border border-border text-slate-100"
+        className={cn(inputVariants({ size: 'xs' }), 'w-auto')}
       >
         <option value="fanqie">番茄小说</option>
         <option value="webhook">开放 Webhook / REST API</option>
@@ -58,7 +62,7 @@ export function PublishFooter({
       <select
         value={publishMode}
         onChange={(e) => setPublishMode(e.target.value as PublishActionMode)}
-        className="px-2.5 py-1.5 rounded-lg bg-panel border border-border text-slate-100"
+        className={cn(inputVariants({ size: 'xs' }), 'w-auto')}
       >
         <option value="publish">立即发布</option>
         <option value="schedule" disabled={toFanqie}>
@@ -74,33 +78,31 @@ export function PublishFooter({
           type="checkbox"
           checked={bypassGate}
           onChange={(e) => setBypassGate(e.target.checked)}
-          className="accent-orange-500"
+          className="accent-accent"
         />
         跳过字数门禁
       </label>
 
       {!connectorConfigured && (
-        <button
-          type="button"
+        <Button
+          variant="link"
+          size="xs"
           onClick={() => setSubTab(toFanqie ? 'portal' : 'connectors')}
-          className="text-amber-300 hover:underline font-medium"
+          className="text-warning hover:underline font-medium"
         >
           {toFanqie ? '番茄还没登录 → 去扫码登录' : '尚未填写接口密钥 → 去配置'}
-        </button>
+        </Button>
       )}
     </div>
 
-    <button
-      type="button"
+    <Button
+      variant="primary"
+      size="md"
       onClick={() => void handleApiBatchPublish()}
       disabled={publishingBatch || selectedIds.length === 0 || !connectorConfigured}
-      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-accent hover:bg-orange-500 text-white shadow-md shadow-accent/20 transition-all disabled:opacity-45"
+      className="font-bold shadow-md shadow-accent/20"
     >
-      {publishingBatch ? (
-        <Loader2 className="w-4 h-4 animate-spin" />
-      ) : (
-        <Rocket className="w-4 h-4" />
-      )}
+      {publishingBatch ? <Spinner className="w-4 h-4" /> : <Rocket className="w-4 h-4" />}
       {publishingBatch
         ? toFanqie
           ? '正在发布，请看弹出的番茄窗口…'
@@ -108,7 +110,7 @@ export function PublishFooter({
         : toFanqie
           ? `一键发布到番茄（${selectedIds.length} 章）`
           : `一键 API 发布已选 ${selectedIds.length} 章`}
-    </button>
+    </Button>
   </div>
   );
 }

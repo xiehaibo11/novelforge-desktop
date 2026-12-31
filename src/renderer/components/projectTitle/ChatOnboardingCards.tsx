@@ -1,7 +1,13 @@
 import type { ReactElement } from 'react';
 import { Compass, Flame, GitBranch, Sparkles, Wand2 } from 'lucide-react';
 import type { DerivativeSubMode, ProjectCreationMode } from '@shared/types';
+import { Badge } from '../ui/Badge';
+import { cn, FOCUS_RING } from '../ui/cn';
+import { BookStartPicker } from './BookStartPicker';
 import { DERIVATIVE_STARTERS, ORIGINAL_STARTERS } from './constants';
+
+const MODE_CARD_CLASS = 'p-4 rounded-2xl border text-left transition-all space-y-1.5';
+const MODE_CARD_IDLE_CLASS = 'bg-panel/70 border-border hover:border-slate-500';
 
 export interface ChatOnboardingCardsProps {
   readonly creationMode: ProjectCreationMode;
@@ -23,10 +29,10 @@ export function ChatOnboardingCards({
   return (
     <div className="my-auto py-4 px-2 space-y-5">
       <div className="text-center space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-accent/15 text-accent border border-accent/30">
+        <Badge tone="accent" size="sm" pill className="gap-1.5 px-3 py-1 font-semibold">
           <Sparkles className="w-3.5 h-3.5" />
           AI 流式立项导师 · 支持实时调用查重 / 热榜 / 拆书 / 技能工具
-        </div>
+        </Badge>
         <h3 className="text-base font-semibold text-slate-100">
           想写一本书？先选「全新原创」或「二次创作」，边聊边立项
         </h3>
@@ -38,22 +44,19 @@ export function ChatOnboardingCards({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           type="button"
+          aria-pressed={creationMode === 'original'}
           onClick={() => onSelectMode('original')}
-          className={`p-4 rounded-2xl border text-left transition-all space-y-1.5 ${
-            creationMode === 'original'
-              ? 'bg-accent/12 border-accent/65 shadow-sm'
-              : 'bg-panel/70 border-border hover:border-slate-500'
-          }`}
+          className={cn(MODE_CARD_CLASS, creationMode === 'original' ? 'bg-accent/10 border-accent/65 shadow-sm' : MODE_CARD_IDLE_CLASS, FOCUS_RING)}
         >
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-100">
-              <Wand2 className="w-4 h-4 text-accent" />
+              <Wand2 className="w-4 h-4 text-accent-ink" />
               全新原创开书（0 → 1 脑洞孵化）
             </span>
             {creationMode === 'original' && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent/20 text-accent">
+              <Badge tone="accent" pill className="px-2 font-semibold">
                 当前选中
-              </span>
+              </Badge>
             )}
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -63,20 +66,17 @@ export function ChatOnboardingCards({
 
         <button
           type="button"
+          aria-pressed={creationMode === 'derivative'}
           onClick={() => onSelectMode('derivative')}
-          className={`p-4 rounded-2xl border text-left transition-all space-y-1.5 ${
-            creationMode === 'derivative'
-              ? 'bg-cyber/12 border-cyber/65 shadow-sm'
-              : 'bg-panel/70 border-border hover:border-slate-500'
-          }`}
+          className={cn(MODE_CARD_CLASS, creationMode === 'derivative' ? 'bg-cyber/10 border-cyber/65 shadow-sm' : MODE_CARD_IDLE_CLASS, FOCUS_RING)}
         >
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-100">
-              <GitBranch className="w-4 h-4 text-cyber" />
+              <GitBranch className="w-4 h-4 text-cyber-ink" />
               二次创作开书（对标拆融 / 穿书衍生）
             </span>
             {creationMode === 'derivative' && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyber/20 text-cyber">
+              <Badge tone="cyber" pill className="px-2 font-semibold">
                 当前选中
                 {referenceCount > 0 && (
                   <>
@@ -84,7 +84,7 @@ export function ChatOnboardingCards({
                     · 已关联 <span className="font-mono tabular-nums">{referenceCount}</span> 本
                   </>
                 )}
-              </span>
+              </Badge>
             )}
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -93,11 +93,13 @@ export function ChatOnboardingCards({
         </button>
       </div>
 
+      {creationMode === 'original' && <BookStartPicker onStart={onQuickPrompt} />}
+
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
           {creationMode === 'derivative' ? (
             <>
-              <Compass className="w-3.5 h-3.5 text-cyber" />
+              <Compass className="w-3.5 h-3.5 text-cyber-ink" />
               <span>
                 二次创作快捷开聊（当前子模式：
                 {derivativeSubMode === 'fusion-remix'
@@ -110,7 +112,7 @@ export function ChatOnboardingCards({
             </>
           ) : (
             <>
-              <Flame className="w-3.5 h-3.5 text-accent" />
+              <Flame className="w-3.5 h-3.5 text-accent-ink" />
               <span>新手一键开聊示例（点击立即流式推演）：</span>
             </>
           )}
@@ -121,9 +123,9 @@ export function ChatOnboardingCards({
               key={item.label}
               type="button"
               onClick={() => onQuickPrompt(item.prompt)}
-              className="p-3 rounded-xl bg-panel/80 hover:bg-panel border border-border hover:border-accent/45 text-left transition-all group"
+              className={cn('p-3 rounded-xl bg-panel/80 hover:bg-panel border border-border hover:border-accent/45 text-left transition-all group', FOCUS_RING)}
             >
-              <div className="text-xs font-semibold text-slate-200 group-hover:text-accent transition-colors">
+              <div className="text-xs font-semibold text-slate-200 group-hover:text-accent-ink transition-colors">
                 {item.label}
               </div>
               <div className="text-[11px] text-slate-400 line-clamp-2 mt-1 leading-relaxed">

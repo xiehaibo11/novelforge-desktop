@@ -24,8 +24,7 @@ export function parseDramaStoryboardRequest(raw: unknown): DramaStoryboardReques
   if (!isRecord(raw)) return null;
   if (
     !isOneOf(raw.aspectRatio, DRAMA_ASPECTS) ||
-    !isOneOf(raw.visualStyle, DRAMA_STYLES) ||
-    typeof raw.useLlm !== 'boolean'
+    !isOneOf(raw.visualStyle, DRAMA_STYLES)
   ) {
     return null;
   }
@@ -42,7 +41,6 @@ export function parseDramaStoryboardRequest(raw: unknown): DramaStoryboardReques
       : {}),
     aspectRatio: raw.aspectRatio,
     visualStyle: raw.visualStyle,
-    useLlm: raw.useLlm,
   };
 }
 
@@ -89,7 +87,6 @@ export function parseDramaOneClickRequest(raw: unknown): DramaOneClickRequest | 
     !isOneOf(raw.aspectRatio, DRAMA_ASPECTS) ||
     !isOneOf(raw.visualStyle, DRAMA_STYLES) ||
     !isOneOf(raw.engine, DRAMA_ENGINES) ||
-    typeof raw.useLlm !== 'boolean' ||
     typeof raw.enableTts !== 'boolean' ||
     typeof raw.enableSubtitleBurn !== 'boolean'
   ) {
@@ -111,7 +108,6 @@ export function parseDramaOneClickRequest(raw: unknown): DramaOneClickRequest | 
     aspectRatio: raw.aspectRatio,
     visualStyle: raw.visualStyle,
     engine: raw.engine,
-    useLlm: raw.useLlm,
     enableTts: raw.enableTts,
     enableSubtitleBurn: raw.enableSubtitleBurn,
   };

@@ -1,6 +1,6 @@
 // 书稿自动备份：定时把整套存档抄一份到 backups/，存档写坏或误删时能找回来。恢复时把里面的文件拷回数据目录。
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import type { StorageContext } from './types';
 
 const BACKUP_DIR = 'backups';
@@ -17,7 +17,7 @@ function backupName(now: Date): string {
 }
 
 async function listBackups(root: string): Promise<string[]> {
-  return (await fs.readdir(root)).filter((name) => BACKUP_NAME.test(name)).sort().reverse();
+  return (await getPlatform().fs.readDir(root)).filter((name) => BACKUP_NAME.test(name)).sort().reverse();
 }
 
 /** 最近的 24 份都留，更早的每天留最后一份，留 14 天 */
@@ -27,15 +27,16 @@ async function prune(root: string): Promise<void> {
     const day = name.slice(0, 10);
     const lastOfDay = !days.has(day) && days.size < KEEP_DAYS;
     days.add(day);
-    if (index >= KEEP_RECENT && !lastOfDay) await fs.rm(path.join(root, name), { recursive: true, force: true });
+    if (index >= KEEP_RECENT && !lastOfDay) await getPlatform().fs.remove(path.join(root, name), { recursive: true });
   }
 }
 
 /** 上次备份之后存档有变动才备份；返回新备份的目录，没备份返回 null */
 export async function backupData(ctx: StorageContext, now = new Date()): Promise<string | null> {
+  const fs = getPlatform().fs;
   const root = path.join(ctx.dataDir, BACKUP_DIR);
-  await fs.mkdir(root, { recursive: true });
-  const files = (await fs.readdir(ctx.dataDir)).filter((name) => DATA_FILE.test(name));
+  await fs.mkdir(root);
+  const files = (await fs.readDir(ctx.dataDir)).filter((name) => DATA_FILE.test(name));
   if (files.length === 0) return null;
 
   const [latest] = await listBackups(root);
@@ -48,7 +49,7 @@ export async function backupData(ctx: StorageContext, now = new Date()): Promise
   // 抄完再改名：中途退出不会留下看着完整、其实缺文件的备份
   const target = path.join(root, backupName(now));
   const partial = path.join(root, 'partial');
-  await fs.rm(partial, { recursive: true, force: true });
+  await fs.remove(partial, { recursive: true });
   await fs.mkdir(partial);
   for (const name of files) await fs.copyFile(path.join(ctx.dataDir, name), path.join(partial, name));
   await fs.rename(partial, target);

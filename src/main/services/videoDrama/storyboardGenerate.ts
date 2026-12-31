@@ -6,7 +6,7 @@ import type {
   DramaStoryboardRequest,
   LlmConfig,
 } from '../../../shared/types';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import type { StoryboardContext } from './storyboardHelpers';
 import { buildLocalDramaEpisode, parseCameraMotion } from './storyboardLocal';
 import { clamp, estimateNarrationDurationSec, isRecord, randomSeed } from './storyboardHelpers';
@@ -16,16 +16,12 @@ export async function generateDramaStoryboard(
   ctx: StoryboardContext,
   getLlmConfig: () => Promise<LlmConfig>,
 ): Promise<DramaEpisode> {
+  // 只当骨架用（集号、画幅、镜头编号）；分镜内容由 AI 写，写不出就报错
   const baseline = buildLocalDramaEpisode(req, ctx);
-  if (!req.useLlm) {
-    return baseline;
-  }
+  const llmConfig = await getLlmConfig();
+  requireLlm(llmConfig);
 
   try {
-    const llmConfig = await getLlmConfig();
-    if (!isLlmConfigured(llmConfig)) {
-      return baseline;
-    }
 
     const styleMeta = DRAMA_VISUAL_STYLES[req.visualStyle];
     const shotCount = clamp(req.shotCount ?? 6, 4, 12);
@@ -85,7 +81,7 @@ export async function generateDramaStoryboard(
 
     const parsed = extractJsonFromLlmResponse(response);
     if (!isRecord(parsed) || !Array.isArray(parsed.shots) || parsed.shots.length === 0) {
-      return baseline;
+      throw new Error('AI 没有返回分镜');
     }
 
     const parsedBible: DramaCharacterVisual[] = Array.isArray(parsed.characterBible)
@@ -155,7 +151,7 @@ export async function generateDramaStoryboard(
       });
 
     if (shots.length === 0) {
-      return baseline;
+      throw new Error('AI 返回的分镜看不懂');
     }
 
     const totalDurationSec = Number(
@@ -177,7 +173,8 @@ export async function generateDramaStoryboard(
       totalDurationSec,
       updatedAt: new Date().toISOString(),
     };
-  } catch {
-    return baseline;
+  } catch (err: unknown) {
+    const reason = err instanceof Error ? err.message : '大模型请求失败';
+    throw new Error(`${reason}。分镜没有生成，可以再点一次`);
   }
 }

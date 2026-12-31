@@ -12,7 +12,7 @@ import { createConfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHAD
 
 const project: NovelProject = { ...DEFAULT_PROJECT, styles: ['玄幻升级'], writerSkillIds: undefined };
 const request = (over: Partial<NovelProject> = {}): ChapterGenerateRequest => ({
-  mode: 'expand', targetWords: 4000, autoPlanBeats: true, useLlm: true,
+  mode: 'expand', targetWords: 4000, autoPlanBeats: true,
   chapter: { ...SAMPLE_CHAPTER, chapterNo: 9, sceneBeats: undefined },
   project: { ...project, ...over }, characters: SAMPLE_CHARACTERS, openForeshadows: SAMPLE_FORESHADOWS,
 });
@@ -25,7 +25,7 @@ function stubLlm(skills: unknown): { plan: string[]; prose: string[] } {
     const planning = text.includes('"sceneBeats"');
     (planning ? seen.plan : seen.prose).push(text);
     const content = planning
-      ? JSON.stringify({ sceneBeats: [{ location: '灶房后门', goal: '讨价还价' }], skills })
+      ? JSON.stringify({ sceneBeats: [1, 2, 3, 4].map(() => ({ location: '灶房后门', goal: '讨价还价' })), skills })
       : '他推开院门，把背篓搁在石阶上，转身去井边打水。'.repeat(45);
     return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }));

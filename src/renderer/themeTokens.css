@@ -1,0 +1,146 @@
+/* ============================================================================
+ * 穿书热更工坊 — 多主题 CSS 变量体系（默认：晴空白昼 daylight）
+ * ============================================================================ */
+:root,
+:root[data-theme='daylight'] {
+  color-scheme: light;
+  --nf-canvas: 241 245 249;   /* #f1f5f9 清透淡蓝灰底 */
+  --nf-surface: 255 255 255;  /* #ffffff 纯白卡片 */
+  --nf-panel: 248 250 252;    /* #f8fafc 柔和内嵌区 */
+  --nf-border: 221 229 239;   /* #dde5ef 清晰浅灰边框 */
+  --nf-accent: 234 88 12;     /* #ea580c 活力番茄橙 */
+  --nf-cyber: 2 132 199;      /* #0284c7 晴空蓝 */
+  --nf-ink-100: 15 23 42;     /* #0f172a 标题主墨色 */
+  --nf-ink-200: 30 41 59;     /* #1e293b 正文主墨色 */
+  --nf-ink-300: 51 65 85;     /* #334155 次级正文 */
+  --nf-ink-400: 74 88 109;    /* #4a586d 辅助说明 */
+  --nf-ink-500: 96 110 133;   /* #606e85 占位提示与小字（底色上对比度 ≥ 4.5，下同） */
+  --nf-ink-600: 203 213 225;  /* #cbd5e1 浅色交互灰 */
+  --nf-success: 4 120 87;     /* #047857 成功：深翠绿，可直接当文字 */
+  --nf-warning: 180 83 9;     /* #b45309 提醒：琥珀 */
+  --nf-danger: 190 18 60;     /* #be123c 危险：深玫红 */
+}
+
+:root[data-theme='warm-paper'] {
+  color-scheme: light;
+  --nf-canvas: 244 238 228;   /* #f4eee4 温润羊皮米白 */
+  --nf-surface: 255 253 248;  /* #fffdf8 象牙纸张卡片 */
+  --nf-panel: 248 242 231;    /* #f8f2e7 浅暖砂内嵌区 */
+  --nf-border: 228 216 197;   /* #e4d8c5 温润浅咖边框 */
+  --nf-accent: 180 83 9;      /* #b45309 琥珀暖橙（白字按钮对比度 5.0） */
+  --nf-cyber: 15 118 110;     /* #0f766e 温雅黛青 */
+  --nf-ink-100: 41 32 24;     /* #292018 暖褐深墨 */
+  --nf-ink-200: 62 49 38;     /* #3e3126 暖褐正文 */
+  --nf-ink-300: 87 72 58;     /* #57483a 次级墨色 */
+  --nf-ink-400: 103 88 74;    /* #67584a 辅助说明 */
+  --nf-ink-500: 119 103 89;   /* #776759 占位提示 */
+  --nf-ink-600: 214 202 184;  /* #d6cab8 暖灰开关底 */
+  --nf-success: 21 128 61;    /* #15803d 成功 */
+  --nf-warning: 161 98 7;     /* #a16207 提醒：与琥珀主色错开 */
+  --nf-danger: 185 28 28;     /* #b91c1c 危险 */
+}
+
+:root[data-theme='mint-eye'] {
+  color-scheme: light;
+  --nf-canvas: 231 242 235;   /* #e7f2eb 经典豆沙护眼浅绿 */
+  --nf-surface: 247 252 249;  /* #f7fcf9 清新玉白绿 */
+  --nf-panel: 237 246 240;    /* #edf6f0 淡竹青内嵌区 */
+  --nf-border: 201 224 210;   /* #c9e0d2 柔和草绿边框 */
+  --nf-accent: 5 150 105;     /* #059669 翡翠青绿 */
+  --nf-cyber: 2 132 199;      /* #0284c7 清透天青 */
+  --nf-ink-100: 15 39 30;     /* #0f271e 深松墨色 */
+  --nf-ink-200: 29 58 47;     /* #1d3a2f 松绿正文 */
+  --nf-ink-300: 54 84 72;     /* #365448 次级文本 */
+  --nf-ink-400: 70 98 86;     /* #466256 辅助说明 */
+  --nf-ink-500: 87 113 100;   /* #577164 占位提示 */
+  --nf-ink-600: 187 214 198;  /* #bbd6c6 浅绿灰 */
+  --nf-success: 22 101 52;    /* #166534 成功：与翡翠主色错开 */
+  --nf-warning: 180 83 9;     /* #b45309 提醒 */
+  --nf-danger: 190 18 60;     /* #be123c 危险 */
+}
+
+:root[data-theme='sakura-rose'] {
+  color-scheme: light;
+  --nf-canvas: 253 242 246;   /* #fdf2f6 轻盈樱粉浅雾 */
+  --nf-surface: 255 255 255;  /* #ffffff 柔白卡片 */
+  --nf-panel: 252 245 248;    /* #fcf5f8 淡玫瑰内嵌区 */
+  --nf-border: 242 213 225;   /* #f2d5e1 樱粉细边 */
+  --nf-accent: 225 29 72;     /* #e11d48 绯红玫瑰 */
+  --nf-cyber: 124 58 237;     /* #7c3aed 薰衣草紫 */
+  --nf-ink-100: 42 21 34;     /* #2a1522 深绛紫墨 */
+  --nf-ink-200: 66 37 54;     /* #422536 正文墨色 */
+  --nf-ink-300: 96 63 82;     /* #603f52 次级正文 */
+  --nf-ink-400: 115 81 100;   /* #735164 辅助说明 */
+  --nf-ink-500: 134 99 118;   /* #866376 占位提示 */
+  --nf-ink-600: 229 199 212;  /* #e5c7d4 浅粉灰 */
+  --nf-success: 4 120 87;     /* #047857 成功 */
+  --nf-warning: 180 83 9;     /* #b45309 提醒 */
+  --nf-danger: 185 28 28;     /* #b91c1c 危险：与绯红主色错开 */
+}
+
+:root[data-theme='twilight'] {
+  color-scheme: dark;
+  --nf-canvas: 31 38 54;      /* #1f2636 柔和中暗雾蓝灰 */
+  --nf-surface: 40 49 70;     /* #283146 透气蓝灰卡片 */
+  --nf-panel: 49 60 86;       /* #313c56 亮一层内嵌面板 */
+  --nf-border: 66 80 112;     /* #425070 清晰蓝灰边框 */
+  --nf-accent: 249 115 22;    /* #f97316 火焰橙 */
+  --nf-cyber: 56 189 248;     /* #38bdf8 赛博青 */
+  --nf-ink-100: 241 245 249;
+  --nf-ink-200: 226 232 240;
+  --nf-ink-300: 203 213 225;
+  --nf-ink-400: 158 173 196;
+  --nf-ink-500: 140 156 189;
+  --nf-ink-600: 82 98 128;
+  --nf-success: 52 211 153;   /* #34d399 成功 */
+  --nf-warning: 251 191 36;   /* #fbbf24 提醒 */
+  --nf-danger: 251 113 133;   /* #fb7185 危险 */
+}
+
+:root[data-theme='obsidian'] {
+  color-scheme: dark;
+  --nf-canvas: 11 14 20;      /* #0b0e14 经典深曜石 */
+  --nf-surface: 19 24 35;     /* #131823 */
+  --nf-panel: 26 33 48;       /* #1a2130 */
+  --nf-border: 39 49 69;      /* #273145 */
+  --nf-accent: 249 115 22;    /* #f97316 */
+  --nf-cyber: 56 189 248;     /* #38bdf8 */
+  --nf-ink-100: 241 245 249;
+  --nf-ink-200: 226 232 240;
+  --nf-ink-300: 203 213 225;
+  --nf-ink-400: 148 163 184;
+  --nf-ink-500: 100 116 139;
+  --nf-ink-600: 71 85 105;
+  --nf-success: 52 211 153;   /* #34d399 */
+  --nf-warning: 251 191 36;   /* #fbbf24 */
+  --nf-danger: 251 113 133;   /* #fb7185 */
+}
+
+/* 可自由叠加的主强调色覆盖（浅色模式用 600 色阶高对比，暗色模式用 500 色阶更通透） */
+:root[data-accent='orange'] { --nf-accent: 234 88 12; }
+:root[data-accent='sky'] { --nf-accent: 2 132 199; }
+:root[data-accent='emerald'] { --nf-accent: 5 150 105; }
+:root[data-accent='rose'] { --nf-accent: 225 29 72; }
+:root[data-accent='violet'] { --nf-accent: 124 58 237; }
+:root[data-accent='amber'] { --nf-accent: 217 119 6; }
+
+:root[data-theme-mode='dark'][data-accent='orange'] { --nf-accent: 249 115 22; }
+:root[data-theme-mode='dark'][data-accent='sky'] { --nf-accent: 14 165 233; }
+:root[data-theme-mode='dark'][data-accent='emerald'] { --nf-accent: 16 185 129; }
+:root[data-theme-mode='dark'][data-accent='rose'] { --nf-accent: 244 63 94; }
+:root[data-theme-mode='dark'][data-accent='violet'] { --nf-accent: 139 92 246; }
+:root[data-theme-mode='dark'][data-accent='amber'] { --nf-accent: 245 158 11; }
+
+/* 压在同色浅底上的彩色文字：浅色主题压深，暗色主题用原色。组件库只用这两个，不依赖 index.css 里按类名打的补丁 */
+:root {
+  --nf-accent-ink: rgb(var(--nf-accent));
+  --nf-cyber-ink: rgb(var(--nf-cyber));
+}
+
+/* 系统自带的旧版 WebKit（macOS 13.1 之前）不认 color-mix，那里浅色主题也用上面的原色 */
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root[data-theme-mode='light'] {
+    --nf-accent-ink: color-mix(in srgb, rgb(var(--nf-accent)) 72%, black);
+    --nf-cyber-ink: color-mix(in srgb, rgb(var(--nf-cyber)) 78%, black);
+  }
+}

@@ -1,28 +1,12 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { SCHEMA_VERSION } from './types';
 import type { StorageContext, VersionedEnvelope } from './types';
 import { isErrnoException, isRecord } from './guards';
 
+/** 建目录、写临时文件、落盘、改名都在宿主里一步做完：中途被杀不会留下半个存档 */
 export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
-  const dir = path.dirname(filePath);
-  const nonce = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-  const tmpPath = `${filePath}.${nonce}.tmp`;
-  await fs.mkdir(dir, { recursive: true });
-  try {
-    const handle = await fs.open(tmpPath, 'w');
-    try {
-      await handle.writeFile(JSON.stringify(data, null, 2), 'utf8');
-      // 先落盘再改名：断电或系统崩溃时不会留下「名字已换、内容为空」的存档
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    await fs.rename(tmpPath, filePath);
-  } catch (err: unknown) {
-    await fs.rm(tmpPath, { force: true }).catch(() => undefined);
-    throw err;
-  }
+  await getPlatform().fs.writeAtomic(filePath, JSON.stringify(data, null, 2));
 }
 
 export function filePath(ctx: StorageContext, fileName: string): string {
@@ -32,7 +16,7 @@ export function filePath(ctx: StorageContext, fileName: string): string {
 export async function readEnvelope<T>(ctx: StorageContext, fileName: string): Promise<VersionedEnvelope<T> | null> {
   const targetPath = filePath(ctx, fileName);
   try {
-    const content = await fs.readFile(targetPath, 'utf8');
+    const content = await getPlatform().fs.readText(targetPath);
     const parsed: unknown = JSON.parse(content);
     if (!isRecord(parsed) || typeof parsed.schemaVersion !== 'number' || !('data' in parsed)) {
       await backupCorruptFile(targetPath);
@@ -59,7 +43,7 @@ export async function readEnvelope<T>(ctx: StorageContext, fileName: string): Pr
 
 export async function backupCorruptFile(targetPath: string): Promise<void> {
   const backupPath = `${targetPath}.corrupt.${Date.now()}`;
-  await fs.rename(targetPath, backupPath).catch(() => undefined);
+  await getPlatform().fs.rename(targetPath, backupPath).catch(() => undefined);
 }
 
 export async function writeEnvelope<T>(ctx: StorageContext, fileName: string, data: T, seeded?: boolean): Promise<void> {

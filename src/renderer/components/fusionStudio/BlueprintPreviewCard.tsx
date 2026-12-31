@@ -13,7 +13,9 @@ import type { LaunchFromBlueprintFn, LaunchModalState } from './useLaunchNovel';
 import type { TitleReplacementState } from './useTitleReplacement';
 import type { TitleUniquenessState } from './useTitleUniquenessChecks';
 import type { FusionBlueprint, NovelProject } from '@shared/types';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
+import { Spinner } from '../ui/Spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/Tabs';
 
 export interface BlueprintPreviewCardProps {
   readonly project: NovelProject;
@@ -34,6 +36,7 @@ export interface BlueprintPreviewCardProps {
   readonly blueprintExport: BlueprintExportState;
 }
 
+/** 右栏下半：融书蓝图预览（生成中、还没有、有蓝图三种状态） */
 export function BlueprintPreviewCard({
   project,
   fusionHistory,
@@ -54,18 +57,17 @@ export function BlueprintPreviewCard({
 }: BlueprintPreviewCardProps): ReactElement {
   const { activeBlueprint } = active;
   const { generating } = generation;
-  // Blueprint Preview Card
   return (
     <div className="bg-surface border border-border rounded-2xl p-5 space-y-5">
       {generating && !activeBlueprint ? (
         <div className="py-14 flex flex-col items-center justify-center gap-3 text-slate-400">
-          <Loader2 className="w-7 h-7 animate-spin text-accent" />
+          <Spinner className="w-7 h-7 text-accent-ink" />
           <p className="text-sm">正在重组世界观规则、黄金三章冲突与试写开篇…</p>
         </div>
       ) : !activeBlueprint ? (
         <div className="py-14 px-6 text-center rounded-xl border border-dashed border-border bg-panel/30 space-y-2.5">
           <div className="w-11 h-11 rounded-2xl bg-panel border border-border mx-auto flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-cyber" />
+            <Sparkles className="w-5 h-5 text-cyber-ink" />
           </div>
           <p className="text-sm font-medium text-slate-200">尚未生成融书蓝图</p>
           <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
@@ -74,55 +76,30 @@ export function BlueprintPreviewCard({
         </div>
       ) : (
         <>
-        {/* Blueprint Top Meta + History Selector */}
           <BlueprintMetaBar activeBlueprint={activeBlueprint} fusionHistory={fusionHistory} selection={selection} active={active} generation={generation} blueprintExport={blueprintExport} onLaunchFromBlueprint={onLaunchFromBlueprint} setLaunchModalState={setLaunchModalState} onRemoveBlueprint={onRemoveBlueprint} onClearBlueprints={onClearBlueprints} onSendToDeAi={onSendToDeAi} />
 
-        {/* Blueprint Sub-Tabs */}
-        <div className="flex items-center gap-2 border-b border-border/80 pb-3">
-          {(
-            [
-              { id: 'overview', label: '推荐标题与核心设定' },
-              {
-                id: 'chapters',
-                label: `分章细纲 (${activeBlueprint.goldenThreeChapters.length}章)`,
-              },
-              { id: 'opening', label: '试写开篇' },
-            ] as const
-          ).map((tab) => {
-            const active = subTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSubTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                  active
-                    ? 'bg-accent text-white shadow-sm'
-                    : 'bg-panel text-slate-400 hover:text-slate-100 border border-border'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+          <Tabs value={subTab} onValueChange={setSubTab} className="space-y-5">
+            <div className="border-b border-border/80 pb-3">
+              <TabsList aria-label="蓝图内容">
+                <TabsTrigger value="overview">推荐标题与核心设定</TabsTrigger>
+                <TabsTrigger value="chapters">分章细纲 ({activeBlueprint.goldenThreeChapters.length}章)</TabsTrigger>
+                <TabsTrigger value="opening">试写开篇</TabsTrigger>
+              </TabsList>
+            </div>
 
-        {/* Sub-tab 1: Recommended Titles & Core World/Golden Finger/Protagonist/Dialogue */}
-        {subTab === 'overview' && (
-          <BlueprintOverviewTab activeBlueprint={activeBlueprint} project={project} titleChecks={titleChecks} replacement={replacement} />
-        )}
-
-        {/* Sub-tab 2: Chapter Outlines (supports 3 up to 2000 full-book chapters cleanly) */}
-        {subTab === 'chapters' && (
-          <BlueprintChaptersTab activeBlueprint={activeBlueprint} chapterFilter={chapterFilter} onLaunchFromBlueprint={onLaunchFromBlueprint} setLaunchModalState={setLaunchModalState} />
-        )}
-
-        {/* Sub-tab 3: Opening Sample */}
-        {subTab === 'opening' && (
-          <BlueprintOpeningTab activeBlueprint={activeBlueprint} blueprintExport={blueprintExport} onLaunchFromBlueprint={onLaunchFromBlueprint} setLaunchModalState={setLaunchModalState} onSendToDeAi={onSendToDeAi} />
-        )}
-      </>
-    )}
-  </div>
+            <TabsContent value="overview">
+              <BlueprintOverviewTab activeBlueprint={activeBlueprint} project={project} titleChecks={titleChecks} replacement={replacement} />
+            </TabsContent>
+            {/* 细纲支持 3 章到整书 2000 章 */}
+            <TabsContent value="chapters">
+              <BlueprintChaptersTab activeBlueprint={activeBlueprint} chapterFilter={chapterFilter} onLaunchFromBlueprint={onLaunchFromBlueprint} setLaunchModalState={setLaunchModalState} />
+            </TabsContent>
+            <TabsContent value="opening">
+              <BlueprintOpeningTab activeBlueprint={activeBlueprint} blueprintExport={blueprintExport} onLaunchFromBlueprint={onLaunchFromBlueprint} setLaunchModalState={setLaunchModalState} onSendToDeAi={onSendToDeAi} />
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
+    </div>
   );
 }

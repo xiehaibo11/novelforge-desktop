@@ -52,12 +52,17 @@ describe('从融书剧情拟短书名', () => {
   });
 
   it('模型只返回错误书名时用新剧情补位，换名沿用同一蓝图而非旧项目', async () => {
-    const response = { ...plot, recommendedTitles: slogans };
+    const response = {
+      ...plot,
+      protagonistCard: '秦野：赤铁堂杂役',
+      goldenThreeChapters: [{ title: '灰雾里的图鉴', hook: '杂役在灰雾里捡到图鉴', conflict: '管事要收走药渣', payoff: '药渣炼成赤阳弹' }],
+      recommendedTitles: slogans,
+    };
     vi.stubGlobal('fetch', vi.fn(async () =>
       Response.json({ choices: [{ message: { content: JSON.stringify(response) } }] })));
     const service = new FusionService(async () => createConfiguredLlm());
     const blueprint = await service.generateFusion({
-      projectTitle: '旧书', premise: '旧梦灯塔', sourceIds: [], styles: ['星际'], useLlm: true,
+      projectTitle: '旧书', premise: '旧梦灯塔', sourceIds: [], styles: ['星际'],
       genreFocus: 'scifi', weights: DEFAULT_FUSION_WEIGHTS,
     }, []);
     expect(blueprint.mode).toBe('llm');

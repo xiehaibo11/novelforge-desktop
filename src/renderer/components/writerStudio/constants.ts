@@ -13,11 +13,15 @@ export type BibleTab = 'characters' | 'foreshadows' | 'ledger' | 'skills';
 export const DEFAULT_CHAPTER_TARGET_WORDS = 4000;
 export const CHAPTER_TARGET_OPTIONS: readonly number[] = [2000, 3000, 4000, 5000];
 
-export const STATUS_META: Readonly<Record<ChapterStatus, { label: string; cls: string }>> = {
-  outline: { label: '细纲', cls: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
-  draft: { label: '草稿', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
-  polished: { label: '已精修', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
+export const STATUS_META: Readonly<Record<ChapterStatus, { label: string; tone: 'neutral' | 'warning' | 'success' }>> = {
+  outline: { label: '细纲', tone: 'neutral' },
+  draft: { label: '草稿', tone: 'warning' },
+  polished: { label: '已精修', tone: 'success' },
 };
+
+/** 实底的青色、红色按钮，配 Button variant="primary" 用：暗色主题下这两种颜色偏亮，字改成深色才看得清 */
+export const SOLID_CYBER = 'bg-cyber dark:text-canvas';
+export const SOLID_DANGER = 'bg-danger dark:text-canvas';
 
 export const ROLE_LABELS: Readonly<Record<CharacterRole, string>> = {
   protagonist: '主角',

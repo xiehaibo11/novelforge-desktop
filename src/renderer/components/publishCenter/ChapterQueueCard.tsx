@@ -13,6 +13,9 @@ import { PolishBar, PolishRowInfo } from './ChapterPolish';
 import { PUBLISH_STATUS_BADGE } from './constants';
 import type { UsedAiSelectProps } from './FanqiePublishBox';
 import { PublishFooter } from './PublishFooter';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
 import { countWords, pendingChapterIds } from './publishHelpers';
 import type { PublishSubTab } from './types';
 
@@ -70,11 +73,12 @@ export function ChapterQueueCard({
     <div className="p-4 rounded-2xl bg-surface border border-border space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/80">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={handleToggleSelectAll}
             title="全选待发的章；已发布的和还没写的不勾"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
+            className="font-medium text-slate-200"
           >
             {pendingIds.length > 0 && pendingIds.every((id) => selectedIds.includes(id)) ? (
               <CheckSquare className="w-3.5 h-3.5 text-accent" />
@@ -82,37 +86,40 @@ export function ChapterQueueCard({
               <Square className="w-3.5 h-3.5 text-slate-400" />
             )}
             已选 {selectedIds.length} 章 · 待发共 {pendingIds.length} 章
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void handleExportBundle('fanqie-txt')}
             disabled={exportingBundle !== null}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
+            className="font-medium text-slate-200"
           >
             <Download className="w-3.5 h-3.5 text-accent" />
             番茄连载稿 (.txt)
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void handleExportBundle('qidian-txt')}
             disabled={exportingBundle !== null}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
+            className="font-medium text-slate-200"
           >
             <Download className="w-3.5 h-3.5 text-cyber" />
             起点连载稿 (.txt)
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void handleExportBundle('json')}
             disabled={exportingBundle !== null}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-200 border border-border"
+            className="font-medium text-slate-200"
           >
-            <FileCode2 className="w-3.5 h-3.5 text-emerald-400" />
+            <FileCode2 className="w-3.5 h-3.5 text-success" />
             结构化发布包 (.json)
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -136,35 +143,36 @@ export function ChapterQueueCard({
               }`}
             >
               <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
+                  className="mt-0.5"
                   onClick={() => handleToggleSelect(ch.id)}
-                  className="mt-0.5 shrink-0"
                   aria-label={`勾选第${ch.chapterNo}章`}
+                  aria-pressed={selected}
                 >
                   {selected ? (
                     <CheckSquare className="w-4 h-4 text-accent" />
                   ) : (
                     <Square className="w-4 h-4 text-slate-500" />
                   )}
-                </button>
+                </IconButton>
 
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-1.5 py-0.5 rounded bg-surface border border-border text-[10px] text-slate-400">
+                    <Badge tone="neutral" size="xs" className="font-normal text-slate-400">
                       {ch.volumeName || '正文卷'}
-                    </span>
+                    </Badge>
                     <span className="text-xs font-semibold text-slate-100 truncate">
                       {ch.title}
                     </span>
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${badge.cls}`}>
+                    <Badge tone={badge.tone} size="sm" className="font-semibold">
                       {badge.label}
-                    </span>
+                    </Badge>
                     <span
                       className={`text-[11px] font-mono tabular-nums ${
                         wc >= (pubConfig.minWordCountGate || 2000)
-                          ? 'text-emerald-400 font-semibold'
-                          : 'text-amber-300'
+                          ? 'text-success font-semibold'
+                          : 'text-warning'
                       }`}
                     >
                       {wc.toLocaleString()} 字
@@ -178,20 +186,20 @@ export function ChapterQueueCard({
 
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
                     {ch.publishedPlatforms && ch.publishedPlatforms.length > 0 && (
-                      <span className="text-emerald-300">
+                      <span className="text-success">
                         已发渠道：{ch.publishedPlatforms.join(' / ')}
                       </span>
                     )}
                     {pubState === 'failed' && ch.publishError && (
-                      <span className="text-rose-300">没发成功：{ch.publishError}</span>
+                      <span className="text-danger">没发成功：{ch.publishError}</span>
                     )}
                     {openFactDoubts(ch).length > 0 && (
-                      <span className="text-amber-300">⚠ {openFactDoubts(ch).length} 处前后可能对不上，点「编辑正文」看</span>
+                      <span className="text-warning">⚠ {openFactDoubts(ch).length} 处前后可能对不上，点「编辑正文」看</span>
                     )}
                     {gate && (
                       <span
                         className={
-                          gate.passed ? 'text-emerald-300' : 'text-amber-300'
+                          gate.passed ? 'text-success' : 'text-warning'
                         }
                       >
                         {gate.passed
@@ -204,32 +212,32 @@ export function ChapterQueueCard({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onJumpToWriter(ch.id)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-surface hover:bg-canvas text-slate-200 border border-border"
-                >
+                <Button variant="secondary" size="xs" className="font-medium text-slate-200" onClick={() => onJumpToWriter(ch.id)}>
                   编辑正文
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="tinted"
+                  tone="success"
+                  size="xs"
+                  className="font-medium"
                   onClick={() => onSendChapterToDeAi(ch)}
                   disabled={wc === 0}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 disabled:opacity-40"
                 >
                   <Wand2 className="w-3 h-3" />
                   去AI味
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="tinted"
+                  tone="accent"
+                  size="xs"
+                  className="font-semibold"
                   onClick={() => {
                     setPortalChapterId(ch.id);
                     setSubTab('portal');
                   }}
-                  className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-accent/15 hover:bg-accent/25 text-accent border border-accent/40"
                 >
                   官站发本章
-                </button>
+                </Button>
               </div>
               <PolishRowInfo polish={polish} chapter={ch} />
             </div>

@@ -1,19 +1,17 @@
 import type { ReactElement } from 'react';
-import {
-  AlertTriangle,
-  Loader2,
-  ShieldAlert,
-  ShieldCheck,
-  WifiOff,
-} from 'lucide-react';
+import { AlertTriangle, ShieldAlert, ShieldCheck, WifiOff } from 'lucide-react';
 import type { TitleUniquenessReport } from '@shared/types';
+import { Badge } from './ui/Badge';
+import { cn } from './ui/cn';
+import { Spinner } from './ui/Spinner';
 
 export interface TitleUniquenessBadgeProps {
-  report?: TitleUniquenessReport;
-  checking?: boolean;
-  showDetails?: boolean;
+  readonly report?: TitleUniquenessReport;
+  readonly checking?: boolean;
+  readonly showDetails?: boolean;
 }
 
+/** 书名查重结果的小标签；showDetails 时在下面列出撞名的书 */
 export function TitleUniquenessBadge({
   report,
   checking = false,
@@ -21,10 +19,10 @@ export function TitleUniquenessBadge({
 }: TitleUniquenessBadgeProps): ReactElement | null {
   if (checking) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-cyber/10 text-cyber border border-cyber/30">
-        <Loader2 className="w-3 h-3 animate-spin" />
+      <Badge tone="cyber" size="sm">
+        <Spinner className="w-3 h-3" />
         全网查重中…
-      </span>
+      </Badge>
     );
   }
 
@@ -34,49 +32,37 @@ export function TitleUniquenessBadge({
 
   const badge = (() => {
     if (report.status === 'unique' && !report.checkedSources.some((s) => s.source === 'fanqie' && s.ok)) {
-      return <span title={report.summary} className="text-xs text-amber-300">番茄待复查</span>;
+      return <span title={report.summary} className="text-xs text-warning">番茄待复查</span>;
     }
     if (report.status === 'unique') {
       return (
-        <span
-          title={report.summary}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
-        >
+        <Badge tone="success" size="sm" title={report.summary} className="font-semibold">
           <ShieldCheck className="w-3 h-3" />
           暂未发现重名
-        </span>
+        </Badge>
       );
     }
     if (report.status === 'duplicate') {
       return (
-        <span
-          title={report.summary}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/40"
-        >
+        <Badge tone="danger" size="sm" title={report.summary} className="font-semibold">
           <ShieldAlert className="w-3 h-3" />
           全网已重名（不可用）
-        </span>
+        </Badge>
       );
     }
     if (report.status === 'similar') {
       return (
-        <span
-          title={report.summary}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40"
-        >
+        <Badge tone="warning" size="sm" title={report.summary} className="font-semibold">
           <AlertTriangle className="w-3 h-3" />
           疑似撞名 <span className="font-mono tabular-nums">{report.maxSimilarity}%</span>
-        </span>
+        </Badge>
       );
     }
     return (
-      <span
-        title={report.summary}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-panel text-slate-400 border border-border"
-      >
+      <Badge size="sm" title={report.summary} className="bg-panel text-slate-400">
         <WifiOff className="w-3 h-3" />
         番茄待复查
-      </span>
+      </Badge>
     );
   })();
 
@@ -92,11 +78,12 @@ export function TitleUniquenessBadge({
 
       {conflicts.length > 0 && (
         <div
-          className={`p-2 rounded-lg border text-[11px] space-y-1 ${
+          className={cn(
+            'p-2 rounded-lg border text-[11px] space-y-1',
             report.status === 'duplicate'
-              ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-              : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
-          }`}
+              ? 'bg-danger/10 border-danger/30 text-danger'
+              : 'bg-warning/10 border-warning/30 text-warning',
+          )}
         >
           {conflicts.map((hit, idx) => (
             <div

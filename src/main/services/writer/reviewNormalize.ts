@@ -43,7 +43,7 @@ export function normalizeReviewReport(
         fixSuggestion:
           typeof item.fixSuggestion === 'string' && item.fixSuggestion.trim().length > 0
             ? item.fixSuggestion.trim().slice(0, 180)
-            : '补充具体感官细节并贴合本章细纲与设定修正。',
+            : '贴合本章细纲与设定修正，删掉不推动剧情的描写。',
       });
     }
   }
@@ -66,8 +66,8 @@ export function normalizeReviewReport(
     detailRichnessScore,
     consistencyScore,
     verdict,
-    issues: parsedIssues.length > 0 ? parsedIssues : fallback.issues,
-    modeUsed: 'llm',
+    // AI 说没毛病就是空数组，不把本地机械规则挑的毛病冒充成 AI 主编意见
+    issues: parsedIssues,
     reviewedAt: new Date().toISOString(),
   };
 }

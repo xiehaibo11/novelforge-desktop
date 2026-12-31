@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PROJECT, DEFAULT_SETTINGS } from '../../src/shared/constants';
 import type { DramaEpisode } from '../../src/shared/types';
-import { generateDramaStoryboard } from '../../src/main/services/dramaStoryboardService';
+import { buildLocalDramaEpisode } from '../../src/main/services/videoDrama/storyboardLocal';
 import type { VideoDramaContext } from '../../src/main/services/videoDrama/context';
 import { runOneClickWorkflow } from '../../src/main/services/videoDrama/oneClick';
 import { StorageService } from '../../src/main/services/storageService';
@@ -24,18 +24,17 @@ afterEach(async () => {
 const SCRIPT =
   '废丹房炉火滚烫，赵明轩一脚踢翻药瓶冷笑道：“陈渊，下品杂灵根也配用聚气丹？”陈渊慢条斯理捡起药瓶，眸光微冷，识海中逆天悟性面板瞬间亮起。三息之后，废丹化作极品灵液，全场长老倒吸凉气！';
 
+// 这里只要一份分镜骨架当测试素材：直接用本地骨架，不经大模型
 async function buildEpisode(): Promise<DramaEpisode> {
-  return generateDramaStoryboard(
+  return buildLocalDramaEpisode(
     {
       customTitle: '一键测试集',
       customScript: SCRIPT,
       shotCount: 2,
       aspectRatio: '9:16',
       visualStyle: 'guofeng-anime',
-      useLlm: false,
     },
     { project: DEFAULT_PROJECT, characters: [] },
-    async () => ({ ...DEFAULT_SETTINGS.llm, apiKey: '' }),
   );
 }
 
@@ -80,7 +79,6 @@ describe('一键出片流水线（E7 / E11）', () => {
         aspectRatio: '9:16',
         visualStyle: 'guofeng-anime',
         engine: 'comfyui',
-        useLlm: false,
         enableTts: false,
         enableSubtitleBurn: false,
       }),
@@ -107,7 +105,6 @@ describe('一键出片流水线（E7 / E11）', () => {
       aspectRatio: '9:16',
       visualStyle: 'guofeng-anime',
       engine: 'comfyui',
-      useLlm: false,
       enableTts: false,
       enableSubtitleBurn: false,
     });
@@ -131,7 +128,6 @@ describe('一键出片流水线（E7 / E11）', () => {
       aspectRatio: '9:16',
       visualStyle: 'guofeng-anime',
       engine: 'comfyui',
-      useLlm: false,
       enableTts: false,
       enableSubtitleBurn: false,
     });

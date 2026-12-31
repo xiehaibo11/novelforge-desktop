@@ -148,11 +148,10 @@ export function mergeLlmExtractedLedger(
       updatedAt: new Date().toISOString(),
     },
     chapterSummary,
-    // 大模型说没有新人物就是没有，不拿本地规则认出来的半截词顶上
-    newCharacters: Array.isArray(raw.newCharacters) ? newCharacters : fallback.newCharacters,
+    // 新人物只认 AI 明确给出来的列表，绝不回退本地规则（本地正则会把「闻言」一类词当人名建卡）
+    newCharacters,
     characterStateUpdates,
     resolvedForeshadowIds,
     newForeshadows,
-    modeUsed: 'llm',
   };
 }

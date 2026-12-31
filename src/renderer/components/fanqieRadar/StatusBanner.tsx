@@ -1,9 +1,14 @@
 import type { ReactElement } from 'react';
 import type { FanqieBatchResponse, FanqieBook, FanqieFetchResponse, FanqieTrendStat } from '@shared/types';
-import { AlertTriangle, Clock, Database, Download, Layers, Loader2, Sparkles, Tag, Wifi, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, Clock, Database, Download, Layers, Tag, Wifi, WifiOff, X } from 'lucide-react';
+import { Badge, type BadgeTone } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
+import { ToggleChip } from '../ui/ToggleChip';
+import { BatchDeconstructButtons } from './BatchDeconstructButtons';
+import { MarketInsightsPanel } from './MarketInsightsPanel';
 import { formatFetchTime } from './formatters';
 import type { MarketInsightSummary, RadarMode, SetState } from './types';
-import { BatchDeconstructButtons } from './BatchDeconstructButtons';
 
 export interface StatusBannerProps {
   readonly radarMode: RadarMode;
@@ -32,6 +37,27 @@ export interface StatusBannerProps {
   readonly cachedBatchResponse: FanqieBatchResponse | null;
 }
 
+/** 数据来源徽章：实时接口、内存缓存、离线快照 */
+const SOURCE_BADGE: Record<FanqieFetchResponse['source'], { readonly tone: BadgeTone; readonly label: string }> = {
+  'live-api': { tone: 'success', label: '实时接口' },
+  cached: { tone: 'cyber', label: '内存缓存' },
+  'offline-snapshot': { tone: 'warning', label: '离线热榜快照' },
+};
+
+const SOURCE_ICON = {
+  'live-api': Wifi,
+  cached: Database,
+  'offline-snapshot': WifiOff,
+} as const;
+
+/** 单接口状态的颜色；失败或其他状态为危险色 */
+function reportTone(status: string): BadgeTone {
+  if (status === 'live-api') return 'success';
+  if (status === 'cached') return 'cyber';
+  if (status === 'offline-snapshot') return 'warning';
+  return 'danger';
+}
+
 export function StatusBanner({
   radarMode,
   trendFilter,
@@ -58,51 +84,32 @@ export function StatusBanner({
   cachedResponse,
   cachedBatchResponse,
 }: StatusBannerProps): ReactElement {
+  const SourceIcon = cachedResponse ? SOURCE_ICON[cachedResponse.source] : null;
+  const sourceBadge = cachedResponse ? SOURCE_BADGE[cachedResponse.source] : null;
   return (
     <div className="bg-surface/90 border border-border rounded-xl px-4 py-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
           {radarMode === 'batch' && cachedBatchResponse ? (
             <>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+              <Badge tone="success" size="md" pill className="px-2.5 py-1 font-medium">
                 <Layers className="w-3.5 h-3.5" />
                 已聚合 {cachedBatchResponse.sourceReports.length} 个公开接口
-              </span>
+              </Badge>
               <span className="font-mono tabular-nums text-slate-300">
                 去重后 {cachedBatchResponse.uniqueCount} 本（原始 {cachedBatchResponse.rawTotalCount} 条 · 耗时 {cachedBatchResponse.durationMs}ms）
               </span>
-              <button
-                type="button"
-                onClick={() => setShowBatchDiagnostics((prev) => !prev)}
-                className="text-cyber hover:underline text-[11px]"
-              >
+              <Button variant="link" size="xs" className="text-cyber hover:underline text-[11px]" onClick={() => setShowBatchDiagnostics((prev) => !prev)}>
                 {showBatchDiagnostics ? '收起接口状态明细' : '查看接口状态明细'}
-              </button>
+              </Button>
             </>
-          ) : cachedResponse ? (
+          ) : cachedResponse && SourceIcon && sourceBadge ? (
             <>
-              {cachedResponse.source === 'live-api' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                  <Wifi className="w-3.5 h-3.5" />
-                  实时接口
-                </span>
-              )}
-              {cachedResponse.source === 'cached' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
-                  <Database className="w-3.5 h-3.5" />
-                  内存缓存
-                </span>
-              )}
-              {cachedResponse.source === 'offline-snapshot' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
-                  <WifiOff className="w-3.5 h-3.5" />
-                  离线热榜快照
-                </span>
-              )}
-              <span
-                className="font-mono text-slate-400 truncate max-w-[460px]"
-                title={cachedResponse.apiEndpoint}
-              >
+              <Badge tone={sourceBadge.tone} size="md" pill className="px-2.5 py-1 font-medium">
+                <SourceIcon className="w-3.5 h-3.5" />
+                {sourceBadge.label}
+              </Badge>
+              <span className="font-mono text-slate-400 truncate max-w-[460px]" title={cachedResponse.apiEndpoint}>
                 {cachedResponse.apiEndpoint}
               </span>
             </>
@@ -112,11 +119,7 @@ export function StatusBanner({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-400 mr-1">
             <Clock className="w-3.5 h-3.5 text-slate-500" />
-            {formatFetchTime(
-              radarMode === 'batch'
-                ? cachedBatchResponse?.fetchedAt ?? ''
-                : cachedResponse?.fetchedAt ?? '',
-            )}
+            {formatFetchTime(radarMode === 'batch' ? cachedBatchResponse?.fetchedAt ?? '' : cachedResponse?.fetchedAt ?? '')}
             <span className="text-slate-200 ml-1">显示 {visibleBooks.length} 本</span>
           </span>
 
@@ -132,20 +135,17 @@ export function StatusBanner({
           />
 
           {(['json', 'csv', 'md'] as const).map((fmt) => (
-            <button
+            <Button
               key={fmt}
-              type="button"
+              variant="secondary"
+              size="xs"
               onClick={() => void handleExportBooks(fmt)}
               disabled={exportingFormat !== null || visibleBooks.length === 0}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono uppercase bg-panel hover:bg-canvas text-slate-300 border border-border transition-colors disabled:opacity-50"
+              className="font-mono uppercase"
             >
-              {exportingFormat === fmt ? (
-                <Loader2 className="w-3 h-3 animate-spin text-cyber" />
-              ) : (
-                <Download className="w-3 h-3 text-cyber" />
-              )}
+              {exportingFormat === fmt ? <Spinner className="w-3 h-3 text-cyber" /> : <Download className="w-3 h-3 text-cyber" />}
               {fmt}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -153,26 +153,12 @@ export function StatusBanner({
       {/* Batch Per-Endpoint Diagnostic Chips */}
       {radarMode === 'batch' && cachedBatchResponse && showBatchDiagnostics && (
         <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border/60">
-          {cachedBatchResponse.sourceReports.map((rep) => {
-            const badgeClass =
-              rep.status === 'live-api'
-                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                : rep.status === 'cached'
-                  ? 'bg-sky-500/10 text-sky-300 border-sky-500/30'
-                  : rep.status === 'offline-snapshot'
-                    ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                    : 'bg-rose-500/10 text-rose-300 border-rose-500/30';
-            return (
-              <span
-                key={rep.id}
-                title={rep.error || rep.endpoint}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] border font-mono tabular-nums ${badgeClass}`}
-              >
-                <span className="font-sans">{rep.label}</span>
-                <span>{rep.count}本</span>
-              </span>
-            );
-          })}
+          {cachedBatchResponse.sourceReports.map((rep) => (
+            <Badge key={rep.id} tone={reportTone(rep.status)} size="sm" title={rep.error || rep.endpoint} className="font-mono tabular-nums">
+              <span className="font-sans">{rep.label}</span>
+              <span>{rep.count}本</span>
+            </Badge>
+          ))}
         </div>
       )}
 
@@ -186,99 +172,43 @@ export function StatusBanner({
           {activeCategoryStats.slice(0, 8).map((stat) => {
             const selected = trendFilter === stat.name;
             return (
-              <button
+              <ToggleChip
                 key={`cat-${stat.name}`}
-                type="button"
+                size="sm"
+                tone="accent"
+                selected={selected}
                 onClick={() => setTrendFilter(selected ? '' : stat.name)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border transition-colors ${
-                  selected
-                    ? 'bg-accent text-white border-accent'
-                    : 'bg-panel text-slate-300 border-border hover:border-slate-500'
-                }`}
               >
                 <span>{stat.name}</span>
                 <span className="font-mono tabular-nums opacity-75">{stat.count}</span>
-              </button>
+              </ToggleChip>
             );
           })}
           {trendFilter && (
-            <button
-              type="button"
-              onClick={() => setTrendFilter('')}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30"
-            >
+            <Button variant="danger" size="xs" onClick={() => setTrendFilter('')}>
               <X className="w-3 h-3" />
               清除趋势筛选
-            </button>
+            </Button>
           )}
         </div>
       )}
 
       {(radarMode === 'batch' ? cachedBatchResponse?.warning : cachedResponse?.warning) && (
-        <div className="flex items-start gap-2 pt-2 border-t border-border/60 text-xs text-amber-300/90">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
-          <span>
-            {radarMode === 'batch' ? cachedBatchResponse?.warning : cachedResponse?.warning}
-          </span>
+        <div className="flex items-start gap-2 pt-2 border-t border-border/60 text-xs text-warning">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{radarMode === 'batch' ? cachedBatchResponse?.warning : cachedResponse?.warning}</span>
         </div>
       )}
 
       {/* Market Trend Insights & Title Formula Panel */}
       {marketInsights && (
-        <div className="pt-2.5 border-t border-border/60 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowInsights((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 font-semibold text-cyber hover:underline"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                {showInsights ? '收起爆款选品洞察' : '展开爆款选品洞察'}
-              </button>
-              <span className="font-mono tabular-nums text-slate-400">
-                均分 <strong className="text-amber-300">{marketInsights.avgScore}</strong> · ≥9.3 高分{' '}
-                <strong className="text-emerald-300">{marketInsights.highScoreCount}</strong> 本 · 连载占比{' '}
-                <strong className="text-slate-200">{marketInsights.ongoingPct}%</strong>
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void handleLaunchProjectFromTrend()}
-              disabled={creatingFromTrend}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50"
-            >
-              {creatingFromTrend ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Sparkles className="w-3 h-3" />
-              )}
-              拆解榜首对标书去融书
-            </button>
-          </div>
-
-          {showInsights && marketInsights.topPatterns.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-2">
-              {marketInsights.topPatterns.map((pat) => (
-                <div
-                  key={pat.label}
-                  className="p-2.5 rounded-lg bg-panel/75 border border-border/80 space-y-1 text-[11px]"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-semibold text-slate-200 truncate">{pat.label}</span>
-                    <span className="font-mono tabular-nums text-accent font-bold shrink-0">
-                      {pat.count}本
-                    </span>
-                  </div>
-                  <p className="text-slate-400 truncate" title={pat.sampleTitle}>
-                    例：{pat.sampleTitle}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <MarketInsightsPanel
+          marketInsights={marketInsights}
+          showInsights={showInsights}
+          setShowInsights={setShowInsights}
+          creatingFromTrend={creatingFromTrend}
+          handleLaunchProjectFromTrend={handleLaunchProjectFromTrend}
+        />
       )}
     </div>
   );

@@ -14,13 +14,6 @@ export const SUMMARY_LAZY_PATTERNS: ReadonlyArray<{ readonly label: string; read
   { label: '脸谱化群演概括', re: /(?:众人(?:纷纷|顿时)?(?:议论纷纷|震惊不已|惊呼出声|交头接耳))/g },
 ];
 
-export const SENSORY_DETAIL_MARKERS = [
-  '发烫', '冰凉', '焦糊', '铁锈', '血腥', '药渣', '尘土', '木屑', '裂纹', '嘎吱',
-  '脆响', '闷响', '啪', '咔嚓', '叮当', '汗珠', '指节', '袖口', '衣角', '鞋底',
-  '石板', '茶盏', '炉火', '青烟', '油灯', '烛火', '冷风', '雨点', '牙关', '呼吸',
-  '掌心', '虎口', '喉咙', '剑锋', '刀背', '墨迹', '封泥', '瓷片', '泥点',
-];
-
 export function buildLocalChapterReview(
   req: ChapterReviewRequest,
 ): ChapterReviewReport {
@@ -45,7 +38,6 @@ export function buildLocalChapterReview(
           fixSuggestion: '点击「AI 拆场锁定细节」确认 4 幕剧本后，点击「四幕写满 4000 字」生成正文。',
         },
       ],
-      modeUsed: 'local',
       reviewedAt,
     };
   }
@@ -119,7 +111,7 @@ export function buildLocalChapterReview(
     });
   }
 
-  // 3. 概括偷懒与五感细节密度检查
+  // 3. 概括偷懒检查（不再按感官词多少扣分：那条规则逼出了满篇堆修饰词的稿子）
   const lazyHits: string[] = [];
   for (const item of SUMMARY_LAZY_PATTERNS) {
     const matches = content.match(item.re);
@@ -134,25 +126,7 @@ export function buildLocalChapterReview(
       severity: lazyHits.length >= 2 ? 'high' : 'medium',
       excerpt: lazyHits.slice(0, 2).join('；'),
       problem: '存在宏观概括式偷懒句，把本应好看的动作交锋或人群反应一笔带过了。',
-      fixSuggestion: '把概括句拆成 3–5 句具体动作链、器物声响和带潜台词的人物对话（Show, Don’t Tell）。',
-    });
-  }
-
-  let sensoryHits = 0;
-  for (const marker of SENSORY_DETAIL_MARKERS) {
-    if (content.includes(marker)) {
-      sensoryHits += 1;
-    }
-  }
-  const sensoryPerK = (sensoryHits / Math.max(1, wordCount)) * 1000;
-  if (wordCount >= 800 && sensoryHits < 4 && sensoryPerK < 2.2) {
-    detailScore -= 20;
-    issues.push({
-      category: 'detail',
-      severity: 'medium',
-      excerpt: `具象感官/器物细节偏少（全文仅命中 ${sensoryHits} 类具象感官词）`,
-      problem: '场景描写偏抽象悬浮，缺少声音、温度、气味、器物质感等镜头锚点，画面代入感偏弱。',
-      fixSuggestion: '在每一幕开场与冲突爆点补足 2–3 个具体物件特写与身体体感描写。',
+      fixSuggestion: '把概括句拆成 3–5 句具体动作和带潜台词的人物对话，写出谁做了什么、说了什么。',
     });
   }
 
@@ -209,7 +183,6 @@ export function buildLocalChapterReview(
     consistencyScore: finalConsist,
     verdict,
     issues,
-    modeUsed: 'local',
     reviewedAt,
   };
 }

@@ -33,6 +33,8 @@ export interface ProjectSummary {
   targetPlatform: TargetPlatform;
   chapterCount: number;
   totalWordCount: number;
+  /** 由哪份融书蓝图开的书 */
+  sourceBlueprintId?: string;
   updatedAt: string;
 }
 

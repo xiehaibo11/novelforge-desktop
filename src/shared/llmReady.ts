@@ -35,3 +35,10 @@ export function isLlmConfigured(config: LlmConfig): boolean {
   }
   return config.apiKey.trim().length > 0;
 }
+
+/** 出内容的功能都由 AI 来做：没接上就直接报错，不拿本地模板顶替 */
+export function requireLlm(config: LlmConfig): void {
+  if (!isLlmConfigured(config)) {
+    throw new Error('还没接入 AI，请先到「主题与接口设置」里连接大模型');
+  }
+}

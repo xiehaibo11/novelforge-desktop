@@ -16,8 +16,12 @@ import type { SecretCipher } from './types';
 
 export { normalizeComfyUiConfig, normalizePublishConfig } from './connectorSettingsNormalizers';
 
-function normalizeLlmSettings(rawLlm: Record<string, unknown>, defaults: LlmConfig, cipher?: SecretCipher): LlmConfig {
-  const resolvedApiKey = decryptSecretField(rawLlm.apiKey, rawLlm.apiKeyEncrypted, defaults.apiKey, cipher);
+async function normalizeLlmSettings(
+  rawLlm: Record<string, unknown>,
+  defaults: LlmConfig,
+  cipher?: SecretCipher,
+): Promise<LlmConfig> {
+  const resolvedApiKey = await decryptSecretField(rawLlm.apiKey, rawLlm.apiKeyEncrypted, defaults.apiKey, cipher);
   const providerPreset =
     rawLlm.providerPreset === 'openai-oauth' ||
     rawLlm.providerPreset === 'claude-code' ||
@@ -106,17 +110,17 @@ function normalizeAppearance(rawApp: Record<string, unknown>, defaults?: Appeara
   return { theme, accent };
 }
 
-export function normalizeSettings(raw: unknown, cipher?: SecretCipher): AppSettings {
+export async function normalizeSettings(raw: unknown, cipher?: SecretCipher): Promise<AppSettings> {
   const defaults = cloneDefaultSettings();
   if (!isRecord(raw)) {
     return defaults;
   }
   return {
-    llm: normalizeLlmSettings(isRecord(raw.llm) ? raw.llm : {}, defaults.llm, cipher),
+    llm: await normalizeLlmSettings(isRecord(raw.llm) ? raw.llm : {}, defaults.llm, cipher),
     fanqie: normalizeFanqieSettings(isRecord(raw.fanqie) ? raw.fanqie : {}, defaults.fanqie),
     appearance: normalizeAppearance(isRecord(raw.appearance) ? raw.appearance : {}, defaults.appearance),
-    publishing: normalizePublishConfig(raw.publishing, cipher),
-    comfyui: normalizeComfyUiConfig(raw.comfyui, cipher),
+    publishing: await normalizePublishConfig(raw.publishing, cipher),
+    comfyui: await normalizeComfyUiConfig(raw.comfyui, cipher),
     skills: normalizeSkillSettings(raw.skills),
   };
 }

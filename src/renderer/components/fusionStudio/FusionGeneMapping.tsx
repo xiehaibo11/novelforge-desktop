@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import type { FusionSelectionState } from './useFusionSelection';
 import type { DeconstructedBook } from '@shared/types';
+import { cn } from '../ui/cn';
+import { inputVariants } from '../ui/Input';
 
 export interface FusionGeneMappingProps {
   readonly deconstructedBooks: DeconstructedBook[];
@@ -34,7 +36,7 @@ export function FusionGeneMapping({ deconstructedBooks, selection }: FusionGeneM
                       [slot.key]: e.target.value || undefined,
                     }))
                   }
-                  className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surface border border-border text-xs text-slate-200 focus:outline-none focus:border-cyber/60"
+                  className={cn(inputVariants({ size: 'xs' }), 'flex-1 min-w-0 px-2 bg-surface text-xs')}
                 >
                   <option value="">自动均衡轮转</option>
                   {selectedPool.map((b) => (

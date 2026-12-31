@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { UserCheck } from 'lucide-react';
 import type { FusionBlueprint } from '@shared/types';
+import { Badge } from '../ui/Badge';
 
 export interface LaunchNovelAutoStartSectionProps {
   readonly blueprint: FusionBlueprint;
@@ -14,24 +15,16 @@ export interface LaunchNovelAutoStartSectionProps {
 export function LaunchNovelAutoStartSection({ blueprint, targetChapterWords, autoStartWrite, setAutoStartWrite, initialStartChapterNo, forceChapterOne }: LaunchNovelAutoStartSectionProps): ReactElement {
   return (
     <div className="p-3.5 rounded-xl bg-panel/70 border border-border space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300">
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         <span className="font-semibold text-slate-200 mr-1">将自动同步写入：</span>
-        <span className="px-2 py-0.5 rounded-md bg-surface border border-border">
-          书名 + 世界观梗概
-        </span>
-        <span className="px-2 py-0.5 rounded-md bg-surface border border-border">
-          核心金手指
-        </span>
-        <span className="px-2 py-0.5 rounded-md bg-surface border border-border inline-flex items-center gap-1">
-          <UserCheck className="w-3 h-3 text-emerald-400" />
+        <Badge size="sm" className="font-normal">书名 + 世界观梗概</Badge>
+        <Badge size="sm" className="font-normal">核心金手指</Badge>
+        <Badge size="sm" className="font-normal">
+          <UserCheck className="w-3 h-3 text-success" />
           主角 / 对手角色卡
-        </span>
-        <span className="px-2 py-0.5 rounded-md bg-surface border border-border">
-          初始待回收伏笔
-        </span>
-        <span className="px-2 py-0.5 rounded-md bg-surface border border-border">
-          {blueprint.goldenThreeChapters.length} 章四拍细纲
-        </span>
+        </Badge>
+        <Badge size="sm" className="font-normal">初始待回收伏笔</Badge>
+        <Badge size="sm" className="font-normal">{blueprint.goldenThreeChapters.length} 章四拍细纲</Badge>
       </div>
 
       {forceChapterOne ? (
@@ -44,22 +37,22 @@ export function LaunchNovelAutoStartSection({ blueprint, targetChapterWords, aut
           </p>
         </div>
       ) : (
-      <label className="flex items-start gap-2.5 cursor-pointer pt-1 border-t border-border/70">
-        <input
-          type="checkbox"
-          checked={autoStartWrite}
-          onChange={(e) => setAutoStartWrite(e.target.checked)}
-          className="mt-0.5 w-4 h-4 rounded border-border accent-orange-500"
-        />
-        <div className="text-xs">
-          <span className="font-semibold text-slate-100">
-            进入写作工坊后，立即自动启动「四幕引擎」写满第 {initialStartChapterNo} 章（{targetChapterWords} 字）
-          </span>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            不勾选则先进入写作工坊查看/微调角色卡与细纲，准备好后随时点「四幕写满 4000 字」按钮开始。
-          </p>
-        </div>
-      </label>
+        <label className="flex items-start gap-2.5 cursor-pointer pt-1 border-t border-border/70">
+          <input
+            type="checkbox"
+            checked={autoStartWrite}
+            onChange={(e) => setAutoStartWrite(e.target.checked)}
+            className="mt-0.5 w-4 h-4 rounded border-border accent-accent"
+          />
+          <div className="text-xs">
+            <span className="font-semibold text-slate-100">
+              进入写作工坊后，立即自动启动「四幕引擎」写满第 {initialStartChapterNo} 章（{targetChapterWords} 字）
+            </span>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              不勾选则先进入写作工坊查看/微调角色卡与细纲，准备好后随时点「四幕写满 4000 字」按钮开始。
+            </p>
+          </div>
+        </label>
       )}
     </div>
   );

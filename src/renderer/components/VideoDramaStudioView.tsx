@@ -24,7 +24,6 @@ export interface VideoDramaStudioViewProps {
   chapters: ChapterItem[];
   episodes: DramaEpisode[];
   settings: AppSettings;
-  hasLlmConfigured: boolean;
   resetVersion?: number;
   initialChapterId?: string | null;
   onInitialChapterConsumed?: () => void;
@@ -59,8 +58,6 @@ export function VideoDramaStudioView(props: VideoDramaStudioViewProps): ReactEle
     setVisualStyle,
     renderEngine,
     setRenderEngine,
-    useLlmStoryboard,
-    setUseLlmStoryboard,
     enableTts,
     setEnableTts,
     enableSubtitleBurn,
@@ -98,7 +95,7 @@ export function VideoDramaStudioView(props: VideoDramaStudioViewProps): ReactEle
     handleExportComfyWorkflowJson,
     handleDeleteEpisode,
   } = useVideoDramaStudio(props);
-  const { episodes, chapters, hasLlmConfigured } = props;
+  const { episodes, chapters } = props;
 
   return (
     <div className="p-6 max-w-[1540px] mx-auto space-y-5">
@@ -141,9 +138,6 @@ export function VideoDramaStudioView(props: VideoDramaStudioViewProps): ReactEle
               setVisualStyle={setVisualStyle}
               shotCount={shotCount}
               setShotCount={setShotCount}
-              useLlmStoryboard={useLlmStoryboard}
-              setUseLlmStoryboard={setUseLlmStoryboard}
-              hasLlmConfigured={hasLlmConfigured}
               enableTts={enableTts}
               setEnableTts={setEnableTts}
               enableSubtitleBurn={enableSubtitleBurn}

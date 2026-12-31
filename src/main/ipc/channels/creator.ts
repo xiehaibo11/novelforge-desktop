@@ -11,18 +11,14 @@ import { parseOpenCreatorPortalRequest } from '../validators/creator';
 import { parseReaderBounds } from '../validators/reader';
 
 export function registerCreatorChannels(deps: IpcHandlerDeps): void {
-  const { creatorPortal, getMainWindow } = deps;
+  const { creatorPortal } = deps;
   registerChannel<string>(IPC_CHANNELS.CREATOR_PORTAL_OPEN, async (_event, rawReq) => {
     const req = parseOpenCreatorPortalRequest(rawReq);
     if (!req) {
       return validationError('创作者后台参数无效');
     }
-    const win = getMainWindow();
-    if (!win || win.isDestroyed()) {
-      return validationError('主窗口尚未就绪，无法打开创作者后台');
-    }
     return toSafeResult(
-      () => creatorPortal.open(win, req.platform, req.bounds, req.url),
+      () => creatorPortal.open(req.platform, req.bounds, req.url),
       'CREATOR_PORTAL_OPEN_ERROR',
     );
   });
@@ -32,11 +28,7 @@ export function registerCreatorChannels(deps: IpcHandlerDeps): void {
     if (!bounds) {
       return validationError('创作者后台视图尺寸无效');
     }
-    const win = getMainWindow();
-    if (!win || win.isDestroyed()) {
-      return { ok: true, data: undefined };
-    }
-    return toSafeResult(() => creatorPortal.resize(win, bounds), 'CREATOR_PORTAL_RESIZE_ERROR');
+    return toSafeResult(() => creatorPortal.resize(bounds), 'CREATOR_PORTAL_RESIZE_ERROR');
   });
 
   registerChannel<void>(IPC_CHANNELS.CREATOR_PORTAL_RELOAD, async () =>

@@ -5,7 +5,7 @@ import type { WriterStudioShared, ChapterListActions, QualityActions } from './w
 
 export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListActions): QualityActions {
   const {
-    api, project, characters, foreshadows, onNotify, isMountedRef, projectIdRef, useLlm,
+    api, project, characters, foreshadows, onNotify, isMountedRef, projectIdRef,
     targetChapterWords, setDraftStatus, setDraftSceneBeats, setDraftContent, premiseDraft, setPlanningBeats, setReviewingChapter, setRevisingChapter,
     reviewReport, setReviewReport, ledgerDraft, chaptersRef, activeChapterIdRef, buildUpdatedActiveChapter, persistChapterList,
   } = ctx;
@@ -33,7 +33,6 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           originChapters.filter((c) => c.chapterNo < current.chapterNo),
           { project, characters, storyLedger: ledgerDraft },
         ),
-        useLlm,
       });
       if (!isMountedRef.current) return;
       if (res.ok) {
@@ -50,12 +49,9 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
         };
         await persistChapterList(
           projectIdRef.current === originProjectId ? replaceWith(updatedChapter) : replaceWith(updatedChapter)(originChapters),
-          `已锁定本章 ${beats.length} 幕分场剧本（首幕场景：${beats[0]?.location || '已锚定'} · ${res.data.modeUsed === 'llm' ? 'LLM' : '本地'}）`,
+          `已锁定本章 ${beats.length} 幕分场剧本（首幕场景：${beats[0]?.location || '已锚定'}）`,
           originProjectId,
         );
-        if (res.data.warning) {
-          onNotify(res.data.warning, 'info');
-        }
       } else {
         onNotify(`拆解分场剧本失败：${res.error.message}`, 'error');
       }
@@ -92,7 +88,6 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
         storyLedger: ledgerDraft,
         targetWords: targetChapterWords,
-        useLlm,
       });
       if (!isMountedRef.current || projectIdRef.current !== originProjectId) return;
       if (res.ok) {
@@ -138,7 +133,6 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
         storyLedger: ledgerDraft,
         issues: [...reviewReport.issues],
         targetWords: targetChapterWords,
-        useLlm,
       });
       if (!isMountedRef.current) return;
       if (res.ok) {

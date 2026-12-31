@@ -3,6 +3,8 @@ import { APP_DISPLAY_NAME, APP_ENGLISH_NAME } from '@shared/constants';
 import type { WorkspaceState } from '@shared/types';
 import type { NavItem } from './navItems';
 import type { NavTab } from './appTypes';
+import { Badge } from '@renderer/components/ui/Badge';
+import { Button } from '@renderer/components/ui/Button';
 
 export interface SidebarNavProps {
   readonly workspace: WorkspaceState;
@@ -44,14 +46,16 @@ export function SidebarNav({
               {navItems.map((item) => {
                 const active = activeTab === item.id;
                 return (
-                  <button
+                  <Button
                     key={item.id}
-                    type="button"
+                    variant="ghost"
+                    size="md"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setActiveTab(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition-all border ${
+                    className={`w-full justify-between gap-2 px-3 py-2.5 rounded-xl text-left border ${
                       active
-                        ? 'bg-accent/15 text-orange-100 border-accent/40 shadow-sm'
-                        : 'bg-transparent text-slate-400 border-transparent hover:bg-panel/80 hover:text-slate-100'
+                        ? 'bg-accent/15 text-accent-ink border-accent/40 shadow-sm hover:bg-accent/15 hover:text-accent-ink'
+                        : 'border-transparent hover:bg-panel/80'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -63,17 +67,16 @@ export function SidebarNav({
                     </div>
 
                     {typeof item.badge === 'number' && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-semibold shrink-0 ${
-                          active
-                            ? 'bg-accent text-white'
-                            : 'bg-panel text-slate-300 border border-border'
+                      <Badge
+                        size="sm"
+                        className={`px-1.5 py-0.5 font-mono tabular-nums font-semibold ${
+                          active ? 'bg-accent text-white border-transparent' : 'bg-panel text-slate-300 border-border'
                         }`}
                       >
                         {item.badge}
-                      </span>
+                      </Badge>
                     )}
-                  </button>
+                  </Button>
                 );
               })}
             </nav>
@@ -100,9 +103,9 @@ export function SidebarNav({
               </span>
             </div>
             <div className="pt-2 border-t border-border/70 flex items-center gap-1.5 text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span className={`w-2 h-2 rounded-full shrink-0 ${hasLlmConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
               <span className="truncate">
-                {hasLlmConfigured ? '本地 + LLM 双引擎就绪' : '离线本地引擎全功能就绪'}
+                {hasLlmConfigured ? 'AI 已接入' : '还没接入 AI，写作功能用不了'}
               </span>
             </div>
           </div>

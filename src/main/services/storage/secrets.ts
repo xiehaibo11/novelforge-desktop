@@ -16,15 +16,15 @@ export interface SealedSettings {
   readonly blocked: boolean;
 }
 
-export function decryptSecretField(
+export async function decryptSecretField(
   plainVal: unknown,
   encryptedVal: unknown,
   fallback: string,
   cipher?: SecretCipher,
-): string {
-  if (typeof encryptedVal === 'string' && encryptedVal.length > 0 && cipher?.isAvailable()) {
+): Promise<string> {
+  if (typeof encryptedVal === 'string' && encryptedVal.length > 0 && cipher && (await cipher.isAvailable())) {
     try {
-      return cipher.decrypt(encryptedVal);
+      return await cipher.decrypt(encryptedVal);
     } catch {
       return '';
     }
@@ -42,12 +42,12 @@ function readSlot(raw: unknown, plainKey: string, encryptedKey: string): SecretS
   };
 }
 
-function canDecrypt(cipher: SecretCipher | undefined, encrypted: string): boolean {
-  if (!cipher?.isAvailable()) {
+async function canDecrypt(cipher: SecretCipher | undefined, encrypted: string): Promise<boolean> {
+  if (!cipher || !(await cipher.isAvailable())) {
     return false;
   }
   try {
-    cipher.decrypt(encrypted);
+    await cipher.decrypt(encrypted);
     return true;
   } catch {
     return false;
@@ -60,16 +60,20 @@ function canDecrypt(cipher: SecretCipher | undefined, encrypted: string): boolea
  * - 非空且可加密：写入密文。
  * - 非空但加密不可用：拒绝写入新密钥，沿用磁盘原值并标记 blocked。
  */
-function sealSecret(ctx: StorageContext, value: string, disk: SecretSlot): { slot: SecretSlot; blocked: boolean } {
+async function sealSecret(
+  ctx: StorageContext,
+  value: string,
+  disk: SecretSlot,
+): Promise<{ slot: SecretSlot; blocked: boolean }> {
   const trimmed = value.trim();
   const cipher = ctx.secretCipher;
   if (trimmed.length === 0) {
-    const keepCipher = disk.encrypted !== undefined && !canDecrypt(cipher, disk.encrypted);
+    const keepCipher = disk.encrypted !== undefined && !(await canDecrypt(cipher, disk.encrypted));
     return { slot: keepCipher ? { plain: '', encrypted: disk.encrypted } : { plain: '' }, blocked: false };
   }
-  if (cipher?.isAvailable()) {
+  if (cipher && (await cipher.isAvailable())) {
     try {
-      return { slot: { plain: '', encrypted: cipher.encrypt(trimmed) }, blocked: false };
+      return { slot: { plain: '', encrypted: await cipher.encrypt(trimmed) }, blocked: false };
     } catch {
       // 加密异常与不可用同样处理，走下方拦截分支
     }
@@ -77,15 +81,15 @@ function sealSecret(ctx: StorageContext, value: string, disk: SecretSlot): { slo
   return { slot: disk, blocked: true };
 }
 
-export function toPersistedSettings(ctx: StorageContext, settings: AppSettings, disk?: unknown): SealedSettings {
+export async function toPersistedSettings(ctx: StorageContext, settings: AppSettings, disk?: unknown): Promise<SealedSettings> {
   const raw = isRecord(disk) ? disk : {};
   const pub = settings.publishing ?? DEFAULT_PUBLISH_CONFIG;
   const comfy = settings.comfyui ?? DEFAULT_COMFYUI_CONFIG;
-  const llm = sealSecret(ctx, settings.llm.apiKey, readSlot(raw.llm, 'apiKey', 'apiKeyEncrypted'));
-  const webhook = sealSecret(ctx, pub.webhookToken, readSlot(raw.publishing, 'webhookToken', 'webhookTokenEncrypted'));
-  const wp = sealSecret(ctx, pub.wpAppPassword, readSlot(raw.publishing, 'wpAppPassword', 'wpAppPasswordEncrypted'));
-  const gh = sealSecret(ctx, pub.githubToken, readSlot(raw.publishing, 'githubToken', 'githubTokenEncrypted'));
-  const auth = sealSecret(ctx, comfy.authToken, readSlot(raw.comfyui, 'authToken', 'authTokenEncrypted'));
+  const llm = await sealSecret(ctx, settings.llm.apiKey, readSlot(raw.llm, 'apiKey', 'apiKeyEncrypted'));
+  const webhook = await sealSecret(ctx, pub.webhookToken, readSlot(raw.publishing, 'webhookToken', 'webhookTokenEncrypted'));
+  const wp = await sealSecret(ctx, pub.wpAppPassword, readSlot(raw.publishing, 'wpAppPassword', 'wpAppPasswordEncrypted'));
+  const gh = await sealSecret(ctx, pub.githubToken, readSlot(raw.publishing, 'githubToken', 'githubTokenEncrypted'));
+  const auth = await sealSecret(ctx, comfy.authToken, readSlot(raw.comfyui, 'authToken', 'authTokenEncrypted'));
 
   const persisted: PersistedAppSettings = {
     llm: {

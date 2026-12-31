@@ -11,7 +11,7 @@ export async function planBlankChapter(
   keepDraftOutline = true,
 ): Promise<ChapterItem | null> {
   const {
-    api, project, characters, foreshadows, premiseDraft, ledgerDraft, useLlm, hasLlmConfigured, onNotify, isMountedRef, projectIdRef,
+    api, project, characters, foreshadows, premiseDraft, ledgerDraft, onNotify, isMountedRef, projectIdRef,
     stopRequestedRef, chaptersRef, activeChapterIdRef, persistChapterList, setGeneratingMode, setGenWarning, setWriterProgress,
     setDraftTitle, setDraftHook, setDraftConflict, setDraftPayoff, setDraftMeme,
   } = ctx;
@@ -43,7 +43,6 @@ export async function planBlankChapter(
         foreshadows,
         storyLedger: ledgerDraft,
         ...(keepDraftOutline ? { draftOutline: chapter } : {}),
-        useLlm,
       }),
     );
     // 规划期间换了书：章节列表已经是另一本的，不能再落盘
@@ -53,12 +52,8 @@ export async function planBlankChapter(
       return null;
     }
     if (!res.ok) {
+      setGenWarning(`没写成：规划第 ${chapter.chapterNo} 章细纲失败（${res.error.message}）`);
       onNotify(`规划第 ${chapter.chapterNo} 章细纲失败：${res.error.message}。还没开写，再点一次写作按钮可重试`, 'error');
-      return null;
-    }
-    // 配置了大模型却只拿到本地模板：没有作者把关，不拿套路细纲去写整章
-    if (useLlm && hasLlmConfigured && res.data.modeUsed === 'local') {
-      onNotify(`${res.data.warning ?? ''}本地细纲比较套路，这次没有采用，也还没开写；再点一次写作按钮可重试`, 'error');
       return null;
     }
     // 套路细纲和金句先清空，否则会被当成作者写好的留下来，AI 规划的反而丢掉
@@ -76,7 +71,11 @@ export async function planBlankChapter(
     planned = saved;
     return saved;
   } catch (err: unknown) {
-    if (isMountedRef.current) onNotify(err instanceof Error ? err.message : '规划本章细纲异常', 'error');
+    if (isMountedRef.current) {
+      const reason = err instanceof Error ? err.message : '规划本章细纲异常';
+      setGenWarning(`没写成：${reason}`);
+      onNotify(reason, 'error');
+    }
     return null;
   } finally {
     if (!planned && isMountedRef.current) {

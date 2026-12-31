@@ -1,4 +1,4 @@
-import fs from 'node:fs/promises';
+import { getPlatform } from '../../platform';
 import type {
   AppSettings,
   ChapterItem,
@@ -71,7 +71,7 @@ export async function loadFusionHistory(ctx: StorageContext): Promise<FusionBlue
 
 /** 扫描 project-assets-*.json，为注册表里缺失的书补回条目（书名等元数据已丢失，仅保留章节等资产） */
 async function recoverProjectsFromAssets(ctx: StorageContext, known: readonly NovelProject[]): Promise<NovelProject[]> {
-  const names = await fs.readdir(ctx.dataDir).catch((): string[] => []);
+  const names = await getPlatform().fs.readDir(ctx.dataDir).catch((): string[] => []);
   const seenIds = new Set(known.map((p) => p.id));
   const recovered: NovelProject[] = [];
   for (const name of names) {
@@ -151,7 +151,7 @@ export async function loadOrSeedProjectAssets(ctx: StorageContext, project: Nove
 export async function readOrSeedSettings(ctx: StorageContext): Promise<AppSettings> {
   const existing = await readEnvelope<unknown>(ctx, 'settings.json');
   if (existing) {
-    const normalized = normalizeSettings(existing.data, ctx.secretCipher);
+    const normalized = await normalizeSettings(existing.data, ctx.secretCipher);
     // 若磁盘上仍为旧版明文密钥（LLM 或发布接口）且当前支持 safeStorage，自动平滑迁移加密落盘
     const rawData = isRecord(existing.data) ? existing.data : null;
     const rawLlm = rawData && isRecord(rawData.llm) ? rawData.llm : null;
@@ -162,12 +162,12 @@ export async function readOrSeedSettings(ctx: StorageContext): Promise<AppSettin
       (typeof rawPub?.webhookToken === 'string' && rawPub.webhookToken.trim().length > 0) ||
       (typeof rawPub?.wpAppPassword === 'string' && rawPub.wpAppPassword.trim().length > 0) ||
       (typeof rawPub?.githubToken === 'string' && rawPub.githubToken.trim().length > 0);
-    if ((hasPlainLlmSecret || hasPlainPubSecret) && ctx.secretCipher?.isAvailable()) {
-      await writeEnvelope(ctx, 'settings.json', toPersistedSettings(ctx, normalized).persisted);
+    if ((hasPlainLlmSecret || hasPlainPubSecret) && (await ctx.secretCipher?.isAvailable())) {
+      await writeEnvelope(ctx, 'settings.json', (await toPersistedSettings(ctx, normalized)).persisted);
     }
     return normalized;
   }
   const defaults = cloneDefaultSettings();
-  await writeEnvelope(ctx, 'settings.json', toPersistedSettings(ctx, defaults).persisted);
+  await writeEnvelope(ctx, 'settings.json', (await toPersistedSettings(ctx, defaults)).persisted);
   return defaults;
 }

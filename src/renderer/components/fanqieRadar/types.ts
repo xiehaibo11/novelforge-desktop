@@ -44,7 +44,6 @@ export interface RadarViewState {
   readonly keyword: string;
   readonly searchQuery: string;
   readonly trendFilter: string;
-  readonly useLlmDeconstruct: boolean;
   readonly batchChannels: FanqieChannel[];
   readonly batchRankTypes: FanqieRankType[];
   readonly batchCategoryIds: string[];
@@ -73,7 +72,6 @@ export interface RadarViewState {
   readonly setKeyword: SetState<string>;
   readonly setSearchQuery: SetState<string>;
   readonly setTrendFilter: SetState<string>;
-  readonly setUseLlmDeconstruct: SetState<boolean>;
   readonly setBatchChannels: SetState<FanqieChannel[]>;
   readonly setBatchRankTypes: SetState<FanqieRankType[]>;
   readonly setBatchCategoryIds: SetState<string[]>;

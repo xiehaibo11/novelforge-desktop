@@ -4,7 +4,7 @@ import type { ChapterItem, CharacterCard, ForeshadowItem } from '@shared/types';
 import { createEmptyStoryLedger } from '../../src/main/services/writer/storyLedger';
 import { fixConflicts } from '../../src/main/services/writer/factCheck';
 import { WriterService } from '../../src/main/services/writerService';
-import { createConfiguredLlm, SAMPLE_CHAPTER } from './fixtures';
+import { AI_PLAN_REPLY, createConfiguredLlm, SAMPLE_CHAPTER } from './fixtures';
 
 const FACT = '胡老抠伸出五根手指，那卷发霉的兽皮最后收了顾行舟五十块灵砂。';
 const written = (chapterNo: number, content: string): ChapterItem => ({ ...SAMPLE_CHAPTER, id: `c${chapterNo}`, chapterNo, title: `第${chapterNo}章：无关`, content, chapterSummary: `第${chapterNo}回的梗概` });
@@ -40,9 +40,9 @@ describe('写到后面还记得最早几章', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('规划细纲、拆分场、写正文都带上旧章原文、各章梗概和用得上的人物伏笔', async () => {
-    const prompts = stub((p) => (p.includes('只输出本段新增') ? '他把兽皮推回去，摊前的人都笑了。'.repeat(80) : '{}'));
+    const prompts = stub((p) => (p.includes('只输出本段新增') ? '他把兽皮推回去，摊前的人都笑了。'.repeat(80) : AI_PLAN_REPLY));
     const writer = new WriterService(async () => createConfiguredLlm());
-    const base = { project: DEFAULT_PROJECT, characters: CARDS, openForeshadows: FORESHADOWS, useLlm: true };
+    const base = { project: DEFAULT_PROJECT, characters: CARDS, openForeshadows: FORESHADOWS };
     await writer.generateNextChapterOutline({ ...base, nextChapterNo: 12, recentChapters: [], storyLedger: createEmptyStoryLedger(), draftOutline: CHAPTER }, BOOK);
     await writer.planChapterSceneBeats({ ...base, chapter: CHAPTER }, BOOK);
     await writer.generateChapterText({ ...base, mode: 'expand', chapter: CHAPTER, targetWords: 4000 }, undefined, BOOK);
@@ -75,7 +75,7 @@ describe('写到后面还记得最早几章', () => {
   it('大模型说没有新人物，就不拿本地规则认的词建卡', async () => {
     stub(() => JSON.stringify({ chapterSummary: '摘要', newCharacters: [] }));
     const extracted = await new WriterService(async () => createConfiguredLlm()).extractChapterLedger({
-      chapter: { ...CHAPTER, content: '“连她冷笑一声，上前一步。”' }, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], currentLedger: createEmptyStoryLedger(), useLlm: true,
+      chapter: { ...CHAPTER, content: '“连她冷笑一声，上前一步。”' }, project: DEFAULT_PROJECT, characters: [], openForeshadows: [], currentLedger: createEmptyStoryLedger(),
     });
     expect(extracted.newCharacters).toEqual([]);
   });

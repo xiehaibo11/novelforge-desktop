@@ -23,7 +23,7 @@ interface UseUseBatchDeconstructParams {
 }
 
 export function useBatchDeconstruct({ state, api, onBookDeconstructed, onNotify, onJumpToFusion, onJumpToFusionWithBooks, visibleBooks, deconstructedIdSet }: UseUseBatchDeconstructParams): BatchDeconstruct {
-  const { isMountedRef, useLlmDeconstruct, deconstructingIds, setBatchDeconstructing, selectedBookIds, setSelectedBookIds, setBatchProgress } = state;
+  const { isMountedRef, deconstructingIds, setBatchDeconstructing, selectedBookIds, setSelectedBookIds, setBatchProgress } = state;
 
   const selectedBookIdSet = useMemo(() => new Set(selectedBookIds), [selectedBookIds]);
 
@@ -78,6 +78,10 @@ export function useBatchDeconstruct({ state, api, onBookDeconstructed, onNotify,
     setBatchDeconstructing(true);
     setBatchProgress({ done: 0, total: candidates.length });
     const addedIds: string[] = [];
+    const succeededBookIds = new Set<string>();
+    // 拆书全由 AI 来做，第一本失败就立刻停下，避免 AI 出故障时连续干等十本超时；再点一次会自动从没拆的继续
+    let failedTitle = '';
+    let failReason = '';
     try {
       for (let i = 0; i < candidates.length; i += 1) {
         const book = candidates[i];
@@ -94,20 +98,30 @@ export function useBatchDeconstruct({ state, api, onBookDeconstructed, onNotify,
             abstract: book.abstract,
             sampleText: book.sampleText,
           },
-          useLlm: useLlmDeconstruct,
         });
-        if (res.ok && isMountedRef.current) {
-          onBookDeconstructed(res.data);
-          addedIds.push(res.data.id);
+        if (!res.ok) {
+          failedTitle = book.title.replace(/^《|》$/g, '');
+          failReason = res.error.message;
+          break;
         }
         if (isMountedRef.current) {
-          setBatchProgress({ done: i + 1, total: candidates.length });
+          onBookDeconstructed(res.data);
+          addedIds.push(res.data.id);
+          succeededBookIds.add(book.bookId);
+          setBatchProgress({ done: addedIds.length, total: candidates.length });
         }
       }
-      if (isMountedRef.current && addedIds.length > 0) {
-        if (hasCustomSelection) {
-          setSelectedBookIds([]);
-        }
+      if (isMountedRef.current && hasCustomSelection && succeededBookIds.size > 0) {
+        setSelectedBookIds((prev) => prev.filter((id) => !succeededBookIds.has(id)));
+      }
+      if (isMountedRef.current && failReason) {
+        onNotify(
+          addedIds.length > 0
+            ? `已拆成 ${addedIds.length} 本，到《${failedTitle}》时停下：${failReason}（再点一次可从没拆的继续）`
+            : `拆书失败（《${failedTitle}》）：${failReason}`,
+          'error',
+        );
+      } else if (isMountedRef.current && addedIds.length > 0) {
         onNotify(
           `已批量拆书入库 ${addedIds.length} 本作品`,
           'success',

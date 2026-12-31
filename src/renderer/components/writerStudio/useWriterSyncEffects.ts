@@ -6,9 +6,9 @@ import type { WriterStudioShared } from './writerStudioTypes';
 
 export function useWriterSyncEffects(ctx: WriterStudioShared): void {
   const {
-    api, project, storyLedger, fusionHistory, hasLlmConfigured, resetVersion, preferredTargetWords, onGeneratingStateChange,
-    isMountedRef, generatingChapterIdRef, userToggledLlmRef, projectIdRef, latestBpHeadRef, prevSyncedChapterRef, lastSentDraftRef, setShowAddCharForm, setShowAddFsForm,
-    setUseLlm, setDirection, setCustomContinuePrompt, setTargetChapterWords, selectedImportBpId, setSelectedImportBpId, setShowLaunchModal, writerProgress,
+    api, project, storyLedger, fusionHistory, resetVersion, preferredTargetWords, onGeneratingStateChange,
+    isMountedRef, generatingChapterIdRef, projectIdRef, latestBpHeadRef, prevSyncedChapterRef, lastSentDraftRef, setShowAddCharForm, setShowAddFsForm,
+    setDirection, setCustomContinuePrompt, setTargetChapterWords, selectedImportBpId, setSelectedImportBpId, setShowLaunchModal, writerProgress,
     setWriterProgress, chapters, activeChapter, setDraftChapterId, setDraftTitle, setDraftStatus, setDraftHook, setDraftConflict, setDraftPayoff, setDraftMeme,
     setDraftSceneBeats, setDraftContent, setPremiseDraft, setReviewReport, setSavingLedger, setLedgerDraft, ledgerSaveTimerRef, setEditingCharId,
     setEditingCharName, setNewCharName, setNewCharArchetype, setNewCharCatchphrase, setNewFsTitle, setNewFsDetail, generatingMode, setGenElapsedSec,
@@ -86,12 +86,6 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
     }
     setLedgerDraft(storyLedger);
   }, [storyLedger]);
-
-  useEffect(() => {
-    if (!userToggledLlmRef.current) {
-      setUseLlm(hasLlmConfigured);
-    }
-  }, [hasLlmConfigured]);
 
   useEffect(() => {
     if (typeof preferredTargetWords === 'number' && preferredTargetWords >= 1000) {

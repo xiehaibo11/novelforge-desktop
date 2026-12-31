@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
+import { useState } from 'react';
+import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { AVAILABLE_STYLE_TAGS, DEFAULT_FUSION_WEIGHTS } from '@shared/constants';
 import type { FusionGenreFocus, FusionWeights } from '@shared/types';
+import { isEnterKey } from '@renderer/components/ui/keyboard';
 
 export interface FusionConfigState {
   readonly weights: FusionWeights;
@@ -22,9 +23,6 @@ export interface FusionConfigState {
   readonly setFusionStyles: Dispatch<SetStateAction<string[]>>;
   readonly styleInput: string;
   readonly setStyleInput: Dispatch<SetStateAction<string>>;
-  readonly useLlm: boolean;
-  readonly setUseLlm: Dispatch<SetStateAction<boolean>>;
-  readonly userToggledLlmRef: RefObject<boolean>;
   readonly handleAddFreeStyle: (raw?: string) => void;
   readonly handleToggleFreeStyle: (tag: string) => void;
   readonly handleRandomizeFreeStyles: () => void;
@@ -32,8 +30,7 @@ export interface FusionConfigState {
   readonly handleWeightChange: (key: keyof FusionWeights, value: number) => void;
 }
 
-export function useFusionConfig({ hasLlmConfigured }: { readonly hasLlmConfigured: boolean }): FusionConfigState {
-  const userToggledLlmRef = useRef<boolean>(false);
+export function useFusionConfig(): FusionConfigState {
   const [weights, setWeights] = useState<FusionWeights>({ ...DEFAULT_FUSION_WEIGHTS });
   const [genreFocus, setGenreFocus] = useState<FusionGenreFocus>('auto');
   const [chapterCount, setChapterCount] = useState<number>(3);
@@ -43,13 +40,6 @@ export function useFusionConfig({ hasLlmConfigured }: { readonly hasLlmConfigure
   const [sourceDrivenOnly, setSourceDrivenOnly] = useState<boolean>(true);
   const [fusionStyles, setFusionStyles] = useState<string[]>([]);
   const [styleInput, setStyleInput] = useState<string>('');
-  const [useLlm, setUseLlm] = useState<boolean>(hasLlmConfigured);
-
-  useEffect(() => {
-    if (!userToggledLlmRef.current) {
-      setUseLlm(hasLlmConfigured);
-    }
-  }, [hasLlmConfigured]);
 
   function handleAddFreeStyle(raw?: string): void {
     const val = (raw ?? styleInput).trim();
@@ -74,7 +64,7 @@ export function useFusionConfig({ hasLlmConfigured }: { readonly hasLlmConfigure
   }
 
   function handleStyleInputKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Enter') {
+    if (isEnterKey(event)) {
       event.preventDefault();
       handleAddFreeStyle();
     }
@@ -103,9 +93,6 @@ export function useFusionConfig({ hasLlmConfigured }: { readonly hasLlmConfigure
     setFusionStyles,
     styleInput,
     setStyleInput,
-    useLlm,
-    setUseLlm,
-    userToggledLlmRef,
     handleAddFreeStyle,
     handleToggleFreeStyle,
     handleRandomizeFreeStyles,

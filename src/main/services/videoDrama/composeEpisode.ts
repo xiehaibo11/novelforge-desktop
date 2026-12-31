@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { DRAMA_ASPECT_DIMENSIONS } from '../../../shared/comfyuiPresets';
 import type {
   DramaComposeRequest,
@@ -69,8 +69,8 @@ async function composeEpisodeInner(
   const clipsDir = path.join(episodeDir, 'clips');
   const subsDir = path.join(episodeDir, 'subs');
   await Promise.all([
-    fs.mkdir(clipsDir, { recursive: true }),
-    fs.mkdir(subsDir, { recursive: true }),
+    getPlatform().fs.mkdir(clipsDir),
+    getPlatform().fs.mkdir(subsDir),
   ]);
 
   const { updatedShots, clipPaths } = await renderEpisodeClips({
@@ -101,7 +101,7 @@ async function composeEpisodeInner(
   const concatText = clipPaths
     .map((p) => `file '${p.replace(/'/g, "'\\''")}'`)
     .join('\n');
-  await fs.writeFile(concatListPath, `${concatText}\n`, 'utf8');
+  await getPlatform().fs.write(concatListPath, `${concatText}\n`);
 
   const finalVideoPath = path.join(episodeDir, `drama_final_${Date.now()}.mp4`);
   await execFileAsync(
@@ -138,7 +138,7 @@ async function composeEpisodeInner(
   );
 
   const srtPath = path.join(episodeDir, 'episode.srt');
-  await fs.writeFile(srtPath, buildEpisodeSrt(updatedShots), 'utf8');
+  await getPlatform().fs.write(srtPath, buildEpisodeSrt(updatedShots));
 
   const totalDurationSec = Number(
     updatedShots.reduce((sum, s) => sum + s.durationSec, 0).toFixed(1),
@@ -155,10 +155,10 @@ async function composeEpisodeInner(
   };
 
   const scriptMdPath = path.join(episodeDir, '导演分镜脚本与ComfyUI提示词.md');
-  await fs.writeFile(scriptMdPath, buildEpisodeStoryboardMarkdown(finalEpisode), 'utf8');
+  await getPlatform().fs.write(scriptMdPath, buildEpisodeStoryboardMarkdown(finalEpisode));
 
   const manifestPath = path.join(episodeDir, 'jianying-pack.json');
-  await fs.writeFile(
+  await getPlatform().fs.write(
     manifestPath,
     JSON.stringify(
       {
@@ -183,7 +183,6 @@ async function composeEpisodeInner(
       null,
       2,
     ),
-    'utf8',
   );
 
   await ctx.storage.upsertDramaEpisode(finalEpisode);

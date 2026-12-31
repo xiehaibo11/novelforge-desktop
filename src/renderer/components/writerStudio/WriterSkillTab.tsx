@@ -11,6 +11,14 @@ import {
 } from '@shared/writerSkills';
 import { CLASSROOM_COURSES, COURSE_SNAPSHOT_DATE } from '@shared/writerSkills/courses';
 import { buildWriterSkillBlock } from '@shared/writerSkills/prompt';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
+import { Input, inputVariants } from '../ui/Input';
+
+// 行内的文字按钮：跟着周围 11px 的字号走
+const TEXT_LINK = 'gap-1 text-[11px] font-normal';
+const CYBER_LINK = `${TEXT_LINK} text-cyber-ink hover:text-cyber-ink hover:underline`;
 
 export interface WriterSkillTabProps {
   readonly project: NovelProject;
@@ -72,36 +80,32 @@ export function WriterSkillTab({
       <div className="flex items-center justify-between text-[11px] text-slate-400">
         <span>
           {auto ? (
-            <span className="text-cyber">AI 自动选择</span>
+            <span className="text-cyber-ink">AI 自动选择</span>
           ) : (
             <>
-              手动选择 <span className="text-cyber font-mono tabular-nums">{enabled.size}</span>/
+              手动选择 <span className="text-cyber-ink font-mono tabular-nums">{enabled.size}</span>/
               <span className="font-mono tabular-nums">{injectableCount}</span> 项
             </>
           )}
         </span>
         <div className="flex items-center gap-2">
           {onJumpToSkillSettings && (
-            <button
-              type="button"
-              onClick={onJumpToSkillSettings}
-              className="inline-flex shrink-0 items-center gap-1 text-cyber hover:underline"
-            >
+            <Button variant="link" onClick={onJumpToSkillSettings} className={`shrink-0 ${CYBER_LINK}`}>
               <Settings2 className="w-3 h-3" />
               添加技能
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            variant="link"
             disabled={savingSkills || auto}
             onClick={() =>
               void onSaveWriterSkills(undefined, '已交给 AI：写每一章前自动挑选技能')
             }
-            className="inline-flex shrink-0 items-center gap-1 text-slate-400 hover:text-slate-100 disabled:opacity-50"
+            className={`shrink-0 ${TEXT_LINK} hover:text-slate-100`}
           >
             <RotateCcw className="w-3 h-3" />
             交给 AI 选
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -121,11 +125,11 @@ export function WriterSkillTab({
           带 <BookOpen className="inline w-3 h-3 text-slate-500" aria-hidden /> 的是平台规则，点标题查看就行，不用选。
         </div>
         <details className="rounded-lg bg-panel p-2">
-          <summary className="cursor-pointer text-cyber">
+          <summary className="cursor-pointer text-cyber-ink">
             预览第 <span className="font-mono tabular-nums">{chapterNo}</span> 章技能指令
           </summary>
           <select
-            className="mt-2 rounded bg-surface p-1"
+            className={cn(inputVariants({ size: 'xs' }), 'mt-2 w-auto rounded bg-surface p-1')}
             value={stage}
             aria-label="预览阶段"
             onChange={(e) => setStage(e.target.value as WriterSkillStage)}
@@ -138,25 +142,22 @@ export function WriterSkillTab({
           </select>
           <div className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap text-slate-300">{preview}</div>
         </details>
-        <input
+        <Input
           type="search"
+          size="xs"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label="搜索技能或课程"
           placeholder="搜课程、技能或题材"
-          className="w-full rounded-md border border-border bg-canvas px-2 py-1.5 text-slate-200"
+          className="rounded-md bg-canvas px-2 py-1.5 text-slate-200"
         />
         {!matching.length && (
           <div className="flex items-center justify-between rounded-md bg-panel px-2 py-1.5">
             <span>没有匹配的技能或课程</span>
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="inline-flex items-center gap-0.5 text-cyber hover:underline"
-            >
+            <Button variant="link" onClick={() => setQuery('')} className={`${CYBER_LINK} gap-0.5`}>
               <X className="w-3 h-3" />
               清空搜索
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -224,10 +225,10 @@ function SkillRow({ skill, checked, pickedByAi, disabled, expanded, onToggle, on
             {expanded ? <ChevronDown className="w-3 h-3 shrink-0" /> : <ChevronRight className="w-3 h-3 shrink-0" />}
             <span className="truncate">{skill.title}</span>
             {skill.mandatory && (
-              <span className="shrink-0 px-1 rounded border border-accent/40 text-[10px] text-accent">自动必选</span>
+              <Badge tone="accent" className="px-1 py-0 font-normal">自动必选</Badge>
             )}
             {pickedByAi && (
-              <span className="shrink-0 px-1 rounded border border-cyber/40 text-[10px] text-cyber">AI 已选</span>
+              <Badge tone="cyber" className="px-1 py-0 font-normal">AI 已选</Badge>
             )}
           </span>
           <span className="block text-slate-400 leading-snug">{skill.summary}</span>
@@ -255,16 +256,16 @@ function SkillRow({ skill, checked, pickedByAi, disabled, expanded, onToggle, on
             </ul>
           )}
           {skill.sources.map((src) => (
-            <button
+            <Button
+              variant="link"
               title={src.title}
               key={src.link}
-              type="button"
               onClick={() => onOpenSource(src.link)}
-              className="inline-flex items-center gap-1 text-left text-[10px] text-accent hover:underline"
+              className="justify-start gap-1 text-left text-[10px] font-normal text-accent-ink hover:underline"
             >
               <ExternalLink className="w-2.5 h-2.5 shrink-0" />
               <span className="text-left break-words">[{src.material}] {src.title}</span>
-            </button>
+            </Button>
           ))}
         </div>
       )}

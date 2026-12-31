@@ -7,7 +7,7 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
   const [savingWriterSkills, setSavingWriterSkills] = useState<boolean>(false);
   const {
     api, project, chapters, characters, foreshadows, onLaunchFromBlueprint, onResetProjectMemory, onSelectChapterId, onProjectUpdated,
-    onNotify, isMountedRef, projectIdRef, useLlm, setShowLaunchModal, setLaunchingBp, setGeneratingNextOutline,
+    onNotify, isMountedRef, projectIdRef, setShowLaunchModal, setLaunchingBp, setGeneratingNextOutline,
     premiseDraft, ledgerDraft, writingChapterId, confirmingResetMemory, setConfirmingResetMemory, setResettingMemory, isDirty, buildUpdatedActiveChapter,
     persistChapterList, handleImportFromBlueprint,
   } = ctx;
@@ -77,7 +77,6 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
           characters,
           foreshadows,
           storyLedger: ledgerDraft,
-          useLlm,
         }),
       );
       if (!isMountedRef.current) return;
@@ -85,14 +84,11 @@ export function useWriterProjectActions(ctx: WriterStudioShared & ChapterListAct
         const created = res.data.chapter;
         const ok = await persistChapterList(
           (latest) => [...(draft ? replaceWith(draft)(latest) : latest), created],
-          `已自动续推「${created.title}」四拍细纲（${res.data.modeUsed === 'llm' ? 'LLM' : '本地引擎'}）`,
+          `已自动续推「${created.title}」四拍细纲`,
           originProjectId,
         );
         if (ok && projectIdRef.current === originProjectId) {
           onSelectChapterId(created.id);
-        }
-        if (res.data.warning) {
-          onNotify(res.data.warning, 'info');
         }
       } else {
         onNotify(`续推下一章细纲失败：${res.error.message}`, 'error');

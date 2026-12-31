@@ -5,7 +5,7 @@ import type {
   LlmConfig,
 } from '../../../shared/types';
 import { FUSION_GENRE_OPTIONS } from '../../../shared/constants';
-import { callLlmChat, extractJsonFromLlmResponse, isLlmConfigured } from '../llmClient';
+import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { buildLocalFusion, parseLlmChapterBeats } from './localFusion';
 import { buildPlotTitles } from './titleIdeas';
 import { extractSourceTitleForbiddenTerms } from './titleTokens';
@@ -40,28 +40,10 @@ export async function generateFusionFlow(
   req: FusionRequest,
   sources: DeconstructedBook[],
 ): Promise<FusionBlueprint> {
-  if (!req.useLlm) {
-    return buildLocalFusion(req, sources);
-  }
+  const llmConfig = await getLlmConfig();
+  requireLlm(llmConfig);
 
-  // 读取设置失败与未配置同样回退本地引擎
-  let llmConfig: LlmConfig | null = null;
-  let readFailed = false;
-  try {
-    llmConfig = await getLlmConfig();
-  } catch {
-    readFailed = true;
-  }
-  if (!llmConfig || !isLlmConfigured(llmConfig)) {
-    return buildLocalFusion(
-      req,
-      sources,
-      readFailed
-        ? '读取大模型设置失败，已自动切换至本地融书引擎生成完整蓝图。'
-        : '未检测到已配置的大模型 API Key/接口地址，已自动切换至本地融书引擎生成完整蓝图。',
-    );
-  }
-
+  // 只当骨架用：权重矩阵、章数和分卷；故事设定和细纲由 AI 写，写不出就报错，不拿这份顶替
   const localBaseline = buildLocalFusion(req, sources);
   const forbiddenTitleTerms = extractSourceTitleForbiddenTerms(sources.map((s) => s.title));
   try {
@@ -141,11 +123,11 @@ export async function generateFusionFlow(
             forbiddenBanner,
             `goldenThreeChapters 每章 title 只写正文标题。以下长度仅限章名，与书名无关。${CHAPTER_TITLE_RULES}`,
             SHORT_BOOK_TITLE_RULES,
-            `请按顺序返回 JSON 字段：logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字原创开篇), recommendedTitles(短书名字符串数组，无需打分、宣传语或解释)。`,
+            `请按顺序返回 JSON 字段：logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字原创开篇，会被当作全书文风样板：开头三句内主角就碰上麻烦，靠对话和动作推进，一个名词最多一个修饰词，不用天气光线气味开场，不写“眼底掠过一丝”“淡淡开口”这类套话), recommendedTitles(短书名字符串数组，无需打分、宣传语或解释)。`,
           ].join('\n\n'),
         },
       ];
-    // 中文 JSON 约 1.85 token/字：12 章细纲 + 开篇样章 + 设定要 7000 token 左右，旧的 3800 会截断 JSON 回退本地
+    // 中文 JSON 约 1.85 token/字：12 章细纲 + 开篇样章 + 设定要 7000 token 左右，旧的 3800 会截断 JSON
     const maxTokens = llmChapterLimit > 5 ? 8000 : 5000;
     const response = await callLlmChat(llmConfig, messages, maxTokens);
 
@@ -165,11 +147,11 @@ export async function generateFusionFlow(
       }
     }
     if (!isRecord(parsed)) {
-      return {
-        ...localBaseline,
-        warning: '大模型输出未符合结构化 JSON 格式，已自动回退至本地融书引擎结果。',
-      };
+      throw new Error('AI 返回的蓝图看不懂');
     }
+
+    const protagonistCard =
+      typeof parsed.protagonistCard === 'string' ? parsed.protagonistCard.trim() : '';
 
     const blueprint: FusionBlueprint = {
       id: `fusion-llm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -190,31 +172,26 @@ export async function generateFusionFlow(
       logline:
         typeof parsed.logline === 'string' && parsed.logline.trim().length > 0
           ? parsed.logline.trim()
-          : localBaseline.logline,
+          : '',
       worldRule:
         typeof parsed.worldRule === 'string' && parsed.worldRule.trim().length > 0
           ? parsed.worldRule.trim()
-          : localBaseline.worldRule,
+          : '',
       goldenFinger:
         typeof parsed.goldenFinger === 'string' && parsed.goldenFinger.trim().length > 0
           ? parsed.goldenFinger.trim()
-          : localBaseline.goldenFinger,
-      protagonistCard:
-        typeof parsed.protagonistCard === 'string' && parsed.protagonistCard.trim().length > 0
-          ? parsed.protagonistCard.trim()
-          : localBaseline.protagonistCard,
-      dialogueStyleGuide: toStringArray(
-        parsed.dialogueStyleGuide,
-        localBaseline.dialogueStyleGuide,
-      ),
+          : '',
+      protagonistCard,
+      dialogueStyleGuide: toStringArray(parsed.dialogueStyleGuide, []),
       goldenThreeChapters: parseLlmChapterBeats(
         parsed.goldenThreeChapters,
         localBaseline.goldenThreeChapters,
       ),
+      // 样章会被存成整本书的文风样板：AI 没给或太短就留空，绝不塞入带环境开场的本地模板样章
       openingSample:
         typeof parsed.openingSample === 'string' && parsed.openingSample.trim().length >= 80
           ? parsed.openingSample.trim()
-          : localBaseline.openingSample,
+          : '',
       ...(leaked.length > 0
         ? { warning: `细纲里还有和参考书目录相同的说法：${leaked.slice(0, 8).join('、')}。开写前请先改掉，免得发布时被判为套用。` }
         : {}),
@@ -231,8 +208,15 @@ export async function generateFusionFlow(
             payoff: typeof ch.payoff === 'string' ? ch.payoff : '', memeLine: '',
           })) : [],
     };
-    if (!story.logline.trim() && !story.goldenFinger.trim() && !story.worldRule.trim() && !story.goldenThreeChapters.length) {
-      return { ...localBaseline, warning: '未返回故事设定，已改用本地蓝图及其书名。' };
+    // 故事主线、世界规则、金手指、主角人设缺一样，蓝图里就会混进套路模板，整份不采用
+    if (
+      !story.logline.trim() ||
+      !story.goldenFinger.trim() ||
+      !story.worldRule.trim() ||
+      !protagonistCard ||
+      !story.goldenThreeChapters.length
+    ) {
+      throw new Error('AI 返回的蓝图缺故事主线、世界规则、金手指、主角人设或细纲');
     }
     const complete = story.logline.trim() && story.worldRule.trim() && story.goldenFinger.trim() &&
       story.goldenThreeChapters.length === 3 &&
@@ -244,9 +228,6 @@ export async function generateFusionFlow(
     };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '大模型请求失败';
-    return {
-      ...localBaseline,
-      warning: `大模型融书调用失败（${reason}），已自动回退至本地融书引擎。`,
-    };
+    throw new Error(`${reason}。蓝图没有生成，可以再点一次`);
   }
 }

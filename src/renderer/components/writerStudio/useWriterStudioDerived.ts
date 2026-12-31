@@ -7,6 +7,11 @@ export function useWriterStudioDerived(ctx: WriterStudioViewProps & WriterStudio
     chapters, foreshadows, fusionHistory, targetChapterWords, selectedImportBpId, activeChapter, draftChapterId, draftTitle, draftStatus,
     draftHook, draftConflict, draftPayoff, draftMeme, draftSceneBeats, draftContent,
   } = ctx;
+  const draftBeatsJson = useMemo(() => JSON.stringify(draftSceneBeats), [draftSceneBeats]);
+  const activeBeatsJson = useMemo(
+    () => JSON.stringify(activeChapter?.sceneBeats ?? []),
+    [activeChapter?.sceneBeats],
+  );
   const isDirty = Boolean(
     activeChapter &&
       draftChapterId === activeChapter.id &&
@@ -16,7 +21,7 @@ export function useWriterStudioDerived(ctx: WriterStudioViewProps & WriterStudio
         draftConflict !== activeChapter.outlineConflict ||
         draftPayoff !== activeChapter.outlinePayoff ||
         draftMeme !== activeChapter.memeLine ||
-        JSON.stringify(draftSceneBeats) !== JSON.stringify(activeChapter.sceneBeats ?? []) ||
+        draftBeatsJson !== activeBeatsJson ||
         draftContent !== activeChapter.content),
   );
 

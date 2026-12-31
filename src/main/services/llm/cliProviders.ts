@@ -1,6 +1,5 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import type { LlmConfig } from '../../../shared/types';
 import type { ChatMessage } from './utils';
 import { formatTimeoutSeconds, resolveEffectiveTimeoutMs } from './timeout';
@@ -160,8 +159,8 @@ async function runCodexOnce(
     : userText || '你好';
 
   const outFile = path.join(
-    os.tmpdir(),
-    `novelforge-codex-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.txt`,
+    getPlatform().env.tempDir,
+    `novelforge-codex-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.txt`,
   );
 
   const model = config.model.trim();
@@ -195,7 +194,7 @@ async function runCodexOnce(
 
     let finalReply = '';
     try {
-      finalReply = (await fs.readFile(outFile, 'utf8')).trim();
+      finalReply = (await getPlatform().fs.readText(outFile)).trim();
     } catch {
       finalReply = result.stdout.trim();
     }
@@ -221,6 +220,6 @@ async function runCodexOnce(
     }
     return finalReply;
   } finally {
-    await fs.rm(outFile, { force: true }).catch(() => undefined);
+    await getPlatform().fs.remove(outFile).catch(() => undefined);
   }
 }

@@ -7,7 +7,7 @@ export type HtmlToPngRenderer = (opts: {
   readonly width: number;
   readonly height: number;
   readonly transparent?: boolean;
-}) => Promise<Buffer>;
+}) => Promise<Uint8Array>;
 
 /** 视频短剧服务的共享依赖；activeJob 持有当前可取消任务的 AbortController。 */
 export interface VideoDramaContext {

@@ -1,5 +1,7 @@
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import type { PublishApiConfig } from '@shared/types';
+import { Field } from '../ui/Field';
+import { Input } from '../ui/Input';
 
 export interface ConnectorFormFieldsProps {
   readonly pubConfig: PublishApiConfig;
@@ -7,6 +9,7 @@ export interface ConnectorFormFieldsProps {
   readonly showSecret: boolean;
 }
 
+/** 每个接口一组输入框；密码类字段随「显示密钥」切换明文 */
 export function ConnectorFormFields({
   pubConfig,
   setPubConfig,
@@ -22,104 +25,81 @@ export function ConnectorFormFields({
 
       {pubConfig.activeConnector === 'webhook' && (
         <div className="space-y-3 text-xs">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">
-              发布接收 Endpoint URL（HTTP / HTTPS POST）
-            </label>
-            <input
+          <Field label="发布接收 Endpoint URL（HTTP / HTTPS POST）">
+            <Input
+              size="sm"
               type="url"
+              className="py-2 rounded-xl font-mono"
               value={pubConfig.webhookUrl}
-              onChange={(e) =>
-                setPubConfig((prev) => ({ ...prev, webhookUrl: e.target.value }))
-              }
+              onChange={(e) => setPubConfig((prev) => ({ ...prev, webhookUrl: e.target.value }))}
               placeholder="例如：https://your-novel-site.com/api/chapters 或 http://127.0.0.1:8787/publish"
-              className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
             />
-          </div>
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">鉴权 Header 名称</label>
-              <input
-                type="text"
+            <Field label="鉴权 Header 名称">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.webhookAuthHeader}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, webhookAuthHeader: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, webhookAuthHeader: e.target.value }))}
                 placeholder="Authorization"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-slate-300 font-medium mb-1">
-                Bearer Token / API 密钥（选填）
-              </label>
-              <input
+            </Field>
+            <Field label="Bearer Token / API 密钥（选填）" className="sm:col-span-2">
+              <Input
+                size="sm"
                 type={showSecret ? 'text' : 'password'}
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.webhookToken}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, webhookToken: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, webhookToken: e.target.value }))}
                 placeholder="填入服务端校验令牌，自动加密保存"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
+            </Field>
           </div>
         </div>
       )}
 
       {pubConfig.activeConnector === 'wordpress' && (
         <div className="space-y-3 text-xs">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">WordPress 站点地址</label>
-            <input
+          <Field label="WordPress 站点地址">
+            <Input
+              size="sm"
               type="url"
+              className="py-2 rounded-xl font-mono"
               value={pubConfig.wpSiteUrl}
-              onChange={(e) =>
-                setPubConfig((prev) => ({ ...prev, wpSiteUrl: e.target.value }))
-              }
+              onChange={(e) => setPubConfig((prev) => ({ ...prev, wpSiteUrl: e.target.value }))}
               placeholder="https://my-novel.example.com"
-              className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
             />
-          </div>
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">创作者用户名</label>
-              <input
-                type="text"
+            <Field label="创作者用户名">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl"
                 value={pubConfig.wpUsername}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, wpUsername: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, wpUsername: e.target.value }))}
                 placeholder="admin"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100"
               />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">
-                Application Password
-              </label>
-              <input
+            </Field>
+            <Field label="Application Password">
+              <Input
+                size="sm"
                 type={showSecret ? 'text' : 'password'}
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.wpAppPassword}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, wpAppPassword: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, wpAppPassword: e.target.value }))}
                 placeholder="xxxx xxxx xxxx xxxx"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">小说分类 ID（选填）</label>
-              <input
-                type="text"
+            </Field>
+            <Field label="小说分类 ID（选填）">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.wpCategoryId}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, wpCategoryId: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, wpCategoryId: e.target.value }))}
                 placeholder="例如 3"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
+            </Field>
           </div>
         </div>
       )}
@@ -127,70 +107,54 @@ export function ConnectorFormFields({
       {pubConfig.activeConnector === 'github' && (
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">GitHub Owner / 用户名</label>
-              <input
-                type="text"
+            <Field label="GitHub Owner / 用户名">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.githubOwner}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, githubOwner: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, githubOwner: e.target.value }))}
                 placeholder="your-github-id"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">连载仓库名 (Repo)</label>
-              <input
-                type="text"
+            </Field>
+            <Field label="连载仓库名 (Repo)">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.githubRepo}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, githubRepo: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, githubRepo: e.target.value }))}
                 placeholder="my-web-novel"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
+            </Field>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">分支</label>
-              <input
-                type="text"
+            <Field label="分支">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.githubBranch}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, githubBranch: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, githubBranch: e.target.value }))}
                 placeholder="main"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">章节目录</label>
-              <input
-                type="text"
+            </Field>
+            <Field label="章节目录">
+              <Input
+                size="sm"
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.githubDir}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, githubDir: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, githubDir: e.target.value }))}
                 placeholder="chapters"
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">
-                Personal Access Token
-              </label>
-              <input
+            </Field>
+            <Field label="Personal Access Token">
+              <Input
+                size="sm"
                 type={showSecret ? 'text' : 'password'}
+                className="py-2 rounded-xl font-mono"
                 value={pubConfig.githubToken}
-                onChange={(e) =>
-                  setPubConfig((prev) => ({ ...prev, githubToken: e.target.value }))
-                }
+                onChange={(e) => setPubConfig((prev) => ({ ...prev, githubToken: e.target.value }))}
                 placeholder="ghp_... 或 github_pat_..."
-                className="w-full px-3 py-2 rounded-xl bg-panel border border-border text-slate-100 font-mono"
               />
-            </div>
+            </Field>
           </div>
         </div>
       )}

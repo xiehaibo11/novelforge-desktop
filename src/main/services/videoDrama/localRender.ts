@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { DRAMA_ASPECT_DIMENSIONS, DRAMA_VISUAL_STYLES } from '../../../shared/comfyuiPresets';
 import type { DramaEpisode, DramaShot } from '../../../shared/types';
 import type { VideoDramaContext } from './context';
@@ -14,7 +14,7 @@ export async function renderLocalStoryboardImage(
   ffmpegBin: string | null,
 ): Promise<void> {
   const dims = DRAMA_ASPECT_DIMENSIONS[episode.aspectRatio];
-  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+  await getPlatform().fs.mkdir(path.dirname(outputPath));
 
   if (ctx.htmlToPng) {
     const html = buildStoryboardCardHtml(episode, shot, dims.videoWidth, dims.videoHeight);
@@ -24,7 +24,7 @@ export async function renderLocalStoryboardImage(
       height: dims.videoHeight,
       transparent: false,
     });
-    await fs.writeFile(outputPath, pngBuffer);
+    await getPlatform().fs.write(outputPath, pngBuffer);
     return;
   }
 

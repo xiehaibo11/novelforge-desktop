@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { Button } from '@renderer/components/ui/Button';
 
 interface TabErrorBoundaryProps {
   readonly children: ReactNode;
@@ -30,20 +31,12 @@ export class TabErrorBoundary extends Component<TabErrorBoundaryProps, TabErrorB
         <p className="text-sm font-semibold text-slate-100">这个面板出错了，其他面板不受影响</p>
         <p className="max-w-xl break-all font-mono text-[11px] text-slate-400">{error.message}</p>
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => this.setState({ error: null })}
-            className="px-3 py-1.5 rounded-lg border border-border bg-panel text-xs text-slate-200 hover:bg-surface"
-          >
+          <Button variant="secondary" size="sm" onClick={() => this.setState({ error: null })}>
             重试
-          </button>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-3 py-1.5 rounded-lg bg-accent text-xs font-semibold text-canvas"
-          >
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => window.location.reload()}>
             重新加载窗口
-          </button>
+          </Button>
         </div>
       </div>
     );

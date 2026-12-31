@@ -1,24 +1,23 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { writeJsonAtomic } from '../storage/envelope';
 import { isRecord } from './utils';
 
 export function getGeminiConfigDir(): string {
-  return path.join(os.homedir(), '.gemini');
+  return path.join(getPlatform().env.homeDir, '.gemini');
 }
 
 export function isEnoentError(err: unknown): boolean {
-  return err instanceof Error && 'code' in err && (err as NodeJS.ErrnoException).code === 'ENOENT';
+  return err instanceof Error && 'code' in err && (err as { code?: unknown }).code === 'ENOENT';
 }
 
 export async function ensureGeminiOAuthPersonalSetting(): Promise<void> {
   const dir = getGeminiConfigDir();
   const settingsPath = path.join(dir, 'settings.json');
-  await fs.mkdir(dir, { recursive: true });
+  await getPlatform().fs.mkdir(dir);
   let existing: Record<string, unknown> = {};
   try {
-    const raw = await fs.readFile(settingsPath, 'utf8');
+    const raw = await getPlatform().fs.readText(settingsPath);
     if (raw.trim().length > 0) {
       const parsed: unknown = JSON.parse(raw);
       if (!isRecord(parsed)) {
@@ -56,7 +55,7 @@ export async function ensureGeminiOAuthPersonalSetting(): Promise<void> {
 export async function clearGeminiOAuthSelectedType(): Promise<void> {
   const settingsPath = path.join(getGeminiConfigDir(), 'settings.json');
   try {
-    const raw = await fs.readFile(settingsPath, 'utf8');
+    const raw = await getPlatform().fs.readText(settingsPath);
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed) || !isRecord(parsed.security) || !isRecord(parsed.security.auth)) {
       return;
@@ -90,7 +89,7 @@ export async function readGeminiOAuthSessionState(): Promise<{
   let activeEmail: string | undefined;
 
   try {
-    const raw = await fs.readFile(path.join(dir, 'settings.json'), 'utf8');
+    const raw = await getPlatform().fs.readText(path.join(dir, 'settings.json'));
     const parsed: unknown = JSON.parse(raw);
     if (isRecord(parsed)) {
       const legacyType = parsed.selectedAuthType;
@@ -104,15 +103,10 @@ export async function readGeminiOAuthSessionState(): Promise<{
     // ignore
   }
 
-  try {
-    await fs.access(path.join(dir, 'oauth_creds.json'));
-    hasCredFile = true;
-  } catch {
-    hasCredFile = false;
-  }
+  hasCredFile = await getPlatform().fs.exists(path.join(dir, 'oauth_creds.json'));
 
   try {
-    const rawAcc = await fs.readFile(path.join(dir, 'google_accounts.json'), 'utf8');
+    const rawAcc = await getPlatform().fs.readText(path.join(dir, 'google_accounts.json'));
     const parsedAcc: unknown = JSON.parse(rawAcc);
     if (
       isRecord(parsedAcc) &&

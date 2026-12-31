@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { ChapterQueueCard } from './publishCenter/ChapterQueueCard';
 import { ConnectorActionBar } from './publishCenter/ConnectorActionBar';
@@ -22,7 +21,6 @@ export type { PublishCenterViewProps, PublishSubTab } from './publishCenter/type
 export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
   const { project, chapters, onJumpToWriter, onSendChapterToDeAi } = props;
   const model = usePublishCenter(props);
-  const [portalWide, setPortalWide] = useState<boolean>(false);
   const reloadCreatorPortal = (): Promise<unknown> => props.api.reloadCreatorPortal();
 
   return (
@@ -58,6 +56,7 @@ export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
             setSlotTime2={model.setSlotTime2}
             defaultVolumeName={model.defaultVolumeName}
             setDefaultVolumeName={model.setDefaultVolumeName}
+            hasSchedule={chapters.some((ch) => ch.publishStatus !== 'published' && Boolean(ch.scheduledAt))}
             savingSchedule={model.savingSchedule}
             checkingQuality={model.checkingQuality}
             handleAutoSchedule={model.handleAutoSchedule}
@@ -113,35 +112,29 @@ export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
             openOrSyncPortalView={model.openOrSyncPortalView}
             refreshAllPortalAuth={model.refreshAllPortalAuth}
             reloadCreatorPortal={reloadCreatorPortal}
-            wide={portalWide}
-            onToggleWide={() => setPortalWide((prev) => !prev)}
           />
 
-          {/* 左：复制发布文本；右：官方后台。放大时收起左栏 */}
-          <div className={`grid grid-cols-1 gap-4 items-stretch ${portalWide ? '' : 'lg:grid-cols-[320px_minmax(0,1fr)]'}`}>
-            {!portalWide && (
-              <PortalQueueAside
-                chapters={chapters}
-                activePortalChapter={model.activePortalChapter}
-                setPortalChapterId={model.setPortalChapterId}
-                activePlatform={model.activePlatform}
-                pubConfig={model.pubConfig}
-                copiedKey={model.copiedKey}
-                aiDisclosureChecked={model.aiDisclosureChecked}
-                setAiDisclosureChecked={model.setAiDisclosureChecked}
-                handleCopyText={model.handleCopyText}
-                handleMarkChapterPublished={model.handleMarkChapterPublished}
-                fanqieLoggedIn={Boolean(model.portalAuthMap.fanqie?.loggedIn)}
-                publishingBatch={model.publishingBatch}
-                handlePublishToFanqie={model.handlePublishToFanqie}
-                usedAi={model.usedAi}
-                setUsedAi={model.setUsedAi}
-              />
-            )}
+          {/* 左：复制发布文本；右：官方后台的打开入口（后台是独立窗口） */}
+          <div className="grid grid-cols-1 gap-4 items-stretch lg:grid-cols-[320px_minmax(0,1fr)]">
+            <PortalQueueAside
+              chapters={chapters}
+              activePortalChapter={model.activePortalChapter}
+              setPortalChapterId={model.setPortalChapterId}
+              activePlatform={model.activePlatform}
+              pubConfig={model.pubConfig}
+              copiedKey={model.copiedKey}
+              aiDisclosureChecked={model.aiDisclosureChecked}
+              setAiDisclosureChecked={model.setAiDisclosureChecked}
+              handleCopyText={model.handleCopyText}
+              handleMarkChapterPublished={model.handleMarkChapterPublished}
+              fanqieLoggedIn={Boolean(model.portalAuthMap.fanqie?.loggedIn)}
+              publishingBatch={model.publishingBatch}
+              handlePublishToFanqie={model.handlePublishToFanqie}
+              usedAi={model.usedAi}
+              setUsedAi={model.setUsedAi}
+            />
 
-            {/* Right Native Sandboxed Creator Portal Host */}
             <PortalHostSection
-              portalHostRef={model.portalHostRef}
               activePlatform={model.activePlatform}
               portalError={model.portalError}
               portalLoading={model.portalLoading}

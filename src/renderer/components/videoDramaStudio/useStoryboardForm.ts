@@ -12,7 +12,6 @@ import type { SourceMode } from './constants';
 export interface StoryboardFormOptions {
   readonly chapters: ChapterItem[];
   readonly initialChapterId?: string | null;
-  readonly hasLlmConfigured: boolean;
   readonly settings: AppSettings;
 }
 
@@ -33,8 +32,6 @@ export interface StoryboardFormState {
   readonly setVisualStyle: Dispatch<SetStateAction<DramaVisualStyle>>;
   readonly renderEngine: DramaRenderEngine;
   readonly setRenderEngine: Dispatch<SetStateAction<DramaRenderEngine>>;
-  readonly useLlmStoryboard: boolean;
-  readonly setUseLlmStoryboard: Dispatch<SetStateAction<boolean>>;
   readonly enableTts: boolean;
   readonly setEnableTts: Dispatch<SetStateAction<boolean>>;
   readonly enableSubtitleBurn: boolean;
@@ -44,7 +41,6 @@ export interface StoryboardFormState {
 export function useStoryboardForm({
   chapters,
   initialChapterId,
-  hasLlmConfigured,
   settings,
 }: StoryboardFormOptions): StoryboardFormState {
   // One-click generation controls
@@ -62,7 +58,6 @@ export function useStoryboardForm({
     () => settings.comfyui?.visualStyle ?? 'cinematic-live',
   );
   const [renderEngine, setRenderEngine] = useState<DramaRenderEngine>('local-storyboard');
-  const [useLlmStoryboard, setUseLlmStoryboard] = useState<boolean>(hasLlmConfigured);
   const [enableTts, setEnableTts] = useState<boolean>(true);
   const [enableSubtitleBurn, setEnableSubtitleBurn] = useState<boolean>(
     () => settings.comfyui?.enableSubtitleBurn ?? true,
@@ -84,8 +79,6 @@ export function useStoryboardForm({
     setVisualStyle,
     renderEngine,
     setRenderEngine,
-    useLlmStoryboard,
-    setUseLlmStoryboard,
     enableTts,
     setEnableTts,
     enableSubtitleBurn,

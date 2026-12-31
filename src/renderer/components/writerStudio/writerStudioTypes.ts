@@ -1,11 +1,12 @@
 import type { RefObject, Dispatch, SetStateAction } from 'react';
-import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, SkillSettingsConfig, StoryLedger, WriterFusionDna, WriterProgressEvent } from '@shared/types';
+import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, ProjectSummary, SkillSettingsConfig, StoryLedger, WriterFusionDna, WriterProgressEvent } from '@shared/types';
 import type { DesktopApi } from '@shared/ipc';
 import type { BibleTab } from './constants';
 
 export interface WriterStudioViewProps {
   api: DesktopApi;
   project: NovelProject;
+  projects: ProjectSummary[];
   chapters: ChapterItem[];
   characters: CharacterCard[];
   foreshadows: ForeshadowItem[];
@@ -43,7 +44,6 @@ export interface WriterStudioBaseState {
   readonly generatingChapterIdRef: RefObject<string | null>;
   /** 作者点了「停止」：连续写作的每一步开始前都要看它 */
   readonly stopRequestedRef: RefObject<boolean>;
-  readonly userToggledLlmRef: RefObject<boolean>;
   readonly projectIdRef: RefObject<string>;
   readonly latestBpHeadRef: RefObject<string>;
   readonly prevSyncedChapterRef: RefObject<ChapterItem | null>;
@@ -75,8 +75,6 @@ export interface WriterStudioBaseState {
   readonly setShowAddCharForm: Dispatch<SetStateAction<boolean>>;
   readonly showAddFsForm: boolean;
   readonly setShowAddFsForm: Dispatch<SetStateAction<boolean>>;
-  readonly useLlm: boolean;
-  readonly setUseLlm: Dispatch<SetStateAction<boolean>>;
   readonly direction: ContinuationDirection;
   readonly setDirection: Dispatch<SetStateAction<ContinuationDirection>>;
   readonly customContinuePrompt: string;
@@ -118,8 +116,6 @@ export interface WriterStudioBaseState {
   readonly setPremiseDraft: Dispatch<SetStateAction<string>>;
   readonly savingPremise: boolean;
   readonly setSavingPremise: Dispatch<SetStateAction<boolean>>;
-  readonly autoDiscoverCast: boolean;
-  readonly setAutoDiscoverCast: Dispatch<SetStateAction<boolean>>;
   readonly autoPlanBeats: boolean;
   readonly setAutoPlanBeats: Dispatch<SetStateAction<boolean>>;
   readonly planningBeats: boolean;
@@ -215,7 +211,6 @@ export interface ChapterListActions {
 
 export interface LedgerActions {
   readonly handleLedgerDraftChange: (next: StoryLedger) => void;
-  readonly autoSyncCastAndLedger: (savedChapter: ChapterItem, originProjectId: string) => Promise<void>;
   readonly handleExtractLedger: (chapter?: ChapterItem) => Promise<boolean>;
 }
 
@@ -225,7 +220,7 @@ export interface QualityActions {
   readonly handleReviseByReview: () => Promise<void>;
 }
 
-export type GenerateArgs = [action: 'expand' | 'fill' | 'continue', chapterOverride?: ChapterItem, targetWordsOverride?: number, ledgerOverride?: StoryLedger, requireLlm?: boolean];
+export type GenerateArgs = [action: 'expand' | 'fill' | 'continue', chapterOverride?: ChapterItem, targetWordsOverride?: number, ledgerOverride?: StoryLedger];
 
 export interface ChapterGenerateAction {
   /** 写一章；整章由大模型完整写完并保存成功时返回这一章的 id，否则返回 null */

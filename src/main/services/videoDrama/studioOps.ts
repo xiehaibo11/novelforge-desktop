@@ -1,6 +1,5 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import { DEFAULT_COMFYUI_CONFIG } from '../../../shared/constants';
 import type {
   ComfyUiConfig,
@@ -30,7 +29,7 @@ export function getEpisodeDir(ctx: VideoDramaContext, episodeId: string): string
 }
 
 export async function detectLocalComfyInstall(): Promise<string | undefined> {
-  const home = os.homedir();
+  const home = getPlatform().env.homeDir;
   const candidates = [
     '/Applications/ComfyUI.app',
     path.join(home, 'Applications', 'ComfyUI.app'),
@@ -39,11 +38,8 @@ export async function detectLocalComfyInstall(): Promise<string | undefined> {
     path.join(home, 'Downloads', 'ComfyUI', 'main.py'),
   ];
   for (const candidate of candidates) {
-    try {
-      await fs.access(candidate);
+    if (await getPlatform().fs.exists(candidate)) {
       return candidate;
-    } catch {
-      // continue
     }
   }
   return undefined;
@@ -55,7 +51,7 @@ export async function checkComfyHealth(ctx: VideoDramaContext, overrideConfig?: 
     : await getComfyConfig(ctx);
   const [ffmpegBin, sayBin, localInstallPath] = await Promise.all([
     findExecutable('ffmpeg'),
-    process.platform === 'darwin' ? findExecutable('say') : Promise.resolve(null),
+    getPlatform().env.platform === 'darwin' ? findExecutable('say') : Promise.resolve(null),
     detectLocalComfyInstall(),
   ]);
   return ctx.comfyClient.probeHealth(config, {

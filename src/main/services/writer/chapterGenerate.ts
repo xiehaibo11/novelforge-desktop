@@ -7,7 +7,7 @@ import type {
   PlanSceneBeatsResponse,
   WriterProgressEvent,
 } from '../../../shared/types';
-import { isLlmConfigured } from '../llmClient';
+import { requireLlm } from '../llmClient';
 import { buildActPlan } from './actPlan';
 import { runActRelay } from './actRelay';
 import { CHAPTER_SYSTEM_PROMPT, buildChapterSharedContextLines } from './chapterPrompt';
@@ -15,8 +15,7 @@ import { DEFAULT_CHAPTER_TARGET_WORDS, DEFAULT_CONTINUE_TARGET_WORDS } from './c
 import { buildContinueSegmentPlans } from './continuePlan';
 import type { WriterDeps } from './deps';
 import { describeFix, fixConflicts } from './factCheck';
-import { buildLocalContinueText, buildLocalExpandText } from './localGenerate';
-import { buildLocalSceneBeats, isTemplateSceneBeats } from './sceneBeats';
+import { isTemplateSceneBeats } from './sceneBeats';
 import { clamp, countChars } from './textUtils';
 import { extractTitleLocationAndKeywords } from './titleAnchors';
 
@@ -25,7 +24,7 @@ export interface ChapterGenerateDeps extends WriterDeps {
   readonly planSceneBeats: (req: PlanSceneBeatsRequest) => Promise<PlanSceneBeatsResponse>;
 }
 
-/** 章节正文生成流程：本地回退、分场锁定、四幕接力与字数补足 */
+/** 章节正文生成流程：分场锁定、四幕接力与字数补足；全程由 AI 写，没接上或一个字没写出来就报错 */
 export async function generateChapterText(
   deps: ChapterGenerateDeps,
   req: ChapterGenerateRequest,
@@ -38,30 +37,8 @@ export async function generateChapterText(
     6000,
   );
 
-  const buildLocalFallback = (warning?: string): ChapterGenerateResponse => {
-    const localText =
-      req.mode === 'continue'
-        ? buildLocalContinueText(req, targetWords)
-        : buildLocalExpandText(req, targetWords);
-    return {
-      text: localText,
-      modeUsed: 'local',
-      addedChars: countChars(localText),
-      segmentsGenerated: req.mode === 'expand' && targetWords >= 3000 ? 4 : 1,
-      ...(warning ? { warning } : {}),
-    };
-  };
-
-  if (!req.useLlm) {
-    return buildLocalFallback();
-  }
-
   const llmConfig = await deps.getLlmConfig();
-  if (!isLlmConfigured(llmConfig)) {
-    return buildLocalFallback(
-      '未检测到已配置的大模型 API Key / 会员登录，已使用本地极速创作引擎生成初稿。',
-    );
-  }
+  requireLlm(llmConfig);
 
   // 确定本章锁定分场剧本（若已有分场与当前标题场景冲突，则自动作废旧分场重新拆场，防跑偏）
   let activeSceneBeats: ChapterSceneBeat[] | undefined =
@@ -104,37 +81,25 @@ export async function generateChapterText(
         targetWords,
         partialText: '',
       });
-      const planned = await deps.planSceneBeats({
-        chapter: req.chapter,
-        project: req.project,
-        characters: req.characters,
-        openForeshadows: req.openForeshadows,
-        storyLedger: req.storyLedger,
-        previousChapterSummary: req.previousChapterSummary,
-        nextChapterOutline: req.nextChapterOutline,
-        avoidRepeatNote: req.avoidRepeatNote,
-        useLlm: true,
-      });
-      if (planned.modeUsed === 'llm') {
+      try {
+        const planned = await deps.planSceneBeats({
+          chapter: req.chapter,
+          project: req.project,
+          characters: req.characters,
+          openForeshadows: req.openForeshadows,
+          storyLedger: req.storyLedger,
+          previousChapterSummary: req.previousChapterSummary,
+          nextChapterOutline: req.nextChapterOutline,
+          avoidRepeatNote: req.avoidRepeatNote,
+        });
         activeSceneBeats = planned.sceneBeats;
         newlyGeneratedBeats = planned.sceneBeats;
         skillIds = planned.skillIds;
-      } else {
+      } catch (err: unknown) {
+        if (deps.signal?.aborted) throw err;
         // 没拆成就直接按细纲写，不拿固定模板顶替；写作进度里一直标明，别让作者蒙在鼓里
         report = (event) => onProgress?.({ ...event, stageTitle: `${event.stageTitle}（分场没拆成，直接按细纲写）` });
       }
-    } else if (!activeSceneBeats) {
-      // 零额外开销：根据章节标题地点与细纲构造确定性分场锚点，照样锁死标题场景防跑偏
-      activeSceneBeats = buildLocalSceneBeats({
-        chapter: req.chapter,
-        project: req.project,
-        characters: req.characters,
-        openForeshadows: req.openForeshadows,
-        storyLedger: req.storyLedger,
-        previousChapterSummary: req.previousChapterSummary,
-        nextChapterOutline: req.nextChapterOutline,
-        useLlm: false,
-      });
     }
   }
 
@@ -194,10 +159,9 @@ export async function generateChapterText(
     newlyGeneratedBeats,
     sharedContextLines,
     systemPrompt: CHAPTER_SYSTEM_PROMPT,
-    buildLocalFallback,
     signal: deps.signal,
     onProgress: report,
   });
-  const result = written.modeUsed === 'llm' && !written.warning ? await checkFacts(written) : written;
+  const result = !written.warning ? await checkFacts(written) : written;
   return skillIds ? { ...result, skillIds } : result;
 }

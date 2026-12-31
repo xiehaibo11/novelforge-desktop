@@ -1,6 +1,7 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../platform';
+import * as path from '../platform/path';
 import type { ComfyUiConfig, ComfyUiHealthStatus } from '../../shared/types';
+import { hostFetch } from './httpFetch';
 import type { ComfyPromptGraph } from '../../shared/comfyuiPresets';
 import {
   buildComfyAuthHeaders,
@@ -24,7 +25,7 @@ export class ComfyUiClient {
   private readonly pollIntervalMs: number;
 
   public constructor(opts?: { fetchImpl?: FetchLike; pollIntervalMs?: number }) {
-    this.fetchImpl = opts?.fetchImpl ?? ((url, init) => fetch(url, init));
+    this.fetchImpl = opts?.fetchImpl ?? hostFetch;
     this.pollIntervalMs = opts?.pollIntervalMs ?? 1200;
   }
 
@@ -47,10 +48,11 @@ export class ComfyUiClient {
   ): Promise<string> {
     const serverUrl = normalizeComfyServerUrl(config.serverUrl);
     const headers = buildComfyAuthHeaders(config);
-    const bytes = await fs.readFile(localImagePath);
+    const bytes = await getPlatform().fs.readBytes(localImagePath);
     const name = targetFilename || path.basename(localImagePath);
     const form = new FormData();
-    form.append('image', new Blob([bytes], { type: 'image/png' }), name);
+    // 宿主读出来的字节不会落在共享内存上，类型上要说明这一点 Blob 才收
+    form.append('image', new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/png' }), name);
     form.append('overwrite', 'true');
 
     return runWithTimeout(UPLOAD_TIMEOUT_MS, signal, async (reqSignal) => {

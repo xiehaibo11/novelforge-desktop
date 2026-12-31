@@ -14,10 +14,11 @@ export const SCHEMA_VERSION = 1;
 
 export const MAX_FUSION_HISTORY = 30;
 
+/** 宿主的钥匙串是异步的，所以三个方法都可以返回 Promise；调用处一律 await */
 export interface SecretCipher {
-  readonly isAvailable: () => boolean;
-  readonly encrypt: (plain: string) => string;
-  readonly decrypt: (cipherText: string) => string;
+  readonly isAvailable: () => boolean | Promise<boolean>;
+  readonly encrypt: (plain: string) => string | Promise<string>;
+  readonly decrypt: (cipherText: string) => string | Promise<string>;
 }
 
 export interface PersistedLlmSettings {

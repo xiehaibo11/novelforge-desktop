@@ -1,7 +1,10 @@
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
-import { FileUp, Loader2, Save } from 'lucide-react';
+import { FileUp, Save } from 'lucide-react';
 import { getSampleCustomWorkflowJson } from '@shared/comfyuiPresets';
 import type { ComfyUiConfig } from '@shared/types';
+import { Button } from '@renderer/components/ui/Button';
+import { Spinner } from '@renderer/components/ui/Spinner';
+import { Textarea } from '@renderer/components/ui/Textarea';
 import type { StudioSubTab } from './constants';
 
 export interface CustomWorkflowPanelProps {
@@ -40,16 +43,13 @@ export function CustomWorkflowPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleImportWorkflowJson()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40"
-          >
+          <Button variant="tinted" tone="cyber" size="sm" onClick={() => void handleImportWorkflowJson()} className="font-semibold">
             <FileUp className="w-3.5 h-3.5" />
             导入 .json 文件
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() =>
               setComfyDraft((prev) => ({
                 ...prev,
@@ -57,44 +57,30 @@ export function CustomWorkflowPanel({
                 customWorkflowJson: getSampleCustomWorkflowJson('wan22-t2v'),
               }))
             }
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-300 border border-border"
           >
             填入 Wan T2V 模板
-          </button>
+          </Button>
         </div>
       </div>
 
-      <textarea
+      <Textarea
+        size="sm"
+        aria-label="自定义 ComfyUI 工作流 JSON"
         rows={10}
         value={comfyDraft.customWorkflowJson}
-        onChange={(e) =>
-          setComfyDraft((prev) => ({ ...prev, customWorkflowJson: e.target.value }))
-        }
+        onChange={(e) => setComfyDraft((prev) => ({ ...prev, customWorkflowJson: e.target.value }))}
         placeholder='粘贴 ComfyUI 「Save (API Format)」导出的 JSON，例如：{ "3": { "class_type": "KSampler", "inputs": { ... } }, ... }'
-        className="w-full p-3 rounded-xl bg-panel border border-border text-xs font-mono text-slate-200 leading-relaxed resize-y"
+        className="font-mono leading-relaxed resize-y"
       />
 
       <div className="flex items-center justify-between pt-2">
-        <button
-          type="button"
-          onClick={() => setSubTab('workbench')}
-          className="px-4 py-2 rounded-xl text-xs font-medium bg-panel hover:bg-canvas text-slate-300 border border-border"
-        >
+        <Button variant="secondary" size="md" onClick={() => setSubTab('workbench')} className="rounded-xl font-medium">
           返回一键短剧生产台
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleSaveComfyConfig()}
-          disabled={savingConfig}
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-accent hover:bg-orange-500 text-white shadow-sm disabled:opacity-55"
-        >
-          {savingConfig ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4" />
-          )}
+        </Button>
+        <Button variant="primary" size="lg" onClick={() => void handleSaveComfyConfig()} disabled={savingConfig} className="rounded-xl font-bold">
+          {savingConfig ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           保存 ComfyUI 工作流配置
-        </button>
+        </Button>
       </div>
     </section>
   );

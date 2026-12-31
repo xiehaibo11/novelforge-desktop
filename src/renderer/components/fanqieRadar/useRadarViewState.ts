@@ -24,7 +24,6 @@ export function useRadarViewState(
   const [keyword, setKeyword] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('穿书');
   const [trendFilter, setTrendFilter] = useState<string>('');
-  const [useLlmDeconstruct, setUseLlmDeconstruct] = useState<boolean>(false);
 
   // Batch aggregation configurator state
   const [batchChannels, setBatchChannels] = useState<FanqieChannel[]>(['male', 'female']);
@@ -70,7 +69,6 @@ export function useRadarViewState(
     keyword,
     searchQuery,
     trendFilter,
-    useLlmDeconstruct,
     batchChannels,
     batchRankTypes,
     batchCategoryIds,
@@ -99,7 +97,6 @@ export function useRadarViewState(
     setKeyword,
     setSearchQuery,
     setTrendFilter,
-    setUseLlmDeconstruct,
     setBatchChannels,
     setBatchRankTypes,
     setBatchCategoryIds,

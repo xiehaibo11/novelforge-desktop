@@ -127,14 +127,10 @@ export interface ChapterGenerateRequest {
   /** 最近章节写滥的说法和收尾方式，本章要避开 */
   avoidRepeatNote?: string;
   targetWords?: number;
-  useLlm: boolean;
-  /** 自动写下一章时为 true：大模型一个字都没写出来就报错，不拿本地模板顶替 */
-  requireLlm?: boolean;
 }
 
 export interface ChapterGenerateResponse {
   text: string;
-  modeUsed: 'local' | 'llm';
   addedChars: number;
   segmentsGenerated?: number;
   generatedSceneBeats?: ChapterSceneBeat[];
@@ -158,15 +154,12 @@ export interface PlanSceneBeatsRequest {
   readonly previousChapterSummary?: string;
   readonly nextChapterOutline?: string;
   readonly avoidRepeatNote?: string;
-  readonly useLlm: boolean;
 }
 
 export interface PlanSceneBeatsResponse {
   readonly sceneBeats: ChapterSceneBeat[];
   /** AI 顺带为本章挑的写作技能 ID */
   readonly skillIds?: string[];
-  readonly modeUsed: 'local' | 'llm';
-  readonly warning?: string;
 }
 
 export type ChapterReviewCategory = 'drift' | 'canon' | 'detail' | 'character' | 'pacing';
@@ -187,7 +180,6 @@ export interface ChapterReviewRequest {
   readonly openForeshadows: readonly ForeshadowItem[];
   readonly storyLedger?: StoryLedger;
   readonly targetWords?: number;
-  readonly useLlm: boolean;
 }
 
 export interface ChapterReviewReport {
@@ -197,9 +189,7 @@ export interface ChapterReviewReport {
   readonly consistencyScore: number;
   readonly verdict: string;
   readonly issues: readonly ChapterReviewIssue[];
-  readonly modeUsed: 'local' | 'llm';
   readonly reviewedAt: string;
-  readonly warning?: string;
 }
 
 export interface ChapterReviseRequest {
@@ -210,13 +200,11 @@ export interface ChapterReviseRequest {
   readonly storyLedger?: StoryLedger;
   readonly issues: readonly ChapterReviewIssue[];
   readonly targetWords?: number;
-  readonly useLlm: boolean;
 }
 
 export interface ChapterReviseResponse {
   readonly revisedContent: string;
   readonly fixedSummary: string;
-  readonly modeUsed: 'local' | 'llm';
   readonly warning?: string;
 }
 
@@ -226,7 +214,6 @@ export interface ExtractLedgerRequest {
   readonly characters: readonly CharacterCard[];
   readonly openForeshadows: readonly ForeshadowItem[];
   readonly currentLedger: StoryLedger;
-  readonly useLlm: boolean;
 }
 
 export interface ExtractLedgerResponse {
@@ -236,8 +223,6 @@ export interface ExtractLedgerResponse {
   readonly characterStateUpdates: ReadonlyArray<{ readonly name: string; readonly currentState: string }>;
   readonly resolvedForeshadowIds: readonly string[];
   readonly newForeshadows: readonly ForeshadowItem[];
-  readonly modeUsed: 'local' | 'llm';
-  readonly warning?: string;
 }
 
 export interface WriterProgressEvent {
@@ -275,13 +260,10 @@ export interface NextChapterOutlineRequest {
   readonly storyLedger?: StoryLedger;
   /** 作者已经自己填了的细纲，规划时必须围绕它来 */
   readonly draftOutline?: DraftOutline;
-  readonly useLlm: boolean;
 }
 
 export type DraftOutline = Pick<ChapterItem, 'outlineHook' | 'outlineConflict' | 'outlinePayoff'>;
 
 export interface NextChapterOutlineResponse {
   readonly chapter: ChapterItem;
-  readonly modeUsed: 'local' | 'llm';
-  readonly warning?: string;
 }

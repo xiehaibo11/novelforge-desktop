@@ -73,7 +73,6 @@ export interface DramaStoryboardRequest {
   readonly shotCount?: number;
   readonly aspectRatio: DramaAspectRatio;
   readonly visualStyle: DramaVisualStyle;
-  readonly useLlm: boolean;
 }
 
 export interface DramaRenderShotRequest {
@@ -98,7 +97,6 @@ export interface DramaOneClickRequest {
   readonly aspectRatio: DramaAspectRatio;
   readonly visualStyle: DramaVisualStyle;
   readonly engine: DramaRenderEngine;
-  readonly useLlm: boolean;
   readonly enableTts: boolean;
   readonly enableSubtitleBurn: boolean;
 }

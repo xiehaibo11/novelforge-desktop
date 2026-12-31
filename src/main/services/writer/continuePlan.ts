@@ -62,7 +62,7 @@ export function buildContinueSegmentPlans(
     {
       title: '续写第 1 段 · 融书氛围铺压与细节博弈',
       ratio: 0.34,
-      instruction: `紧接前文末尾无缝续写：${focusDirective}。放大眼前的危局或信息差，多写具象器物、微动作、神态反应与锋利短句对话，暂不揭晓最终底牌。`,
+      instruction: `紧接前文末尾无缝续写：${focusDirective}。放大眼前的危局或信息差，用动作和锋利的短句对话推进，名词前不堆修饰词，暂不揭晓最终底牌。`,
     },
     {
       title: '续写第 2 段 · 融合机制爆发与破局爽点',

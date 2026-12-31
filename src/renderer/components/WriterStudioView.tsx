@@ -20,7 +20,8 @@ export function WriterStudioView(props: WriterStudioViewProps): ReactElement {
 
       {s.fusionHistory.length > 0 &&
         s.selectedImportBlueprint &&
-        s.project.sourceBlueprintId !== s.fusionHistory[0].id && (
+        // 看整个书库：蓝图已经写成了别的书，换书后就不再提示载入（误点会清空眼前这本）
+        !props.projects.some((p) => p.sourceBlueprintId === s.fusionHistory[0].id) && (
           <WriterFusionBanner {...s} selectedImportBlueprint={s.selectedImportBlueprint} />
         )}
 

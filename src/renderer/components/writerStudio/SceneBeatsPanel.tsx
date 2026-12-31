@@ -1,7 +1,14 @@
-import { MapPin, Loader2, Sparkles } from 'lucide-react';
+import { MapPin, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import type { ChapterSceneBeat } from '@shared/types';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Spinner } from '../ui/Spinner';
+
+// 分场卡里的小输入框：比标准 xs 再紧一点，四张卡才排得下
+const BEAT_INPUT = 'px-2 rounded-md';
 
 export interface SceneBeatsPanelProps {
   beats: ChapterSceneBeat[];
@@ -35,18 +42,14 @@ export function SceneBeatsPanel({
     <div className="pt-2.5 mt-1 border-t border-border/70 md:col-span-2 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <MapPin className="w-3.5 h-3.5 text-cyber shrink-0" />
+          <MapPin className="w-3.5 h-3.5 text-cyber-ink shrink-0" />
           <span className="text-[11px] font-semibold text-slate-200">
             写前 4 幕分场剧本卡（防跑偏 · 锁地点与五感细节）
           </span>
           {beats.length > 0 ? (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
-              已锁 {beats.length} 幕
-            </span>
+            <Badge tone="success" className="font-semibold">已锁 {beats.length} 幕</Badge>
           ) : (
-            <span className="px-1.5 py-0.5 rounded text-[10px] bg-surface text-slate-400 border border-border">
-              未拆场
-            </span>
+            <Badge className="font-normal text-slate-400">未拆场</Badge>
           )}
         </div>
 
@@ -60,39 +63,36 @@ export function SceneBeatsPanel({
             />
             开写前自动拆场
           </label>
-          <button
-            type="button"
+          <Button
+            variant="tinted"
+            size="xs"
             onClick={() => {
               setExpanded(true);
               onPlanBeats();
             }}
             disabled={disabled || planning}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50"
+            className="gap-1"
           >
-            {planning ? (
-              <Loader2 className="w-3 h-3 animate-spin" />
-            ) : (
-              <Sparkles className="w-3 h-3" />
-            )}
+            {planning ? <Spinner className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
             {beats.length > 0 ? '重拆 4 幕剧本' : 'AI 拆场锁定细节'}
-          </button>
+          </Button>
           {beats.length > 0 && (
             <>
-              <button
-                type="button"
+              <Button
+                variant="link"
                 onClick={() => setExpanded((prev) => !prev)}
-                className="text-[11px] text-slate-400 hover:text-slate-200"
+                className="text-[11px] font-normal hover:text-slate-200"
               >
                 {expanded ? '收起剧本' : '查看/编辑'}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="link"
                 onClick={onClearBeats}
                 title="清空本章分场剧本"
-                className="text-[11px] text-slate-500 hover:text-rose-400"
+                className="text-[11px] font-normal text-slate-500 hover:text-danger"
               >
                 清空
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -106,19 +106,17 @@ export function SceneBeatsPanel({
               className="p-2.5 rounded-xl bg-surface/90 border border-border space-y-1.5 text-[11px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="px-1.5 py-0.5 rounded font-mono font-bold bg-accent/15 text-accent border border-accent/35 shrink-0">
-                  第{beat.actNo}幕
-                </span>
-                <input
-                  type="text"
+                <Badge tone="accent" className="text-[11px] font-mono font-bold">第{beat.actNo}幕</Badge>
+                <Input
+                  size="xs"
                   value={beat.location}
                   onChange={(e) => updateBeat(idx, { location: e.target.value })}
                   placeholder="精确地点（如：废丹房炉灶旁）"
-                  className="flex-1 min-w-0 px-2 py-1 rounded-md bg-panel border border-border text-slate-100 font-semibold focus:outline-none focus:border-cyber/60"
+                  className={`flex-1 min-w-0 font-semibold ${BEAT_INPUT}`}
                 />
               </div>
-              <input
-                type="text"
+              <Input
+                size="xs"
                 value={beat.charactersPresent.join('、')}
                 onChange={(e) =>
                   updateBeat(idx, {
@@ -129,17 +127,17 @@ export function SceneBeatsPanel({
                   })
                 }
                 placeholder="出场人物（顿号隔开）"
-                className="w-full px-2 py-1 rounded-md bg-panel border border-border text-slate-300 focus:outline-none focus:border-cyber/60"
+                className={`text-slate-300 ${BEAT_INPUT}`}
               />
-              <input
-                type="text"
+              <Input
+                size="xs"
                 value={beat.goal}
                 onChange={(e) => updateBeat(idx, { goal: e.target.value })}
                 placeholder="本幕核心动作与博弈节拍…"
-                className="w-full px-2 py-1 rounded-md bg-panel border border-border text-slate-200 focus:outline-none focus:border-cyber/60"
+                className={`text-slate-200 ${BEAT_INPUT}`}
               />
-              <input
-                type="text"
+              <Input
+                size="xs"
                 value={beat.sensoryAnchors.join('；')}
                 onChange={(e) =>
                   updateBeat(idx, {
@@ -150,22 +148,22 @@ export function SceneBeatsPanel({
                   })
                 }
                 placeholder="感官/器物细节锚点（分号隔开）…"
-                className="w-full px-2 py-1 rounded-md bg-panel border border-border text-amber-200/90 placeholder:text-slate-500 focus:outline-none focus:border-amber-500/50"
+                className={`text-warning ${BEAT_INPUT}`}
               />
               <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="text"
+                <Input
+                  size="xs"
                   value={beat.startState}
                   onChange={(e) => updateBeat(idx, { startState: e.target.value })}
                   placeholder="起点状态"
-                  className="px-2 py-1 rounded-md bg-panel border border-border text-slate-400 focus:outline-none focus:border-cyber/60"
+                  className={`text-slate-400 ${BEAT_INPUT}`}
                 />
-                <input
-                  type="text"
+                <Input
+                  size="xs"
                   value={beat.endState}
                   onChange={(e) => updateBeat(idx, { endState: e.target.value })}
                   placeholder="终点红线（禁越界）"
-                  className="px-2 py-1 rounded-md bg-panel border border-border text-slate-400 focus:outline-none focus:border-accent/60"
+                  className={`text-slate-400 ${BEAT_INPUT}`}
                 />
               </div>
             </div>

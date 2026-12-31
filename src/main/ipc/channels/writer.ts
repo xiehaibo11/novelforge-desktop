@@ -6,6 +6,7 @@ import { withChapterLock } from '../../services/writer/chapterLock';
 import { buildGeneratedChapterPatch } from '../../services/writer/generatedChapterPatch';
 import type { IpcHandlerDeps } from '../deps';
 import { registerChannel } from '../registerChannel';
+import { emitUiEvent } from '../uiEvents';
 import { toSafeResult, validationError } from '../safeResult';
 import { parseChapterGenerateRequest } from '../validators/writerGenerate';
 import { parseExtractLedgerRequest, parseLaunchFromBlueprintRequest, parseNextChapterOutlineRequest } from '../validators/writerPipeline';
@@ -13,7 +14,7 @@ import { parseChapterReviewRequest, parseChapterReviseRequest, parsePlanSceneBea
 
 export function registerWriterChannels(deps: IpcHandlerDeps): void {
   const { storage, writer } = deps;
-  registerChannel<ChapterGenerateResponse>(IPC_CHANNELS.WRITER_GENERATE, async (event, rawReq) => {
+  registerChannel<ChapterGenerateResponse>(IPC_CHANNELS.WRITER_GENERATE, async (_event, rawReq) => {
     const req = parseChapterGenerateRequest(rawReq);
     if (!req) {
       return validationError('写作扩写/续写请求参数无效');
@@ -21,12 +22,7 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
     return toSafeResult(() => withChapterLock(req.chapter.id, '写作', async () => {
       const originProjectId = req.projectId ?? (await storage.getActiveProjectId());
       const result = await writer.generateChapterText(req, (progress: WriterProgressEvent) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send(IPC_CHANNELS.WRITER_PROGRESS, {
-            ...progress,
-            projectId: originProjectId,
-          });
-        }
+        emitUiEvent(IPC_CHANNELS.WRITER_PROGRESS, { ...progress, projectId: originProjectId });
       }, await storage.getActiveChapters(originProjectId));
       // 主进程兜底自动落盘：严格按发起任务时的 originProjectId 写入，避免中途切换项目导致串写
       try {

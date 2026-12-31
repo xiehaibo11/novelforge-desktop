@@ -1,5 +1,9 @@
-import { Loader2, Rocket } from 'lucide-react';
+import { Rocket } from 'lucide-react';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
+import { cn } from '../ui/cn';
+import { inputVariants } from '../ui/Input';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
 import type { ChapterItem } from '@shared/types';
 
 export interface UsedAiSelectProps {
@@ -15,7 +19,7 @@ export function UsedAiSelect({ usedAi, setUsedAi }: UsedAiSelectProps): ReactEle
       <select
         value={usedAi ? 'yes' : 'no'}
         onChange={(e) => setUsedAi(e.target.value === 'yes')}
-        className="px-2.5 py-1.5 rounded-lg bg-panel border border-border text-slate-100"
+        className={cn(inputVariants({ size: 'xs' }), 'w-auto')}
       >
         <option value="yes">是</option>
         <option value="no">否</option>
@@ -42,17 +46,18 @@ export function FanqiePublishBox({
 }: FanqiePublishBoxProps): ReactElement {
   return (
     <div className="p-3 rounded-xl bg-accent/10 border border-accent/40 space-y-2 text-xs">
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full font-bold"
         onClick={() => void onPublish(chapter.id)}
         disabled={publishing || !loggedIn}
-        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-bold bg-accent hover:bg-orange-500 text-white transition-colors disabled:opacity-45"
       >
-        {publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />}
+        {publishing ? <Spinner className="w-4 h-4" /> : <Rocket className="w-4 h-4" />}
         {publishing ? '正在发布，请看弹出的番茄窗口…' : '一键发布本章到番茄'}
-      </button>
+      </Button>
       <UsedAiSelect usedAi={usedAi} setUsedAi={setUsedAi} />
-      {!loggedIn && <p className="text-[11px] text-amber-300">请先在右侧扫码登录番茄。</p>}
+      {!loggedIn && <p className="text-[11px] text-warning">请先在右侧扫码登录番茄。</p>}
     </div>
   );
 }

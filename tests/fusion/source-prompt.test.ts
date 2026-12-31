@@ -4,14 +4,13 @@ import type { DeconstructedBook } from '@shared/types';
 import { FusionService } from '../../src/main/services/fusionService';
 import { buildDirectoryDigest } from '../../src/main/services/fusion/fusionGeneration';
 import { findLeakedSourceTerms } from '../../src/main/services/fusion/sourceTerms';
-import { createConfiguredLlm } from './fixtures';
+import { createConfiguredLlm, localScaffold } from './fixtures';
 
 const CHAPTER_NAMES = ['新书感言', '雷火馆', '神通骨', '次天品神通骨', '佛怒火莲', '神通前四境', '四大神通馆'];
 
-async function shentongBook(service: FusionService): Promise<DeconstructedBook> {
-  const local = await service.deconstructBook({
+async function shentongBook(): Promise<DeconstructedBook> {
+  const local = await localScaffold.deconstructBook({
     book: { bookId: 'st', title: '神通者', author: '作者', category: '架空', tags: ['东方玄幻'], abstract: '' },
-    useLlm: false,
   });
   return { ...local, sourceChapters: CHAPTER_NAMES.map((name, i) => ({ order: i, title: `第${i}章 ${name}` })) };
 }
@@ -38,11 +37,12 @@ describe('拆书融书：书名要从所选拆书内容来', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     const service = new FusionService(async () => createConfiguredLlm());
-    const book = await shentongBook(service);
-    await service.generateFusion(
-      { sourceIds: [book.id], projectTitle: '', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS, useLlm: true, sourceDrivenOnly: true },
+    const book = await shentongBook();
+    // 回的是空对象：蓝图不采用并报错，不拿本地模板顶替；这里只核对发出去的提示词
+    await expect(service.generateFusion(
+      { sourceIds: [book.id], projectTitle: '', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS, sourceDrivenOnly: true },
       [book],
-    );
+    )).rejects.toThrow('蓝图没有生成');
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { messages: { content: string }[] };
     const prompt = body.messages.map((m) => m.content).join('\n');
     expect(prompt).toContain('章节目录脉络');
@@ -61,7 +61,7 @@ describe('拆书融书：书名要从所选拆书内容来', () => {
   it('细纲照搬参考书章名时点名重写一次；重写后仍有就提醒作者', async () => {
     const outline = (place: string): string =>
       JSON.stringify({
-        logline: '少年守炉', worldRule: '开骨看火候', goldenFinger: '旧炉补残谱',
+        logline: '少年守炉', worldRule: '开骨看火候', goldenFinger: '旧炉补残谱', protagonistCard: '陈烬：守炉学徒',
         goldenThreeChapters: [1, 2, 3].map((n) => ({ chapterNo: n, title: `守炉第${n}夜`, hook: `他进了${place}`, conflict: '有人堵门', payoff: '破局', memeLine: '记账' })),
       });
     const run = async (second: string): Promise<{ calls: number; hook: string; warning?: string }> => {
@@ -71,9 +71,9 @@ describe('拆书融书：书名要从所选拆书内容来', () => {
       );
       vi.stubGlobal('fetch', fetchMock);
       const service = new FusionService(async () => createConfiguredLlm());
-      const book = await shentongBook(service);
+      const book = await shentongBook();
       const res = await service.generateFusion(
-        { sourceIds: [book.id], projectTitle: '', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS, useLlm: true, sourceDrivenOnly: true },
+        { sourceIds: [book.id], projectTitle: '', premise: '', styles: [], weights: DEFAULT_FUSION_WEIGHTS, sourceDrivenOnly: true },
         [book],
       );
       return { calls: fetchMock.mock.calls.length, hook: res.goldenThreeChapters[0]?.hook ?? '', warning: res.warning };

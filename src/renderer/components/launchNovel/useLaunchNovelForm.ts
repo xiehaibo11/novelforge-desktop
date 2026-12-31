@@ -14,10 +14,8 @@ export interface UseLaunchNovelFormOptions {
   readonly initialMode: 'new-project' | 'apply-current';
   readonly initialStartChapterNo: number;
   readonly titleReports?: Record<string, TitleUniquenessReport>;
-  readonly launching: boolean;
   readonly hasWrittenChapters?: boolean;
   readonly onConfirm: (req: LaunchFromBlueprintRequest, autoStartWrite: boolean) => Promise<void>;
-  readonly onClose: () => void;
 }
 
 export function useLaunchNovelForm({
@@ -26,10 +24,8 @@ export function useLaunchNovelForm({
   initialMode,
   initialStartChapterNo,
   titleReports,
-  launching,
   hasWrittenChapters,
   onConfirm,
-  onClose,
 }: UseLaunchNovelFormOptions): {
   readonly bestDefaultTitle: string;
   readonly chosenTitle: string;
@@ -102,16 +98,6 @@ export function useLaunchNovelForm({
     setTitleCheckError(null);
     setTitleCheckNote(null);
   }, [chosenTitle]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !launching && !checkingTitle) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [checkingTitle, launching, onClose]);
 
   async function handleSubmit(): Promise<void> {
     if (needsReplaceConfirm && !confirmingReplace) {

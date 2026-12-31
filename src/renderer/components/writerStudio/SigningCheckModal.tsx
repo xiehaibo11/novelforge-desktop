@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Stamp, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Stamp, XCircle } from 'lucide-react';
 import type { DesktopApi } from '@shared/ipc';
 import type { ChapterItem } from '@shared/types';
 import { checkSigningBasics, SIGNING_MODES, type SigningCheckItem, type SigningMode, type SigningProgress } from '@shared/signing';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Dialog, DialogContent, DialogFooter } from '../ui/Dialog';
+import { Spinner } from '../ui/Spinner';
+import { ToggleChip } from '../ui/ToggleChip';
 
 export interface SigningCheckModalProps {
   readonly api: DesktopApi;
@@ -13,6 +18,8 @@ export interface SigningCheckModalProps {
   readonly progress: SigningProgress;
   readonly onOpenCreatorPortal?: () => void;
   readonly onClose: () => void;
+  /** 弹窗挂到哪个节点下：写作页切走时只是隐藏，要挂在写作页里面才会跟着隐藏 */
+  readonly container?: HTMLElement | null;
 }
 
 type AiCheckState =
@@ -21,9 +28,9 @@ type AiCheckState =
   | { readonly status: 'done'; readonly item: SigningCheckItem };
 
 const STATUS_ICON = {
-  pass: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />,
-  warn: <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />,
-  fail: <XCircle className="w-4 h-4 text-red-400 shrink-0" />,
+  pass: <CheckCircle2 className="w-4 h-4 text-success shrink-0" />,
+  warn: <AlertTriangle className="w-4 h-4 text-warning shrink-0" />,
+  fail: <XCircle className="w-4 h-4 text-danger shrink-0" />,
 } as const;
 
 const WANBEN_RULES: readonly string[] = [
@@ -51,7 +58,7 @@ const LIANZAI_RULES: readonly string[] = [
 ];
 
 /** 签约前体检：基础检查本地即时算，AI 味看章节上存的 AI 检测分 */
-export function SigningCheckModal({ api, chapters, mode, onModeChange, progress, onOpenCreatorPortal, onClose }: SigningCheckModalProps): ReactElement {
+export function SigningCheckModal({ api, chapters, mode, onModeChange, progress, onOpenCreatorPortal, onClose, container }: SigningCheckModalProps): ReactElement {
   const basics = useMemo(() => checkSigningBasics(chapters, progress.totalWords, mode), [chapters, progress.totalWords, mode]);
   const thresholds = SIGNING_MODES[mode].thresholds;
   const rules = mode === 'lianzai' ? LIANZAI_RULES : mode === 'banlianzai' ? BANLIANZAI_RULES : WANBEN_RULES;
@@ -94,14 +101,6 @@ export function SigningCheckModal({ api, chapters, mode, onModeChange, progress,
     };
   }, [api, chapters, retryTick]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const items = aiCheck.status === 'done' ? [...basics, aiCheck.item] : basics;
   const hasFail = items.some((i) => i.status === 'fail');
   const verdict =
@@ -114,118 +113,107 @@ export function SigningCheckModal({ api, chapters, mode, onModeChange, progress,
           : `基础体检通过。确认${mode === 'banlianzai' ? '' : '结局写完、'}封面书名已换，开篇几章各跑一次「主编审稿」，再去作家后台申请（一本书只有 3 次机会）。`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="签约前体检"
-        className="w-full max-w-xl max-h-[86vh] overflow-y-auto rounded-2xl border border-border bg-surface p-5 space-y-4 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-            <Stamp className="w-4 h-4 text-accent" />
+    // 点遮罩、按 Esc、点右上角都会关，由 Dialog 统一处理
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent
+        container={container}
+        className="max-w-xl max-h-[86vh]"
+        title={
+          <span className="flex items-center gap-2">
+            <Stamp className="w-4 h-4 text-accent-ink" />
             签约前体检（番茄长篇）
-          </h2>
-          <button type="button" onClick={onClose} aria-label="关闭" className="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-panel">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+          </span>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(SIGNING_MODES) as SigningMode[]).map((m) => (
+              <ToggleChip key={m} tone="accent" selected={m === mode} onClick={() => onModeChange(m)} className="text-xs">
+                {SIGNING_MODES[m].label}
+              </ToggleChip>
+            ))}
+          </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(SIGNING_MODES) as SigningMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => onModeChange(m)}
-              aria-pressed={m === mode}
-              className={`px-2.5 py-1 rounded-lg text-xs border transition-colors ${
-                m === mode ? 'bg-accent/20 text-accent border-accent/50' : 'bg-panel text-slate-300 border-border hover:bg-canvas'
-              }`}
-            >
-              {SIGNING_MODES[m].label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {thresholds.map((t, idx) => (
-            <span
-              key={t}
-              className={`px-2.5 py-1 rounded-full text-xs font-mono tabular-nums border ${
-                idx < progress.reachedTier ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-panel text-slate-400 border-border'
-              }`}
-            >
-              {idx < progress.reachedTier ? '✓ ' : ''}
-              {t / 10000} 万字档
-            </span>
-          ))}
-          <span className="ml-auto text-xs text-slate-400 font-mono tabular-nums">本地 {progress.totalWords.toLocaleString()} 字</span>
-        </div>
-
-        <ul className="space-y-1.5 rounded-xl border border-border bg-panel/60 p-3 text-xs leading-relaxed text-slate-300 list-disc pl-6">
-          {rules.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-
-        <div className="space-y-2">
-          {items.map((item) => (
-            <div key={item.id} className="flex items-start gap-2.5 rounded-lg border border-border bg-canvas/40 px-3 py-2">
-              {STATUS_ICON[item.status]}
-              <div className="min-w-0">
-                <div className="text-sm text-slate-100">{item.label}</div>
-                <div className="text-xs text-slate-400 mt-0.5">{item.detail}</div>
-              </div>
-            </div>
-          ))}
-          {aiCheck.status === 'loading' && (
-            <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-400">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              正在检测各章 AI 味…
-            </div>
-          )}
-          {aiCheck.status === 'error' && (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-amber-300">
-              <span className="inline-flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                AI 味检测没跑成：{aiCheck.message}
-              </span>
-              <button
-                type="button"
-                onClick={() => setRetryTick((t) => t + 1)}
-                className="px-2 py-0.5 rounded bg-panel hover:bg-canvas text-slate-200 border border-border shrink-0"
+          <div className="flex items-center gap-2">
+            {thresholds.map((t, idx) => (
+              <Badge
+                key={t}
+                pill
+                size="md"
+                tone={idx < progress.reachedTier ? 'success' : 'neutral'}
+                className={`py-1 font-mono tabular-nums ${idx < progress.reachedTier ? '' : 'bg-panel text-slate-400'}`}
               >
-                重试检测
-              </button>
-            </div>
-          )}
+                {idx < progress.reachedTier ? '✓ ' : ''}
+                {t / 10000} 万字档
+              </Badge>
+            ))}
+            <span className="ml-auto text-xs text-slate-400 font-mono tabular-nums">本地 {progress.totalWords.toLocaleString()} 字</span>
+          </div>
+
+          <ul className="space-y-1.5 rounded-xl border border-border bg-panel/60 p-3 text-xs leading-relaxed text-slate-300 list-disc pl-6">
+            {rules.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+
+          <div className="space-y-2">
+            {items.map((item) => (
+              <div key={item.id} className="flex items-start gap-2.5 rounded-lg border border-border bg-canvas/40 px-3 py-2">
+                {STATUS_ICON[item.status]}
+                <div className="min-w-0">
+                  <div className="text-sm text-slate-100">{item.label}</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{item.detail}</div>
+                </div>
+              </div>
+            ))}
+            {aiCheck.status === 'loading' && (
+              <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-400">
+                <Spinner />
+                正在检测各章 AI 味…
+              </div>
+            )}
+            {aiCheck.status === 'error' && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-warning">
+                <span className="inline-flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  AI 味检测没跑成：{aiCheck.message}
+                </span>
+                <Button size="xs" onClick={() => setRetryTick((t) => t + 1)} className="shrink-0">
+                  重试检测
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <p className={`text-sm ${hasFail || progress.reachedTier === 0 ? 'text-warning' : 'text-success'}`}>{verdict}</p>
+          <p className="text-[11px] text-slate-500">
+            体检按已保存的章节计算；平台按已发布、已过审的字数判定，软件不能替你提交签约，申请和填合同要本人在作家后台操作。
+          </p>
         </div>
-
-        <p className={`text-sm ${hasFail || progress.reachedTier === 0 ? 'text-amber-300' : 'text-emerald-300'}`}>{verdict}</p>
-        <p className="text-[11px] text-slate-500">
-          体检按已保存的章节计算；平台按已发布、已过审的字数判定，软件不能替你提交签约，申请和填合同要本人在作家后台操作。
-        </p>
-
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-3.5 py-2 rounded-lg text-sm bg-panel hover:bg-canvas text-slate-200 border border-border">
+        <DialogFooter>
+          <Button size="lg" onClick={onClose}>
             关闭
-          </button>
+          </Button>
           {onOpenCreatorPortal && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
               onClick={() => {
                 onClose();
                 onOpenCreatorPortal();
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-accent hover:bg-orange-500 text-white"
             >
               <ExternalLink className="w-4 h-4" />
               打开番茄作家后台
-            </button>
+            </Button>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

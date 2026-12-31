@@ -1,7 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { ReactElement } from 'react';
-import { AlertCircle, CheckCircle2, Cpu, Loader2, Plug, Save, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Cpu, Plug, Save, ShieldCheck } from 'lucide-react';
 import type { AppSettings, CliAuthProvider, CliProviderAuthStatus, LlmProviderPreset } from '@shared/types';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
+import { cn } from '../ui/cn';
 import type { ConnectionTestResult } from './settingsTypes';
 import { LlmConfigPanel } from './LlmConfigPanel';
 import { LlmProviderPicker } from './LlmProviderPicker';
@@ -48,116 +52,100 @@ export function LlmSection({
   handleSaveSettings,
 }: LlmSectionProps): ReactElement {
   return (
-      <section className="bg-surface border border-border rounded-2xl p-5 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-border/80">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-cyber/15 border border-cyber/30 flex items-center justify-center shrink-0">
-              <Cpu className="w-4 h-4 text-cyber" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100">
-                大模型接入配置（支持会员免 Key 登录 · 官方 API 预配好仅需填密钥）
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                OpenAI (Codex)、Claude Code 与 Google (Antigravity) 均可直接使用会员账号免 Key 登录；Gemini / Claude / OpenAI / DeepSeek 接口已内置配好，只需粘贴密钥即可。
-              </p>
-            </div>
+    <section className="bg-surface border border-border rounded-2xl p-5 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-border/80">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-cyber/15 border border-cyber/30 flex items-center justify-center shrink-0">
+            <Cpu className="w-4 h-4 text-cyber-ink" />
           </div>
-
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 shrink-0">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            safeStorage 加密落盘 · 导出自动脱敏
-          </span>
-        </div>
-        <LlmProviderPicker draft={draft} cliAuthMap={cliAuthMap} handleSelectPreset={handleSelectPreset} />
-
-        {/* Dynamic Configuration Panel */}
-        <LlmConfigPanel
-          draft={draft}
-          setDraft={setDraft}
-          cliAuthMap={cliAuthMap}
-          cliAuthLoading={cliAuthLoading}
-          cliLoggingIn={cliLoggingIn}
-          showApiKey={showApiKey}
-          setShowApiKey={setShowApiKey}
-          showAdvancedEndpoint={showAdvancedEndpoint}
-          setShowAdvancedEndpoint={setShowAdvancedEndpoint}
-          refreshCliAuth={refreshCliAuth}
-          handleCliLogin={handleCliLogin}
-          handleCliLogout={handleCliLogout}
-        />
-
-        {/* Test Connection + Save Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/70">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void handleTestConnection()}
-              disabled={testing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 transition-colors disabled:opacity-50"
-            >
-              {testing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Plug className="w-3.5 h-3.5" />
-              )}
-              {testing ? '正在测试连通性…' : '测试连接'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleSaveSettings()}
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-accent hover:bg-orange-500 text-white transition-colors disabled:opacity-50"
-            >
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              保存配置
-            </button>
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">
+              大模型接入配置（支持会员免 Key 登录 · 官方 API 预配好仅需填密钥）
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              OpenAI (Codex)、Claude Code 与 Google (Antigravity) 均可直接使用会员账号免 Key 登录；Gemini / Claude / OpenAI / DeepSeek 接口已内置配好，只需粘贴密钥即可。
+            </p>
           </div>
-
-          <span className="text-[11px] text-slate-500">
-            测试连接直接使用当前表单中的未保存参数，验证通过后再保存即可。
-          </span>
         </div>
 
-        {/* Test Result Card */}
-        {testResult && (
-          <div
-            className={`p-4 rounded-xl border text-xs space-y-2 ${
-              testResult.ok
-                ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-100'
-                : 'bg-rose-500/10 border-rose-500/35 text-rose-100'
-            }`}
-          >
-            {testResult.ok ? (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
-                    <CheckCircle2 className="w-4 h-4" />
-                    连通性验证通过
-                  </span>
-                  <div className="flex items-center gap-3 font-mono tabular-nums text-emerald-200">
-                    <span>模型：{testResult.model}</span>
-                    <span>延迟：{testResult.latencyMs} ms</span>
-                  </div>
-                </div>
-                {testResult.preview && (
-                  <p className="p-2.5 rounded-lg bg-canvas/70 border border-emerald-500/20 text-slate-200 leading-relaxed">
-                    回复预览：{testResult.preview}
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-rose-300">模型连接测试未通过</p>
-                  <p className="text-rose-200/90 mt-0.5">{testResult.errorMessage}</p>
+        <Badge tone="success" size="sm" className="px-2.5 py-1 rounded-lg font-normal">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          密钥加密保存在本机，钥匙存在 macOS 钥匙串 · 导出自动脱敏
+        </Badge>
+      </div>
+      <LlmProviderPicker draft={draft} cliAuthMap={cliAuthMap} handleSelectPreset={handleSelectPreset} />
+
+      <LlmConfigPanel
+        draft={draft}
+        setDraft={setDraft}
+        cliAuthMap={cliAuthMap}
+        cliAuthLoading={cliAuthLoading}
+        cliLoggingIn={cliLoggingIn}
+        showApiKey={showApiKey}
+        setShowApiKey={setShowApiKey}
+        showAdvancedEndpoint={showAdvancedEndpoint}
+        setShowAdvancedEndpoint={setShowAdvancedEndpoint}
+        refreshCliAuth={refreshCliAuth}
+        handleCliLogin={handleCliLogin}
+        handleCliLogout={handleCliLogout}
+      />
+
+      {/* 测试连接 + 保存 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/70">
+        <div className="flex items-center gap-2.5">
+          <Button variant="tinted" size="md" onClick={() => void handleTestConnection()} disabled={testing}>
+            {testing ? <Spinner /> : <Plug className="w-3.5 h-3.5" />}
+            {testing ? '正在测试连通性…' : '测试连接'}
+          </Button>
+
+          <Button variant="primary" size="md" onClick={() => void handleSaveSettings()} disabled={saving} className="px-4">
+            {saving ? <Spinner /> : <Save className="w-3.5 h-3.5" />}
+            保存配置
+          </Button>
+        </div>
+
+        <span className="text-[11px] text-slate-500">
+          测试连接直接使用当前表单中的未保存参数，验证通过后再保存即可。
+        </span>
+      </div>
+
+      {testResult && (
+        <div
+          role="status"
+          className={cn(
+            'p-4 rounded-xl border text-xs space-y-2',
+            testResult.ok ? 'bg-success/10 border-success/35' : 'bg-danger/10 border-danger/35',
+          )}
+        >
+          {testResult.ok ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-success">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <CheckCircle2 className="w-4 h-4" />
+                  连通性验证通过
+                </span>
+                <div className="flex items-center gap-3 font-mono tabular-nums">
+                  <span>模型：{testResult.model}</span>
+                  <span>延迟：{testResult.latencyMs} ms</span>
                 </div>
               </div>
-            )}
-          </div>
-        )}
-      </section>
+              {testResult.preview && (
+                <p className="p-2.5 rounded-lg bg-canvas/70 border border-success/20 text-slate-200 leading-relaxed">
+                  回复预览：{testResult.preview}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="flex items-start gap-2 text-danger">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">模型连接测试未通过</p>
+                <p className="mt-0.5">{testResult.errorMessage}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

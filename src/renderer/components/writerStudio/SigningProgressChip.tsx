@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import type { DesktopApi } from '@shared/ipc';
 import type { ChapterItem } from '@shared/types';
 import { computeSigningProgress, DEFAULT_SIGNING_MODE, isSigningMode, SIGNING_MODES, type SigningMode } from '@shared/signing';
+import { Button } from '../ui/Button';
 import { SigningCheckModal } from './SigningCheckModal';
 
 export interface SigningProgressChipProps {
@@ -28,6 +29,8 @@ function readMode(projectId: string): SigningMode {
 /** 顶部签约进度：没到档显示还差多少，到档后提示去体检 */
 export function SigningProgressChip({ api, projectId, chapters, totalBookWords, onOpenCreatorPortal }: SigningProgressChipProps): ReactElement {
   const [open, setOpen] = useState<boolean>(false);
+  // 体检弹窗挂在这个不占位置的节点下，跟着写作页一起隐藏
+  const [modalHost, setModalHost] = useState<HTMLElement | null>(null);
   const [mode, setMode] = useState<SigningMode>(() => readMode(projectId));
   useEffect(() => setMode(readMode(projectId)), [projectId]);
 
@@ -51,18 +54,17 @@ export function SigningProgressChip({ api, projectId, chapters, totalBookWords, 
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant={reached ? 'tinted' : 'secondary'}
+        tone="success"
+        size="xs"
         onClick={() => setOpen(true)}
         title="点开看番茄签约规则（完本 / 半连载 / 连载）并做签约前体检"
-        className={`px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums border whitespace-nowrap transition-colors ${
-          reached
-            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'
-            : 'bg-panel text-slate-300 border-border hover:bg-canvas'
-        }`}
+        className={`px-2 py-0.5 rounded-full font-mono font-normal tabular-nums whitespace-nowrap ${reached ? '' : 'text-slate-300'}`}
       >
         {label}
-      </button>
+      </Button>
+      <span ref={setModalHost} className="contents" />
       {open && (
         <SigningCheckModal
           api={api}
@@ -72,6 +74,7 @@ export function SigningProgressChip({ api, projectId, chapters, totalBookWords, 
           progress={progress}
           onOpenCreatorPortal={onOpenCreatorPortal}
           onClose={() => setOpen(false)}
+          container={modalHost}
         />
       )}
     </>

@@ -6,6 +6,7 @@ import { DEFAULT_PROJECT } from '@shared/constants';
 import type { FusionBlueprint, WriterProgressEvent } from '@shared/types';
 import { StorageService } from '../../src/main/services/storageService';
 import { WriterService } from '../../src/main/services/writerService';
+import { extractLocalChapterLedger } from '../../src/main/services/writer/ledgerExtract';
 import { createUnconfiguredLlm, createConfiguredLlm, SAMPLE_CHAPTER, SAMPLE_CHARACTERS, SAMPLE_FORESHADOWS } from './fixtures';
 
 describe('WriterService LLM 调用与四幕接力', () => {
@@ -19,18 +20,15 @@ describe('WriterService LLM 调用与四幕接力', () => {
     }
   });
 
-  it('uses LLM mode when configured and falls back cleanly when unconfigured', async () => {
+  it('uses LLM mode when configured and reports an error when unconfigured', async () => {
     const unconfiguredWriter = new WriterService(async () => createUnconfiguredLlm());
-    const fallback = await unconfiguredWriter.generateChapterText({
+    await expect(unconfiguredWriter.generateChapterText({
       mode: 'expand',
       chapter: SAMPLE_CHAPTER,
       project: DEFAULT_PROJECT,
       characters: SAMPLE_CHARACTERS,
       openForeshadows: SAMPLE_FORESHADOWS,
-      useLlm: true,
-    });
-    expect(fallback.modeUsed).toBe('local');
-    expect(fallback.warning).toBeTruthy();
+    })).rejects.toThrow('还没接入 AI');
 
     vi.stubGlobal(
       'fetch',
@@ -57,9 +55,7 @@ describe('WriterService LLM 调用与四幕接力', () => {
       project: DEFAULT_PROJECT,
       characters: SAMPLE_CHARACTERS,
       openForeshadows: SAMPLE_FORESHADOWS,
-      useLlm: true,
     });
-    expect(llmOut.modeUsed).toBe('llm');
     expect(llmOut.text).toContain('内存溢出');
   });
 
@@ -102,12 +98,10 @@ describe('WriterService LLM 调用与四幕接力', () => {
         openForeshadows: SAMPLE_FORESHADOWS,
         previousChapterSummary: '第0章 序幕：林默刚刚穿越落地。',
         targetWords: 4000,
-        useLlm: true,
       },
       (evt) => progressEvents.push(evt),
     );
 
-    expect(out.modeUsed).toBe('llm');
     expect(out.segmentsGenerated).toBe(4);
     expect(out.addedChars).toBeGreaterThanOrEqual(3600);
     expect(capturedPrompts).toHaveLength(4);
@@ -199,19 +193,17 @@ describe('WriterService LLM 调用与四幕接力', () => {
       characters: launched.characters,
       openForeshadows: launched.foreshadows,
       targetWords: 1600,
-      useLlm: true,
     });
     expect(capturedUserPrompts[0]).toContain('第 1 章开篇前提硬要求');
-    expect(capturedUserPrompts[0]).toContain('严禁整章只有 2 个人唱独角戏');
+    expect(capturedUserPrompts[0]).toContain('一章最多新添 1 个有名字的');
 
-    // Auto-extraction discovers multiple newly appearing named & titled characters (周执事, 林清河, 秦长老)
-    const extracted = await writer.extractChapterLedger({
+    // 本地规则认得出新出场的具名和带职衔的角色（周执事, 林清河, 秦长老）；接了 AI 以后建卡只听 AI 的
+    const extracted = extractLocalChapterLedger({
       chapter: { ...launched.chapters[0], content: ch1Out.text },
       project: launched.project,
       characters: launched.characters,
       openForeshadows: launched.foreshadows,
       currentLedger: launched.storyLedger,
-      useLlm: false,
     });
     const newNames = extracted.newCharacters.map((c) => c.name);
     expect(newNames).toContain('周执事');

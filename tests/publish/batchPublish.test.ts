@@ -14,11 +14,6 @@ vi.mock('../../src/main/services/publish/webhookConnector', () => ({
   publishSingleChapterViaWebhook: webhookMock.publish,
 }));
 
-vi.mock('electron', () => ({
-  WebContentsView: class {},
-  session: { fromPartition: () => ({}) },
-}));
-
 const tempDirs: string[] = [];
 afterEach(async () => {
   webhookMock.publish.mockReset();

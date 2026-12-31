@@ -13,7 +13,6 @@ export interface DeconstructRequest {
     sourceVolumes?: readonly string[];
     sourceChapters?: readonly SourceChapterRef[];
   };
-  useLlm?: boolean;
 }
 
 export interface DeconstructedBook {

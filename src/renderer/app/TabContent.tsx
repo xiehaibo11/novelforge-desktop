@@ -73,7 +73,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
     fanqieBatchResponse, setFanqieBatchResponse, deAiEditorText, setDeAiEditorText,
     activeChapterId, setActiveChapterId, linkedDeAiChapterId, setLinkedDeAiChapterId,
     preselectedFusionIds, setPreselectedFusionIds, preferredTargetWords, autoWriteChapterId,
-    setAutoWriteChapterId, projectMenuOpen, themeMenuOpen } = session;
+    setAutoWriteChapterId } = session;
   const { handleProjectUpdated, applyNewWorkspaceSnapshot, handleApplyProjectTitle,
     handleBookDeconstructed, handleRemoveDeconstructedBook, handleClearDeconstructedBooks,
     handleBlueprintGenerated, handleRemoveFusionBlueprint, handleClearFusionHistory,
@@ -111,7 +111,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
               <FanqieRadarView
                 api={api}
                 deconstructedBooks={workspace.deconstructedBooks}
-                hasLlmConfigured={hasLlmConfigured}
                 cachedResponse={fanqieResponse}
                 cachedBatchResponse={fanqieBatchResponse}
                 onResponseChange={setFanqieResponse}
@@ -162,6 +161,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                 <WriterStudioView
                   api={api}
                   project={workspace.project}
+                  projects={workspace.projects}
                   chapters={workspace.chapters}
                   characters={workspace.characters}
                   foreshadows={workspace.foreshadows}
@@ -210,7 +210,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   chapters={workspace.chapters}
                   episodes={workspace.dramaEpisodes}
                   settings={workspace.settings}
-                  hasLlmConfigured={hasLlmConfigured}
                   resetVersion={workspaceResetVersion}
                   initialChapterId={videoInitialChapterId}
                   onInitialChapterConsumed={() => setVideoInitialChapterId(null)}
@@ -233,6 +232,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   storyLedger={workspace.storyLedger}
                   linkedChapterId={linkedDeAiChapterId}
                   hasLlmConfigured={hasLlmConfigured}
+                  isActive={activeTab === 'deai'}
                   resetVersion={workspaceResetVersion}
                   editorText={deAiEditorText}
                   onEditorTextChange={setDeAiEditorText}
@@ -254,7 +254,6 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                 project={workspace.project}
                 chapters={workspace.chapters}
                 settings={workspace.settings}
-                suppressNativeView={projectMenuOpen || themeMenuOpen}
                 resetVersion={workspaceResetVersion}
                 initialSubTab={publishInitialSubTab}
                 onInitialSubTabConsumed={() => setPublishInitialSubTab(null)}

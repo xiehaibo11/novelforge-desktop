@@ -13,8 +13,6 @@ interface UseImportOwnTextParams {
   readonly api: DesktopApi;
   readonly onNotify: (message: string, level?: 'success' | 'info' | 'error') => void;
   readonly isMountedRef: { current: boolean };
-  readonly useLlm: boolean;
-  readonly hasLlmConfigured: boolean;
   readonly onBookDeconstructed: ((book: DeconstructedBook) => void) | undefined;
   readonly setSelectedIds: Dispatch<SetStateAction<string[]>>;
 }
@@ -23,8 +21,6 @@ export function useImportOwnText({
   api,
   onNotify,
   isMountedRef,
-  useLlm,
-  hasLlmConfigured,
   onBookDeconstructed,
   setSelectedIds,
 }: UseImportOwnTextParams): ImportOwnTextState {
@@ -67,7 +63,6 @@ export function useImportOwnText({
               }
             : {}),
         },
-        useLlm: useLlm && hasLlmConfigured,
       });
       if (!isMountedRef.current) {
         return;

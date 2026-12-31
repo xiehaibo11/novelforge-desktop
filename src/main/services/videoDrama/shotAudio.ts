@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import type { ComfyUiConfig, DramaShot } from '../../../shared/types';
 import { execFileAsync, findExecutable } from './ffmpegTools';
 
@@ -13,11 +13,11 @@ export async function synthesizeShotAudio(
   onNotice?: (message: string) => void,
 ): Promise<{ audioPath: string; actualDurationSec: number }> {
   const audioDir = path.join(episodeDir, 'audio');
-  await fs.mkdir(audioDir, { recursive: true });
+  await getPlatform().fs.mkdir(audioDir);
   const outM4a = path.join(audioDir, `shot_${String(shot.shotNo).padStart(2, '0')}.m4a`);
 
   const sayBin =
-    enableTts && config.ttsVoice !== 'none' && process.platform === 'darwin'
+    enableTts && config.ttsVoice !== 'none' && getPlatform().env.platform === 'darwin'
       ? await findExecutable('say')
       : null;
 
@@ -51,7 +51,7 @@ export async function synthesizeShotAudio(
         ['-y', '-i', tmpAiff, '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', outM4a],
         { timeout: 20000 },
       );
-      await fs.rm(tmpAiff, { force: true }).catch(() => undefined);
+      await getPlatform().fs.remove(tmpAiff).catch(() => undefined);
 
       let probedSec = shot.durationSec;
       if (ffprobeBin) {
@@ -79,7 +79,7 @@ export async function synthesizeShotAudio(
       }
       return { audioPath: outM4a, actualDurationSec: probedSec };
     } catch (err: unknown) {
-      await fs.rm(tmpAiff, { force: true }).catch(() => undefined);
+      await getPlatform().fs.remove(tmpAiff).catch(() => undefined);
       const reason = err instanceof Error ? err.message : '未知错误';
       onNotice?.(`${shotLabel}配音合成失败（${reason.slice(0, 120)}），已降级为无配音片段`);
     }

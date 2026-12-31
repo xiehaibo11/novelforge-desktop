@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { getPlatform } from '../../platform';
+import * as path from '../../platform/path';
 import type { ComfyUiConfig } from '../../../shared/types';
 import type { ComfyPromptGraph } from '../../../shared/comfyuiPresets';
 import { buildComfyAuthHeaders, fetchJsonWithTimeout, isRecord, normalizeComfyServerUrl, runWithTimeout, sleepWithAbort } from './comfyHttp';
@@ -103,11 +103,10 @@ export async function executeComfyWorkflow(
           }
           return mediaRes.arrayBuffer();
         });
-        await fs.mkdir(outputDir, { recursive: true });
         const ext = path.extname(artifact.filename) || (artifact.kind === 'video' ? '.mp4' : '.png');
         const safeFile = `${filePrefix}${ext}`;
         const localPath = path.join(outputDir, safeFile);
-        await fs.writeFile(localPath, Buffer.from(arrayBuf));
+        await getPlatform().fs.write(localPath, new Uint8Array(arrayBuf));
         return {
           promptId,
           output: {

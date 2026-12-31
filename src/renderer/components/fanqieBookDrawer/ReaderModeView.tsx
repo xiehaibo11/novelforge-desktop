@@ -1,7 +1,7 @@
 import { ReaderTopBar } from './ReaderTopBar';
 import { ReaderChapterRail } from './ReaderChapterRail';
 import { ReaderViewport } from './ReaderViewport';
-import type { ReactElement, Dispatch, SetStateAction, RefObject } from 'react';
+import type { ReactElement, Dispatch, SetStateAction } from 'react';
 import type { DesktopApi } from '@shared/ipc';
 import type { FanqieAuthSessionStatus, FanqieBook, FanqieBookDirectoryResponse, FanqieChapterMeta } from '@shared/types';
 import type { ReaderTarget } from './drawerHelpers';
@@ -32,7 +32,6 @@ export interface ReaderModeViewProps {
   readerLoading: boolean;
   readerError: string | null;
   setReaderRetryTick: Dispatch<SetStateAction<number>>;
-  readerSlotRef: RefObject<HTMLDivElement | null>;
   allChaptersUnlocked: boolean;
   authStatus: FanqieAuthSessionStatus | null;
   notes: FanqieReaderNotesState;
@@ -42,7 +41,7 @@ export interface ReaderModeViewProps {
   onJumpToFusion: () => void;
 }
 
-/** Mode B：左右分栏的应用内章节阅读器外壳 */
+/** 左右分栏的应用内章节阅读器外壳：左边目录，右边提示正文已在阅读窗口中打开 */
 export function ReaderModeView({
   api,
   book,
@@ -68,7 +67,6 @@ export function ReaderModeView({
   readerLoading,
   readerError,
   setReaderRetryTick,
-  readerSlotRef,
   allChaptersUnlocked,
   authStatus,
   notes,
@@ -115,7 +113,7 @@ export function ReaderModeView({
             readerNotes={readerNotes}
           />
 
-          {/* Split Body: Left Compact Chapter Rail + Right Embedded Reader */}
+          {/* Split Body: Left Compact Chapter Rail + Right Viewport */}
           <div className="flex-1 min-h-0 flex overflow-hidden">
           <ReaderChapterRail
             showReaderSidebar={showReaderSidebar}
@@ -151,7 +149,7 @@ export function ReaderModeView({
             isOfflineBook={isOfflineBook}
             book={book}
             activeTitle={activeTitle}
-            readerSlotRef={readerSlotRef}
+            readerLoading={readerLoading}
             readerError={readerError}
             setReaderRetryTick={setReaderRetryTick}
           />

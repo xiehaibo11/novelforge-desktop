@@ -33,7 +33,7 @@ export function PublishKpiStrip({ stats, chapters, pubConfig }: PublishKpiStripP
       </div>
       <div className="p-3.5 rounded-2xl bg-surface border border-border">
         <div className="text-[11px] text-slate-400">累计已发布章节</div>
-        <div className="text-lg font-bold font-mono tabular-nums text-emerald-400 mt-1">
+        <div className="text-lg font-bold font-mono tabular-nums text-success mt-1">
           {stats.publishedCount} <span className="text-xs font-normal text-slate-400">章</span>
         </div>
       </div>

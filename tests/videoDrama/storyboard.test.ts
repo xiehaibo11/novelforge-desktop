@@ -6,6 +6,8 @@ import {
   buildEpisodeSrt,
   generateDramaStoryboard,
 } from '../../src/main/services/dramaStoryboardService';
+import { buildLocalDramaEpisode } from '../../src/main/services/videoDrama/storyboardLocal';
+import type { DramaStoryboardRequest } from '../../src/shared/types';
 import { StorageService } from '../../src/main/services/storageService';
 import type { SecretCipher } from '../../src/main/services/storageService';
 import { makeTempDir, removeTempDirs } from './fixtures';
@@ -14,17 +16,15 @@ afterEach(removeTempDirs);
 
 describe('Short-Drama Storyboard, SRT & Storage Persistence', () => {
   it('generates consistent character bible, shots, SRT subtitles, and persists encrypted ComfyUI token', async () => {
-    const episode = await generateDramaStoryboard(
-      {
+    const req: DramaStoryboardRequest = {
         customTitle: '废丹房逆袭第一集',
         customScript:
           '废丹房炉火滚烫，赵明轩一脚踢翻药瓶冷笑道：“陈渊，下品杂灵根也配用聚气丹？”陈渊慢条斯理捡起药瓶，眸光微冷，识海中逆天悟性面板瞬间亮起。三息之后，废丹化作极品灵液，全场长老倒吸凉气！',
         shotCount: 6,
         aspectRatio: '9:16',
         visualStyle: 'guofeng-anime',
-        useLlm: false,
-      },
-      {
+      };
+    const ctx: Parameters<typeof buildLocalDramaEpisode>[1] = {
         project: DEFAULT_PROJECT,
         characters: [
           {
@@ -48,16 +48,12 @@ describe('Short-Drama Storyboard, SRT & Storage Persistence', () => {
             notes: '',
           },
         ],
-      },
-      async () => ({
-        providerPreset: 'deepseek',
-        baseUrl: '',
-        apiKey: '',
-        model: '',
-        temperature: 0.7,
-        timeoutMs: 30000,
-      }),
-    );
+      };
+    const unconfigured = async () => ({ providerPreset: 'deepseek' as const, baseUrl: '', apiKey: '', model: '', temperature: 0.7, timeoutMs: 30000 });
+    // 没接大模型：直接报错，不拿本地分镜顶替
+    await expect(generateDramaStoryboard(req, ctx, unconfigured)).rejects.toThrow('还没接入 AI');
+    // 下面测分镜骨架本身（集号、画幅、镜头编号、字幕）
+    const episode = buildLocalDramaEpisode(req, ctx);
 
     expect(episode.shots).toHaveLength(6);
     expect(episode.characterBible.map((c) => c.name)).toContain('陈渊');

@@ -11,7 +11,9 @@ import type { FusionSelectionState } from './useFusionSelection';
 import type { TitleUniquenessState } from './useTitleUniquenessChecks';
 import { DEFAULT_FUSION_WEIGHTS } from '@shared/constants';
 import type { DeconstructedBook, NovelProject } from '@shared/types';
-import { AlertCircle, BookMarked, Cpu, GitMerge, RefreshCw, Sparkles, Zap } from 'lucide-react';
+import { AlertCircle, BookMarked, GitMerge, RefreshCw, Sparkles } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
 
 export interface FusionConfigPanelProps {
   readonly config: FusionConfigState;
@@ -25,6 +27,7 @@ export interface FusionConfigPanelProps {
   readonly setCompanionSeedDecon: Dispatch<SetStateAction<DeconstructedBook | null>>;
 }
 
+/** 右栏上半：融书方式、风格、细纲规模、权重和生成按钮 */
 export function FusionConfigPanel({
   config,
   selection,
@@ -36,17 +39,16 @@ export function FusionConfigPanel({
   onNotify,
   setCompanionSeedDecon,
 }: FusionConfigPanelProps): ReactElement {
-  const { setWeights, setGenreFocus, setChapterCount, fullBookReference, setFullBookReference, setReferenceBookId, setCustomChapterInput, sourceDrivenOnly, setSourceDrivenOnly, setFusionStyles, setStyleInput, useLlm, setUseLlm, userToggledLlmRef } = config;
+  const { setWeights, setGenreFocus, setChapterCount, fullBookReference, setFullBookReference, setReferenceBookId, setCustomChapterInput, sourceDrivenOnly, setSourceDrivenOnly, setFusionStyles, setStyleInput } = config;
   const { selectedIds, setElementMapping } = selection;
   const { setCustomCheckInput, setCustomCheckReport } = titleChecks;
   const { fusionError, setFusionError, handleGenerateFusion } = generation;
-  // Fusion Configurator Card
   return (
     <div className="bg-surface border border-border rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/80">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-cyber/15 border border-cyber/30 flex items-center justify-center">
-            <GitMerge className="w-4 h-4 text-cyber" />
+            <GitMerge className="w-4 h-4 text-cyber-ink" />
           </div>
           <div>
             <h2 className="text-sm font-semibold text-slate-100">多书融合与自由风格配置</h2>
@@ -60,8 +62,8 @@ export function FusionConfigPanel({
 
         {/* Local vs LLM toggle */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            size="xs"
             onClick={() => {
               setGenreFocus('auto');
               setFusionStyles([]);
@@ -78,40 +80,12 @@ export function FusionConfigPanel({
               setCustomCheckReport(null);
               onNotify('已清空上一轮融书题材、风格与槽位配置，可重新勾选新书融合', 'info');
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-panel hover:bg-canvas text-slate-300 border border-border transition-colors"
+            className="gap-1 text-slate-300"
             title="清空上一轮的题材、风格、权重与映射配置，防止旧设置带入新融书"
           >
             <RefreshCw className="w-3 h-3 text-slate-400" />
             重置配置
-          </button>
-          <div className="inline-flex items-center p-1 rounded-xl bg-panel border border-border">
-            <button
-              type="button"
-              onClick={() => {
-                userToggledLlmRef.current = true;
-                setUseLlm(false);
-              }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                !useLlm ? 'bg-surface text-slate-100 shadow-sm' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5 text-accent" />
-              本地融书
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                userToggledLlmRef.current = true;
-                setUseLlm(true);
-              }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                useLlm ? 'bg-surface text-cyber shadow-sm' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              LLM 深度融书
-            </button>
-          </div>
+          </Button>
         </div>
       </div>
 
@@ -123,7 +97,7 @@ export function FusionConfigPanel({
         return (
           <div className="p-3.5 rounded-xl bg-accent/10 border border-accent/35 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0 flex-1">
-              <div className="text-xs font-semibold text-accent flex flex-wrap items-center gap-1.5">
+              <div className="text-xs font-semibold text-accent-ink flex flex-wrap items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   当前已选单书《{soloBook.title.replace(/^《|》$/g, '')}》
@@ -137,8 +111,9 @@ export function FusionConfigPanel({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
+              <Button
+                variant={fullBookReference ? 'primary' : 'tinted'}
+                aria-pressed={fullBookReference}
                 onClick={() => {
                   const next = !fullBookReference;
                   setFullBookReference(next);
@@ -147,25 +122,17 @@ export function FusionConfigPanel({
                     setChapterCount(Math.min(2000, soloTotal));
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  fullBookReference
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40'
-                }`}
+                className={cn(fullBookReference && 'bg-success dark:text-canvas')}
               >
                 <BookMarked className="w-3.5 h-3.5" />
                 {fullBookReference
                   ? `已启用整书参考${soloTotal > 0 ? ` (${soloTotal}章)` : ''}`
                   : `按整书全章参考${soloTotal > 0 ? ` (${soloTotal}章)` : ''}`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCompanionSeedDecon(soloBook)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent hover:bg-orange-500 text-white transition-colors"
-              >
+              </Button>
+              <Button variant="primary" onClick={() => setCompanionSeedDecon(soloBook)}>
                 <GitMerge className="w-3.5 h-3.5" />
                 找相近搭档
-              </button>
+              </Button>
             </div>
           </div>
         );
@@ -180,22 +147,18 @@ export function FusionConfigPanel({
 
       <FusionWeightSliders config={config} />
 
-      <FusionGenerateFooter config={config} selection={selection} generation={generation} hasLlmConfigured={hasLlmConfigured} />
+      <FusionGenerateFooter selection={selection} generation={generation} hasLlmConfigured={hasLlmConfigured} />
 
       {fusionError && (
-        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs">
+        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-danger/10 border border-danger/30 text-danger text-xs">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{fusionError}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleGenerateFusion()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-medium shrink-0"
-          >
+          <Button variant="danger" size="xs" onClick={() => void handleGenerateFusion()} className="gap-1 text-xs font-medium shrink-0">
             <RefreshCw className="w-3.5 h-3.5" />
             重试
-          </button>
+          </Button>
         </div>
       )}
     </div>

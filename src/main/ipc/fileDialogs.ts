@@ -1,10 +1,8 @@
-// IPC 文件对话框：文本导入导出与原子写入。
+// IPC 文件对话框：文本导入导出。
 
-import type { OpenDialogOptions, SaveDialogOptions } from 'electron';
-import { BrowserWindow, dialog } from 'electron';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import type { ExportFileRequest, ImportTextResult, Result } from '../../shared/types';
+import { getPlatform } from '../platform';
+import * as path from '../platform/path';
 import { ALLOWED_EXPORT_EXTENSIONS, ALLOWED_IMPORT_EXTENSIONS, MAX_TEXT_FILE_BYTES } from './allowlists';
 import { validationError } from './safeResult';
 
@@ -19,44 +17,24 @@ function sanitizeFileName(rawName: string, extension: ExportFileRequest['extensi
   return base.toLowerCase().endsWith(expectedExt) ? base : `${base}${expectedExt}`;
 }
 
-async function writeTextAtomic(filePath: string, content: string): Promise<void> {
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  try {
-    await fs.writeFile(tmpPath, content, 'utf8');
-    await fs.rename(tmpPath, filePath);
-  } catch (err: unknown) {
-    await fs.rm(tmpPath, { force: true }).catch(() => undefined);
-    throw err;
-  }
-}
-
-export async function handleImportTextFile(
-  getMainWindow: () => BrowserWindow | null,
-): Promise<Result<ImportTextResult | null>> {
-  const options: OpenDialogOptions = {
+export async function handleImportTextFile(): Promise<Result<ImportTextResult | null>> {
+  const { fs, shell } = getPlatform();
+  const picked = await shell.pickFile({
     title: '导入小说稿件或设定文本',
-    properties: ['openFile'],
     filters: [{ name: '文本与小说稿件', extensions: ['txt', 'md', 'json'] }],
-  };
-  const win = getMainWindow();
-  const dialogResult =
-    win && !win.isDestroyed()
-      ? await dialog.showOpenDialog(win, options)
-      : await dialog.showOpenDialog(options);
-
-  if (dialogResult.canceled || dialogResult.filePaths.length === 0) {
+  });
+  if (!picked) {
     return { ok: true, data: null };
   }
 
-  const resolvedPath = path.resolve(dialogResult.filePaths[0]);
+  const resolvedPath = path.resolve(picked);
   const ext = path.extname(resolvedPath).toLowerCase();
   if (!ALLOWED_IMPORT_EXTENSIONS.has(ext)) {
     return validationError(`仅支持导入 .txt、.md、.json 文件，当前格式不受支持: ${ext || '无扩展名'}`);
   }
 
   const stat = await fs.stat(resolvedPath);
-  if (!stat.isFile()) {
+  if (!stat.isFile) {
     return validationError('所选路径不是有效文件');
   }
   if (stat.size > MAX_TEXT_FILE_BYTES) {
@@ -66,7 +44,7 @@ export async function handleImportTextFile(
     };
   }
 
-  const content = await fs.readFile(resolvedPath, 'utf8');
+  const content = await fs.readText(resolvedPath);
   return {
     ok: true,
     data: {
@@ -79,9 +57,8 @@ export async function handleImportTextFile(
 
 export async function handleExportTextFile(
   req: ExportFileRequest,
-  getMainWindow: () => BrowserWindow | null,
 ): Promise<Result<{ savedPath: string } | null>> {
-  if (Buffer.byteLength(req.content, 'utf8') > MAX_TEXT_FILE_BYTES) {
+  if (new TextEncoder().encode(req.content).length > MAX_TEXT_FILE_BYTES) {
     return {
       ok: false,
       error: { code: 'FILE_TOO_LARGE', message: '导出内容超过 10 MB 限制' },
@@ -95,24 +72,17 @@ export async function handleExportTextFile(
     csv: 'CSV 表格文件',
     srt: 'SubRip 字幕文件',
   };
-  const safeName = sanitizeFileName(req.defaultFileName, req.extension);
-  const options: SaveDialogOptions = {
+  const { fs, shell } = getPlatform();
+  const picked = await shell.pickSavePath({
     title: '导出文档',
-    defaultPath: safeName,
+    defaultName: sanitizeFileName(req.defaultFileName, req.extension),
     filters: [{ name: filterNames[req.extension], extensions: [req.extension] }],
-  };
-
-  const win = getMainWindow();
-  const saveResult =
-    win && !win.isDestroyed()
-      ? await dialog.showSaveDialog(win, options)
-      : await dialog.showSaveDialog(options);
-
-  if (saveResult.canceled || !saveResult.filePath) {
+  });
+  if (!picked) {
     return { ok: true, data: null };
   }
 
-  let targetPath = path.resolve(saveResult.filePath);
+  let targetPath = path.resolve(picked);
   const ext = path.extname(targetPath).toLowerCase();
   if (!ext) {
     targetPath = `${targetPath}.${req.extension}`;
@@ -122,6 +92,6 @@ export async function handleExportTextFile(
     );
   }
 
-  await writeTextAtomic(targetPath, req.content);
+  await fs.writeAtomic(targetPath, req.content);
   return { ok: true, data: { savedPath: targetPath } };
 }

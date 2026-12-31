@@ -4,8 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChapterItem } from '@shared/types';
 import { StorageService } from '../../src/main/services/storageService';
-import { WriterService } from '../../src/main/services/writerService';
-import { createUnconfiguredLlm } from './fixtures';
+import { extractLocalChapterLedger } from '../../src/main/services/writer/ledgerExtract';
+import { buildLocalChapterReview } from '../../src/main/services/writer/localReview';
+import { normalizeSceneBeats } from '../../src/main/services/writer/sceneBeats';
 
 describe('WriterService 审稿、账本与标题锚点', () => {
   const tempDirs: string[] = [];
@@ -59,18 +60,15 @@ describe('WriterService 审稿、账本与标题锚点', () => {
     expect(launched.characters.some((c) => c.name === '赵明轩' && c.role === 'antagonist')).toBe(true);
     expect(launched.storyLedger.currentTimeLocation).toContain('废丹房');
 
-    // 2. Plan local 4-act scene beats locked to title location "废丹房"
-    const writer = new WriterService(async () => createUnconfiguredLlm());
-    const beatRes = await writer.planChapterSceneBeats({
-      chapter: launched.chapters[0],
-      project: launched.project,
-      characters: launched.characters,
-      openForeshadows: launched.foreshadows,
-      storyLedger: launched.storyLedger,
-      useLlm: false,
-    });
+    // 2. normalizeSceneBeats 保留 AI 给出的标题地点，空缺字段留空不塞模板句
+    const beatRes = {
+      sceneBeats: normalizeSceneBeats({
+        sceneBeats: [1, 2, 3, 4].map((actNo) => ({ actNo, location: '废丹房', goal: '当场验丹' })),
+      }),
+    };
     expect(beatRes.sceneBeats).toHaveLength(4);
     expect(beatRes.sceneBeats[0].location).toContain('废丹房');
+    expect(beatRes.sceneBeats[0].sensoryAnchors).toEqual([]);
 
     // 3. Review catches title-vs-scene drift (opened at 演武场 instead of 废丹房) & summary laziness
     const driftedChapter: ChapterItem = {
@@ -78,14 +76,13 @@ describe('WriterService 审稿、账本与标题锚点', () => {
       content:
         '演武场石板被烈日晒得发烫。赵明轩横剑挡在石阶前，脚尖踢翻粗瓷药瓶：“陈渊，别浪费聚气丹了。”随后两人激烈交手数十回合，众人纷纷议论纷纷，经过一番调查后一切尘埃落定。',
     };
-    const review = await writer.reviewChapter({
+    const review = buildLocalChapterReview({
       chapter: driftedChapter,
       project: launched.project,
       characters: launched.characters,
       openForeshadows: launched.foreshadows,
       storyLedger: launched.storyLedger,
       targetWords: 4000,
-      useLlm: false,
     });
     expect(review.titleAlignmentScore).toBeLessThan(70);
     expect(review.issues.some((i) => i.category === 'drift' && i.problem.includes('废丹房'))).toBe(true);
@@ -97,13 +94,12 @@ describe('WriterService 审稿、账本与标题锚点', () => {
       content:
         '废丹房炉火噼啪作响。林清河转身挡在药架前，冷笑道：“陈渊，交出聚气丹和青铜玉简。”陈渊顺手抄起铁铲拍掉药灰，指尖弹出剑气，当场看穿镇宗剑诀的三处破绽。',
     };
-    const extracted = await writer.extractChapterLedger({
+    const extracted = extractLocalChapterLedger({
       chapter: chapterWithNewNpc,
       project: launched.project,
       characters: launched.characters,
       openForeshadows: launched.foreshadows,
       currentLedger: launched.storyLedger,
-      useLlm: false,
     });
     expect(extracted.newCharacters.some((c) => c.name === '林清河')).toBe(true);
     expect(extracted.updatedLedger.chapterEvents.some((e) => e.chapterNo === 1)).toBe(true);

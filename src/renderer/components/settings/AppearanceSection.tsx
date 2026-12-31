@@ -3,6 +3,10 @@ import { Check, Moon, Palette, RotateCcw, Sparkles, Sun } from 'lucide-react';
 import { ACCENT_PRESETS, THEME_PRESETS } from '@shared/constants';
 import type { ThemePresetMeta } from '@shared/constants';
 import type { AccentColorId, AppThemeId, AppearanceConfig } from '@shared/types';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { ToggleChip } from '../ui/ToggleChip';
+import { cn, FOCUS_RING } from '../ui/cn';
 import type { SettingsNotify } from './settingsTypes';
 
 export interface AppearanceSectionProps {
@@ -25,7 +29,7 @@ export function AppearanceSection({
         <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-border/80">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0">
-              <Palette className="w-4 h-4 text-accent" />
+              <Palette className="w-4 h-4 text-accent-ink" />
             </div>
             <div>
               <h2 className="text-sm font-semibold text-slate-100">
@@ -38,17 +42,16 @@ export function AppearanceSection({
           </div>
 
           {(currentThemeId !== 'daylight' || currentAccentId !== 'theme-default') && (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 void onQuickAppearanceChange({ theme: 'daylight', accent: 'theme-default' });
                 onNotify('已恢复默认「晴空白昼」浅色主题', 'info');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-canvas text-slate-300 border border-border transition-colors"
+              className="text-slate-300"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               恢复默认浅色
-            </button>
+            </Button>
           )}
         </div>
 
@@ -62,15 +65,18 @@ export function AppearanceSection({
                 <button
                   key={preset.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => {
                     void onQuickAppearanceChange({ theme: preset.id });
                     onNotify(`已切换至「${preset.label}」主题`, 'success');
                   }}
-                  className={`group p-3 rounded-xl border text-left transition-all ${
+                  className={cn(
+                    'group p-3 rounded-xl border text-left transition-all',
                     selected
                       ? 'bg-accent/10 border-accent shadow-sm ring-1 ring-accent/30'
-                      : 'bg-panel/60 border-border hover:border-slate-500'
-                  }`}
+                      : 'bg-panel/60 border-border hover:border-slate-500',
+                    FOCUS_RING,
+                  )}
                 >
                   {/* Mini Desktop UI Wireframe Preview */}
                   <div
@@ -130,22 +136,22 @@ export function AppearanceSection({
                       <span className="text-xs font-semibold text-slate-100 truncate">
                         {preset.label}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface text-slate-400 border border-border shrink-0">
+                      <Badge className="gap-0.5 text-slate-400">
                         {preset.mode === 'light' ? (
                           <>
-                            <Sun className="w-2.5 h-2.5 text-amber-500" />
+                            <Sun className="w-2.5 h-2.5 text-warning" />
                             浅色
                           </>
                         ) : (
                           <>
-                            <Moon className="w-2.5 h-2.5 text-sky-400" />
+                            <Moon className="w-2.5 h-2.5 text-cyber-ink" />
                             深色
                           </>
                         )}
-                      </span>
+                      </Badge>
                     </div>
                     {selected && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent shrink-0">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent-ink shrink-0">
                         <Check className="w-3.5 h-3.5" />
                         启用中
                       </span>
@@ -175,18 +181,16 @@ export function AppearanceSection({
               const dotHex =
                 item.id === 'theme-default' ? currentThemeMeta.accentHex : item.hex;
               return (
-                <button
+                <ToggleChip
                   key={item.id}
-                  type="button"
+                  selected={selected}
+                  tone="accent"
+                  size="lg"
                   onClick={() => {
                     void onQuickAppearanceChange({ accent: item.id });
                     onNotify(`已应用强调色：${item.label}`, 'success');
                   }}
-                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
-                    selected
-                      ? 'bg-accent/15 text-accent border-accent/60 shadow-sm'
-                      : 'bg-panel text-slate-300 border-border hover:border-slate-500'
-                  }`}
+                  className="gap-2 px-3 font-semibold"
                 >
                   <span
                     className="w-3.5 h-3.5 rounded-full flex items-center justify-center border border-black/15 shrink-0"
@@ -199,7 +203,7 @@ export function AppearanceSection({
                     ) : null}
                   </span>
                   <span>{item.label}</span>
-                </button>
+                </ToggleChip>
               );
             })}
           </div>
