@@ -48,8 +48,11 @@ export class WriterService {
     return planChapterSceneBeats(this.deps(bookChapters), req);
   }
 
-  public async reviewChapter(req: ChapterReviewRequest): Promise<ChapterReviewReport> {
-    return reviewChapter(this.deps(), req);
+  public async reviewChapter(
+    req: ChapterReviewRequest,
+    bookChapters?: readonly ChapterItem[],
+  ): Promise<ChapterReviewReport> {
+    return reviewChapter(this.deps(bookChapters), req);
   }
 
   public async reviseChapterByReview(req: ChapterReviseRequest): Promise<ChapterReviseResponse> {

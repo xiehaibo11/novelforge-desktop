@@ -1,6 +1,6 @@
 [package]
 name = "novelforge"
-version = "1.0.32"
+version = "1.0.38"
 description = "穿书热更工坊"
 authors = []
 license = "MIT"

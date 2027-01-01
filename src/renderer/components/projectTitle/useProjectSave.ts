@@ -9,7 +9,7 @@ import type { ProjectDraft } from './useProjectDraft';
 export interface ProjectSave {
   readonly saving: boolean;
   readonly exporting: boolean;
-  readonly handleSaveProject: (event?: FormEvent) => Promise<void>;
+  readonly handleSaveProject: (event?: FormEvent) => Promise<boolean>;
   readonly handleExportMarkdown: () => Promise<void>;
 }
 
@@ -37,14 +37,14 @@ export function useProjectSave({
   const [saving, setSaving] = useState<boolean>(false);
   const [exporting, setExporting] = useState<boolean>(false);
 
-  async function handleSaveProject(event?: FormEvent): Promise<void> {
+  async function handleSaveProject(event?: FormEvent): Promise<boolean> {
     if (event) {
       event.preventDefault();
     }
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       onNotify('项目书名不能为空', 'error');
-      return;
+      return false;
     }
 
     const originProjectId = project.id;
@@ -54,10 +54,10 @@ export function useProjectSave({
       let titleNote: string | null = null;
       if (cleanTitle !== project.title.trim()) {
         const verdict = await deepCheckTitle(api, cleanTitle);
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current) return false;
         if (verdict.blocked) {
           onNotify(`新书名未通过全网深度查重：${verdict.blocked}，设定没有保存`, 'error');
-          return;
+          return false;
         }
         titleNote = verdict.note;
       }
@@ -73,23 +73,27 @@ export function useProjectSave({
         originProjectId,
       );
       if (!isMountedRef.current) {
-        return;
+        return false;
       }
       if (res.ok && projectIdRef.current !== originProjectId) {
         // 保存已落到原作品，不能用它覆盖当前作品
         onNotify('已切换作品，设定仅保存到原作品', 'info');
+        return false;
       } else if (res.ok) {
         onProjectUpdated(res.data);
         onNotify(titleNote ? `作品设定已保存（${titleNote}）` : '作品设定已保存到本地工作区', 'success');
+        return true;
       } else {
         onNotify(`保存失败：${res.error.message}`, 'error');
+        return false;
       }
     } catch (err: unknown) {
       if (!isMountedRef.current) {
-        return;
+        return false;
       }
       const message = err instanceof Error ? err.message : '保存项目时发生未知异常';
       onNotify(message, 'error');
+      return false;
     } finally {
       if (isMountedRef.current) {
         setSaving(false);

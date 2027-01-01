@@ -58,7 +58,10 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
       if (!req) {
         return validationError('主编审稿质检的请求参数无效');
       }
-      return toSafeResult(() => writer.reviewChapter(req), 'WRITER_REVIEW_ERROR');
+      return toSafeResult(
+        async () => writer.reviewChapter(req, await storage.getActiveChapters()),
+        'WRITER_REVIEW_ERROR',
+      );
     },
   );
 

@@ -2,6 +2,7 @@ import type { PlanSceneBeatsRequest, PlanSceneBeatsResponse } from '../../../sha
 import { parseChapterSkillPicks } from '../../../shared/writerSkills';
 import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { buildStyleDemandBlock } from '../writerMemes';
+import { CLICHE_AI_NAMING_PROMPT_RULE } from './characterFilter';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
 import { buildContinuityRules, formatAvoidRepeatBlock } from './continuityRules';
 import type { WriterDeps } from './deps';
@@ -66,11 +67,11 @@ export async function planChapterSceneBeats(
             `请规划正好 4 幕（actNo 1~4）的高细节分场节拍卡，每幕字段：\n` +
               `- actNo: 1 | 2 | 3 | 4\n` +
               `- location: 精确地点（写清方位/建筑/场景）\n` +
-              `- charactersPresent: 本幕真实出场人物姓名数组（优先用角色圣经里的真名；若需新配角请给出具体中文真名，禁用“反派/路人甲”）\n` +
+              `- charactersPresent: 本幕真实出场人物数组（优先用角色圣经里的真名；确需出场且后文会复用的重要新配角一章最多新添 1 个真名，其余普通龙套直接写身份称呼如“掌柜/差役/书吏”，不为凑人数硬起新名字；${CLICHE_AI_NAMING_PROMPT_RULE}）\n` +
               `- startState: 本幕起点局面\n` +
               `- endState: 本幕终点红线（必须严格防剧透，第1/2幕绝不能提前破局！）\n` +
               `- sensoryAnchors: 1~2个后面剧情用得上的器物或痕迹（如一张契书、一道刀口），不要气味、光线这类纯氛围描写\n` +
-              `- goal: 本幕核心动作博弈与信息推进要求`,
+              `- goal: 本幕核心动作博弈、信息/关系推进及对手真实利益反应（严禁反派无理由降智或旁人纯喊震惊）`,
             skillCandidates.length
               ? `分场定好后，从下面的写作技能里挑 4～8 个写这一章正文最用得上的，把编号按重要程度填进 skills。看这一章实际要写什么（打斗、谈判、推理、过渡、收伏笔、感情……）来挑，别挑放在哪章都行的：\n${skillCandidates
                   .map((m, i) => `${i + 1} ${m.title}：${m.summary}`)

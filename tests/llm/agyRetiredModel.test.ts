@@ -88,4 +88,39 @@ describe('agy 型号下架、思考档位与逐级降档', () => {
     await callAgyCli('agy', configOf('auto', { cliEffort: 'low' }), msg);
     expect(argsOf(4)[argsOf(4).indexOf('--effort') + 1]).toBe('low');
   });
+
+  it('传入 onStdoutChunk 时自动切用 stream-json，实时回调 agent_response 的 text_delta 并解析末尾 result 信封', async () => {
+    const deltas: string[] = [];
+    const ndjsonLines = [
+      JSON.stringify({ event: 'init', init: { cwd: '/tmp' } }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: { step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: '雪落青阳县。' },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: { step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: '陈书白推开了门。' },
+      }),
+      JSON.stringify({
+        event: 'result',
+        result: { status: 'SUCCESS', response: '雪落青阳县。陈书白推开了门。' },
+      }),
+    ].join('\n') + '\n';
+
+    vi.mocked(runCliProcess).mockImplementation(async (_bin, _args, opts) => {
+      // 模拟跨字节块拆行到达
+      opts.onStdoutChunk?.(ndjsonLines.slice(0, 75));
+      opts.onStdoutChunk?.(ndjsonLines.slice(75, 220));
+      opts.onStdoutChunk?.(ndjsonLines.slice(220));
+      return { code: 0, stdout: ndjsonLines, stderr: '', timedOut: false };
+    });
+
+    const reply = await callAgyCli('agy', configOf('neon-high'), [{ role: 'user', content: '写一句' }], 2000, {
+      onStdoutChunk: (chunk) => deltas.push(chunk),
+    });
+
+    expect(argsOf(0)[argsOf(0).indexOf('--output-format') + 1]).toBe('stream-json');
+    expect(deltas).toEqual(['雪落青阳县。', '陈书白推开了门。']);
+    expect(reply).toBe('雪落青阳县。陈书白推开了门。');
+  });
 });

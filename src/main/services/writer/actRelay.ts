@@ -6,7 +6,7 @@ import type {
   WriterProgressEvent,
 } from '../../../shared/types';
 import { stripAiNotes } from '../../../shared/textFormat';
-import { callLlmChat } from '../llmClient';
+import { streamLlmChat } from '../llmClient';
 import type { ActSpec } from './actPlan';
 import { PROSE_NATURALNESS_TAIL_ANCHOR } from './chapterPrompt';
 import { buildPriorActsDigest } from './sceneBeats';
@@ -98,14 +98,37 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
     ].filter((line) => line.length > 0);
 
     try {
-      const raw = await callLlmChat(
+      let actRaw = '';
+      let lastEmitAt = 0;
+      const raw = await streamLlmChat(
         llmConfig,
         [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPromptLines.join('\n\n') },
         ],
-        Math.min(3200, Math.max(2000, Math.round(actMax * 1.85))),
-        signal,
+        {
+          maxTokens: Math.min(3200, Math.max(2000, Math.round(actMax * 1.85))),
+          signal,
+          onDelta: (delta) => {
+            actRaw += delta;
+            const now = Date.now();
+            if (lastEmitAt !== 0 && now - lastEmitAt < 65) return;
+            const livePart = cleanChapterChunk(actRaw);
+            if (!livePart) return;
+            lastEmitAt = now;
+            const liveMerged = existingPartial ? `${existingPartial}\n\n${livePart}` : livePart;
+            onProgress?.({
+              chapterId: req.chapter.id,
+              mode: req.mode,
+              stageIndex: idx + 1,
+              totalStages: plans.length,
+              stageTitle: plan.title,
+              accumulatedChars: countChars(liveMerged),
+              targetWords,
+              partialText: liveMerged,
+            });
+          },
+        },
       );
 
       const cleaned = cleanChapterChunk(raw);
@@ -180,7 +203,9 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
     });
 
     try {
-      const topUpRaw = await callLlmChat(
+      let topUpStream = '';
+      let lastTopUpEmitAt = 0;
+      const topUpRaw = await streamLlmChat(
         llmConfig,
         [
           { role: 'system', content: systemPrompt },
@@ -198,8 +223,29 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
               .join('\n\n'),
           },
         ],
-        Math.min(4000, Math.max(1600, Math.round(shortage * 2.2) + 400)),
-        signal,
+        {
+          maxTokens: Math.min(4000, Math.max(1600, Math.round(shortage * 2.2) + 400)),
+          signal,
+          onDelta: (delta) => {
+            topUpStream += delta;
+            const now = Date.now();
+            if (lastTopUpEmitAt !== 0 && now - lastTopUpEmitAt < 65) return;
+            const liveExtra = cleanChapterChunk(topUpStream);
+            if (!liveExtra) return;
+            lastTopUpEmitAt = now;
+            const liveMerged = `${combinedText}\n\n${liveExtra}`;
+            onProgress?.({
+              chapterId: req.chapter.id,
+              mode: req.mode,
+              stageIndex: plans.length,
+              totalStages: plans.length,
+              stageTitle: `自动补足字数（实时续写中）`,
+              accumulatedChars: countChars(liveMerged),
+              targetWords,
+              partialText: liveMerged,
+            });
+          },
+        },
       );
       const topUpClean = cleanChapterChunk(topUpRaw);
       if (countChars(topUpClean) < 120) {

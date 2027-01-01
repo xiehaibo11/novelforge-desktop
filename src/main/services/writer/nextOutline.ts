@@ -6,9 +6,11 @@ import type {
 } from '../../../shared/types';
 import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { buildStyleDemandBlock } from '../writerMemes';
+import { CLICHE_AI_NAMING_PROMPT_RULE } from './characterFilter';
 import { formatCharacterSummary, formatOpenForeshadows } from './characters';
 import { buildContinuityRules } from './continuityRules';
 import type { WriterDeps } from './deps';
+import { buildGenreCraftBlock } from './genreCraftPack';
 import { formatEarlierChapters, recentText } from './recall';
 import { buildWriterSkillBlock } from './skillBlock';
 import { formatStoryLedgerContext } from './storyLedger';
@@ -23,10 +25,10 @@ export async function generateNextChapterOutline(
   const llmConfig = await deps.getLlmConfig();
   requireLlm(llmConfig);
 
-  const recentDigest = req.recentChapters
-    .slice(-2)
-    .map((ch) => {
-      const tail = ch.content.trim().slice(-450);
+  const recentSlice = req.recentChapters.slice(-3);
+  const recentDigest = recentSlice
+    .map((ch, idx) => {
+      const tail = idx === recentSlice.length - 1 ? ch.content.trim().slice(-450) : '';
       return [
         `第${ch.chapterNo}章 ${ch.title}`,
         `- 钩子：${ch.outlineHook}`,
@@ -58,6 +60,7 @@ export async function generateNextChapterOutline(
           `核心金手指：${req.project.goldenFinger}`,
           `风格标签：${req.project.styles.join('、') || '快节奏、强钩子'}`,
           buildStyleDemandBlock(req.project.styles),
+          buildGenreCraftBlock(req.project.styles, req.project.goldenFinger),
           `出场角色：\n${formatCharacterSummary(req.characters, `${focus}\n${recentText(deps.bookChapters, req.nextChapterNo)}`)}`,
           `当前待回收伏笔：\n${formatOpenForeshadows(req.openForeshadows, focus)}`,
           formatStoryLedgerContext(req.storyLedger),
@@ -66,8 +69,9 @@ export async function generateNextChapterOutline(
           recentDigest ? `最近章节剧情衔接：\n${recentDigest}` : '',
           formatDraftOutline(req.draftOutline),
           CHAPTER_TITLE_RULES,
+          `【防低质与反套路撞车铁律】对照上方最近 2-3 章：1) 严禁连续两章复用同一套打脸模板、同一类章末钩子或靠“反派无故降智 / 摸尸掉下一关密信”硬推剧情；2) 本章必须至少带来「新信息 / 关系变化 / 冲突升级」之一，并落下一件具体可感的小收获（拒绝纯赶路水字数）；3) 高烈度死斗连排不超过两章，连打两章后主动切入慢档人情、经营、复盘或修养，并严格守住前文定下的金手指代价与战力上限；4) 每 2–3 章必须紧扣书名核心脑洞与金手指给一次可见进展或实效反馈，严禁连写多章把书名卖点写隐身，破局后可适时安排高位对手冷静复盘惊出冷汗；5) ${CLICHE_AI_NAMING_PROMPT_RULE}`,
           buildContinuityRules(req.nextChapterNo),
-          `返回严格 JSON 对象，字段依次为：check（80 字内：上一章停在哪、本章怎么接、标题和细纲对不对得上，先核对再写后面的字段）, title（只写正文标题，不要带「第N章」）, outlineHook（开篇场景钩子）, outlineConflict（核心矛盾与步步紧逼细节）, outlinePayoff（主角底牌破局与爽点收益）, memeLine（本章最出彩的一句台词或金句，必须原创、贴着本章的人和事，不用网上流传的名句或别家小说的招牌话）。`,
+          `返回严格 JSON 对象，字段依次为：check（100 字内：上一章停在哪、近两章用了哪种冲突/爽点/钩子、本章怎么换打法避撞车且核对标题与细纲一致）, title（只写正文标题，不要带「第N章」）, outlineHook（开篇场景钩子）, outlineConflict（核心矛盾与步步紧逼细节）, outlinePayoff（主角底牌破局、真实代价与爽点余波）, memeLine（本章最出彩的一句台词或金句，必须原创、贴合本世界语境，不用现代热词、网传名句或别家小说招牌话）。`,
         ]
           .filter((line) => line.length > 0)
           .join('\n\n'),

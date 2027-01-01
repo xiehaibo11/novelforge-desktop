@@ -1,4 +1,5 @@
 // 设定提案一键落盘服务：支持「更新到当前作品卡」或「以此新建独立新书（同步初始化角色卡、黄金三章细纲与记忆账本）」。
+import { formatChapterTitle } from '../../../shared/chapterTitle';
 import type {
   ApplyProjectProposalRequest,
   ChapterItem,
@@ -8,6 +9,7 @@ import type {
   WriterFusionDna,
 } from '../../../shared/types';
 import type { StorageService } from '../storageService';
+import { isGarbageOrTitleOnlyName } from '../writer/characterFilter';
 
 export async function applyProjectProposalToWorkspace(
   storage: StorageService,
@@ -91,21 +93,31 @@ export async function applyProjectProposalToWorkspace(
     projectId,
   );
 
-  // 仅当当前书还没有任何已写正文时，才自动填充初始角色与前三章细纲，保护已有连载章节不被覆盖
+  // 仅当当前书还没有任何已写正文时，才自动填充初始角色、前三章细纲与开篇账本，保护已有连载章节不被覆盖
   const existingChapters = await storage.getActiveChapters(projectId);
   const hasWrittenBody = existingChapters.some((ch) => ch.content.trim().length > 0);
   if (!hasWrittenBody) {
     const starterChars = buildCharacterCards(proposal, now);
     const starterChaps = buildStarterChapters(proposal, now);
+    const starterLedger = buildStarterLedger(proposal, starterChars, now);
     if (starterChars.length > 0) {
       await storage.saveCharacters(starterChars, projectId);
     }
     if (starterChaps.length > 0) {
       await storage.saveChapters(starterChaps, projectId);
     }
+    await storage.saveStoryLedger(starterLedger, projectId);
   }
 
   return storage.loadWorkspace();
+}
+
+function extractTraitsFromPersona(persona: string): string[] {
+  return persona
+    .split(/[，,、；;｜|/（）()\s]+/)
+    .map((seg) => seg.trim())
+    .filter((seg) => seg.length >= 2 && seg.length <= 10)
+    .slice(0, 3);
 }
 
 function buildCharacterCards(
@@ -115,16 +127,32 @@ function buildCharacterCards(
   if (!proposal.starterCharacters || proposal.starterCharacters.length === 0) {
     return [];
   }
-  return proposal.starterCharacters.map((c, idx) => ({
-    id: `char-${Date.now()}-${idx}`,
-    name: c.name,
-    role: c.role,
-    archetype: c.persona.slice(0, 36) || '核心角色',
-    traits: proposal.styles.slice(0, 3),
-    catchphrase: c.catchphrase ?? '',
-    currentState: idx === 0 ? '开篇初始处境，面临首轮生存破局' : '登场待互动',
-    notes: `${c.persona}${c.secretGoal ? `｜隐藏动机：${c.secretGoal}` : ''}（立项生成于 ${now.slice(0, 10)}）`,
-  }));
+  const seen = new Set<string>();
+  const cards: CharacterCard[] = [];
+  for (let idx = 0; idx < proposal.starterCharacters.length; idx += 1) {
+    const c = proposal.starterCharacters[idx];
+    const cleanName = c.name.trim();
+    if (!cleanName || seen.has(cleanName) || isGarbageOrTitleOnlyName(cleanName)) continue;
+    seen.add(cleanName);
+    const ownTraits = c.traits && c.traits.length > 0 ? [...c.traits] : extractTraitsFromPersona(c.persona);
+    const noteParts = [
+      c.persona.trim(),
+      c.secretGoal?.trim() ? `隐藏动机：${c.secretGoal.trim()}` : '',
+      c.weakness?.trim() ? `软肋：${c.weakness.trim()}` : '',
+      c.relation?.trim() ? `关系：${c.relation.trim()}` : '',
+    ].filter((part) => part.length > 0);
+    cards.push({
+      id: `char-${Date.now()}-${idx}`,
+      name: cleanName,
+      role: c.role === 'protagonist' && cards.some((x) => x.role === 'protagonist') ? 'ally' : c.role,
+      archetype: c.persona.slice(0, 48) || '核心角色',
+      traits: ownTraits,
+      catchphrase: c.catchphrase ?? '',
+      currentState: c.role === 'protagonist' ? '开篇初始处境，面临首轮生存破局' : '开篇待出场',
+      notes: `${noteParts.join('｜')}（立项生成于 ${now.slice(0, 10)}）`,
+    });
+  }
+  return cards;
 }
 
 function buildStarterChapters(
@@ -136,12 +164,12 @@ function buildStarterChapters(
   }
   return proposal.starterChapters.map((ch, idx) => {
     const chapterNo = ch.chapterNo || idx + 1;
-    const rawTitle = ch.title.replace(/^第\s*\d+\s*章\s*/, '').trim() || `黄金开篇·其${chapterNo}`;
+    const rawTitle = ch.title.replace(/^第\s*\d+\s*章[：:\s]*/, '').trim() || `黄金开篇·其${chapterNo}`;
     return {
       id: `chap-${Date.now()}-${idx}`,
       chapterNo,
-      title: `第${chapterNo}章 ${rawTitle}`,
-      volumeName: '第一卷 潜龙破局',
+      title: formatChapterTitle(chapterNo, rawTitle),
+      volumeName: '第一卷 · 潜龙破局',
       outlineHook: idx === 0 ? '300字内切入主角迫在眉睫的困境与身份反差' : '承接上章悬念，矛盾升级',
       outlineConflict: ch.outline || '围绕核心脑洞展开正面冲突与金手指兑现',
       outlinePayoff: ch.hook || '阶段反杀兑现爽点，并抛出下一章更大危机钩子',

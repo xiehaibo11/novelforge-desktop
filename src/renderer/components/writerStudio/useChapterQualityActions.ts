@@ -143,14 +143,20 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           setDraftStatus('polished');
           setReviewReport(null);
         }
-        // 精修期间章节可能已被其他字段改动，只替换正文与状态，其余字段取最新版本
+        // 精修期间章节可能已被其他字段改动，只替换正文与状态，并将精修前原文存进 otherVersion 留底防改坏
+        const now = new Date().toISOString();
         const baseChapters = stillSameProject ? chaptersRef.current : originChapters;
         const latestChapter = baseChapters.find((ch) => ch.id === current.id) ?? current;
         const savedChapter: ChapterItem = {
           ...latestChapter,
           content: revised,
           status: 'polished',
-          updatedAt: new Date().toISOString(),
+          otherVersion: {
+            content: latestChapter.content,
+            ...(typeof latestChapter.aiScore === 'number' ? { aiScore: latestChapter.aiScore } : {}),
+            polishedAt: now,
+          },
+          updatedAt: now,
         };
         await persistChapterList(stillSameProject ? replaceWith(savedChapter) : replaceWith(savedChapter)(originChapters), res.data.fixedSummary, originProjectId);
         if (res.data.warning) {

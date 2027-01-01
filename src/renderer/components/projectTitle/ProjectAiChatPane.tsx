@@ -13,6 +13,7 @@ import type { ProjectChatController } from './useProjectChat';
 
 export interface ProjectAiChatPaneProps {
   readonly chat: ProjectChatController;
+  readonly selectedTitle?: string;
   readonly skillSettings?: SkillSettingsConfig;
   readonly deconstructedBooks: readonly DeconstructedBook[];
   readonly hasWrittenChapters: boolean;
@@ -23,6 +24,7 @@ export interface ProjectAiChatPaneProps {
 
 export function ProjectAiChatPane({
   chat,
+  selectedTitle = '',
   skillSettings,
   deconstructedBooks,
   hasWrittenChapters,
@@ -62,21 +64,28 @@ export function ProjectAiChatPane({
         onClearChat={() => void chat.handleClearSession()}
       />
 
-      <ChatMessageList chat={chat} hasWrittenChapters={hasWrittenChapters} />
+      <ChatMessageList chat={chat} selectedTitle={selectedTitle} hasWrittenChapters={hasWrittenChapters} />
 
       <div className="pt-2.5 border-t border-border/80 space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {QUICK_TOOL_PILLS.map((pill) => (
-            <Button
-              key={pill.label}
-              size="xs"
-              disabled={chat.isStreaming}
-              onClick={() => void chat.handleSendMessage(pill.prompt)}
-              className="text-slate-300"
-            >
-              {pill.label}
-            </Button>
-          ))}
+          {QUICK_TOOL_PILLS.map((pill) => {
+            const cleanSelected = selectedTitle.trim();
+            const prompt =
+              pill.label.includes('完整作品立项卡') && cleanSelected && !cleanSelected.includes('未命名')
+                ? `就定书名 ${cleanSelected}，${pill.prompt}`
+                : pill.prompt;
+            return (
+              <Button
+                key={pill.label}
+                size="xs"
+                disabled={chat.isStreaming}
+                onClick={() => void chat.handleSendMessage(prompt)}
+                className="text-slate-300"
+              >
+                {pill.label}
+              </Button>
+            );
+          })}
         </div>
 
         <div className="flex items-end gap-2">

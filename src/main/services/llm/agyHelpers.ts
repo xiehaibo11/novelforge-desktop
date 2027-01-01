@@ -79,6 +79,11 @@ export function parseAgyJsonResponse(stdout: string): {
     return { ok: false };
   }
 
+  // 兼容 --output-format stream-json 末尾的 {"event":"result","result":{status,response,error}} 信封
+  if (envelope.event === 'result' && isRecord(envelope.result)) {
+    envelope = envelope.result;
+  }
+
   const status = typeof envelope.status === 'string' ? envelope.status.trim().toUpperCase() : undefined;
   const response = typeof envelope.response === 'string' ? envelope.response.trim() : undefined;
   const error = typeof envelope.error === 'string' ? envelope.error.trim() : undefined;
@@ -88,6 +93,59 @@ export function parseAgyJsonResponse(stdout: string): {
     ...(status ? { status } : {}),
     ...(response !== undefined ? { response } : {}),
     ...(error ? { error } : {}),
+  };
+}
+
+/** 解析 agy --output-format stream-json 的 NDJSON 流，实时提取 agent_response 的 text_delta */
+export function createAgyStreamLineParser(onDelta: (delta: string) => void): {
+  readonly push: (chunk: string) => void;
+  readonly flush: () => void;
+  readonly getStreamedText: () => string;
+} {
+  let buffer = '';
+  let streamed = '';
+
+  const consumeLine = (rawLine: string): void => {
+    const line = rawLine.trim();
+    if (!line.startsWith('{') || !line.endsWith('}')) return;
+    try {
+      const parsed: unknown = JSON.parse(line);
+      if (!isRecord(parsed) || parsed.event !== 'step_update' || !isRecord(parsed.step_update)) {
+        return;
+      }
+      const update = parsed.step_update;
+      if (update.step_type !== 'agent_response' || typeof update.text_delta !== 'string') {
+        return;
+      }
+      if (update.text_delta.length > 0) {
+        streamed += update.text_delta;
+        onDelta(update.text_delta);
+      }
+    } catch {
+      // 忽略非 JSON 日志行
+    }
+  };
+
+  return {
+    push(chunk: string): void {
+      if (!chunk) return;
+      buffer += chunk.replace(/\r\n/g, '\n');
+      let nl = buffer.indexOf('\n');
+      while (nl !== -1) {
+        consumeLine(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 1);
+        nl = buffer.indexOf('\n');
+      }
+    },
+    flush(): void {
+      if (buffer.trim().length > 0) {
+        consumeLine(buffer);
+      }
+      buffer = '';
+    },
+    getStreamedText(): string {
+      return streamed.trim();
+    },
   };
 }
 

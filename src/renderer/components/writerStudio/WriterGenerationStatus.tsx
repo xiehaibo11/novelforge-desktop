@@ -42,9 +42,17 @@ export function WriterGenerationStatus({ writerProgress, chapters, activeChapter
           </div>
           <Progress
             label="本章写作进度"
-            // 最少画 8%，刚开始也看得见进度条
-            value={Math.max(8, Math.round((writerProgress.stageIndex / Math.max(1, writerProgress.totalStages)) * 100))}
-            className="[&>div]:bg-gradient-to-r [&>div]:from-accent [&>div]:to-cyber [&>div]:duration-500"
+            // 流式出字后按实时字数平滑推进，尚无正文时按幕次给起步进度（最少 8%）
+            value={Math.max(
+              8,
+              Math.min(
+                99,
+                writerProgress.accumulatedChars > 0 && writerProgress.targetWords > 0
+                  ? Math.round((writerProgress.accumulatedChars / writerProgress.targetWords) * 100)
+                  : Math.round((writerProgress.stageIndex / Math.max(1, writerProgress.totalStages)) * 100),
+              ),
+            )}
+            className="[&>div]:bg-gradient-to-r [&>div]:from-accent [&>div]:to-cyber [&>div]:duration-300"
           />
         </div>
       )}

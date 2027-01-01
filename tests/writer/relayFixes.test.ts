@@ -208,4 +208,25 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     expect(prompts[0]).toContain('文风防 AI 味底线');
     expect(prompts[0].indexOf('文风防 AI 味底线')).toBeGreaterThan(prompts[0].indexOf('TAIL_SAMPLE_MARK'));
   });
+
+  it('精修稿严重膨化超标时先收紧重试一次，仍超上限直接报错拦截保护原稿', async () => {
+    const writer = new WriterService(async () => createConfiguredLlm());
+    const original = '他推开院门，把背篓搁在石阶上，抬头看了眼天色，转身去井边打水。\n'.repeat(130);
+    const bloated = '两扇厚重的黑漆大门轰然闭合，风灯摇晃，薄霜泛青，深不见底的眼睛盯着堂下。\n'.repeat(300);
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls += 1;
+      return jsonReply(bloated);
+    }));
+    const revise = writer.reviseChapterByReview({
+      chapter: { ...SAMPLE_CHAPTER, chapterNo: 2, content: original, status: 'draft' },
+      project: DEFAULT_PROJECT,
+      characters: SAMPLE_CHARACTERS,
+      openForeshadows: SAMPLE_FORESHADOWS,
+      issues: [],
+      targetWords: 4000,
+    });
+    await expect(revise).rejects.toThrow('精修稿膨化超标');
+    expect(calls).toBe(2);
+  });
 });

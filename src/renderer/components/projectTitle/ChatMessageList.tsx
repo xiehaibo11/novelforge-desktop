@@ -14,11 +14,13 @@ const SKILL_BADGE_CLASS = 'shrink font-normal text-cyber-ink';
 
 export interface ChatMessageListProps {
   readonly chat: ProjectChatController;
+  readonly selectedTitle?: string;
   readonly hasWrittenChapters: boolean;
 }
 
 export function ChatMessageList({
   chat,
+  selectedTitle,
   hasWrittenChapters,
 }: ChatMessageListProps): ReactElement {
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -105,11 +107,24 @@ export function ChatMessageList({
                     toolTraces={msg.toolTraces}
                     cards={msg.cards}
                     selectedReferenceIds={referenceBookIds}
+                    selectedTitle={selectedTitle}
+                    isStreaming={chat.isStreaming}
                     hasWrittenChapters={hasWrittenChapters}
                     applyingProposal={chat.applyingProposal}
                     onPickTitle={chat.handlePickTitleCandidate}
+                    onPickAndPropose={(title, report) => {
+                      chat.handlePickTitleCandidate(title, report);
+                      void chat.handleSendMessage(
+                        `就定书名 ${title}，请把我们讨论的方案整合成完整作品设定提案卡（含核心角色卡与黄金三章细纲），方便我一键进入写作工坊。`,
+                      );
+                    }}
                     onToggleReferenceBook={(id) => void chat.handleToggleReferenceBook(id)}
                     onPreviewProposal={chat.handleFillDraftFromProposal}
+                    onRefineProposal={(p) =>
+                      void chat.handleSendMessage(
+                        `请保留书名 ${p.title}，针对以下同质化与低质预警升级设定并重新输出完整立项提案卡：${(p.homogenizationWarnings ?? []).join('；')}。`,
+                      )
+                    }
                     onCommitProposal={(p, act, jump) => void chat.handleCommitProposal(p, act, jump)}
                   />
                 )}
@@ -154,6 +169,8 @@ export function ChatMessageList({
                   toolTraces={chat.streamingTools}
                   cards={chat.streamingCards}
                   selectedReferenceIds={referenceBookIds}
+                  selectedTitle={selectedTitle}
+                  isStreaming={chat.isStreaming}
                   hasWrittenChapters={hasWrittenChapters}
                   applyingProposal={chat.applyingProposal}
                   onPickTitle={chat.handlePickTitleCandidate}

@@ -20,7 +20,7 @@ export interface ProjectCardFormProps {
   readonly checkingProjectTitle: boolean;
   readonly setProjectTitleReport: Dispatch<SetStateAction<TitleUniquenessReport | null>>;
   readonly handleCheckProjectTitle: () => Promise<void>;
-  readonly handleSaveProject: (event?: FormEvent) => Promise<void>;
+  readonly handleSaveProject: (event?: FormEvent) => Promise<boolean>;
 }
 
 /** 左栏：当前创作项目卡（书名、平台、风格标签、梗概、金手指） */

@@ -1,5 +1,5 @@
 import type { FormEvent, ReactElement } from 'react';
-import { Download, PanelLeftClose, PanelLeftOpen, Save } from 'lucide-react';
+import { Download, PanelLeftClose, PanelLeftOpen, PenTool, Save } from 'lucide-react';
 import type { NovelProject } from '@shared/types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -13,11 +13,12 @@ export interface ProjectTitleHeaderProps {
   readonly exporting: boolean;
   readonly cardCollapsed?: boolean;
   readonly onToggleCardCollapsed?: () => void;
-  readonly handleSaveProject: (event?: FormEvent) => Promise<void>;
+  readonly onJumpToWriter?: () => void;
+  readonly handleSaveProject: (event?: FormEvent) => Promise<boolean>;
   readonly handleExportMarkdown: () => Promise<void>;
 }
 
-/** 作品设定页头：保存状态、收起项目卡、导出和保存 */
+/** 作品设定页头：保存状态、收起项目卡、导出、保存与进入写作工坊 */
 export function ProjectTitleHeader({
   project,
   isDirty,
@@ -25,9 +26,19 @@ export function ProjectTitleHeader({
   exporting,
   cardCollapsed = false,
   onToggleCardCollapsed,
+  onJumpToWriter,
   handleSaveProject,
   handleExportMarkdown,
 }: ProjectTitleHeaderProps): ReactElement {
+  async function handleSaveAndJump(): Promise<void> {
+    if (!onJumpToWriter) return;
+    if (!isDirty) {
+      onJumpToWriter();
+      return;
+    }
+    const ok = await handleSaveProject();
+    if (ok) onJumpToWriter();
+  }
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
@@ -60,15 +71,27 @@ export function ProjectTitleHeader({
           导出 Markdown
         </Button>
         <Button
-          variant="primary"
+          variant={isDirty ? 'tinted' : 'secondary'}
           size="lg"
           onClick={() => void handleSaveProject()}
           disabled={saving}
-          className="rounded-lg shadow-sm shadow-accent/20"
+          className="rounded-lg"
         >
           {saving ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           保存作品设定
         </Button>
+        {onJumpToWriter && (
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => void handleSaveAndJump()}
+            disabled={saving}
+            className="rounded-lg shadow-sm shadow-accent/20"
+          >
+            {saving ? <Spinner className="w-4 h-4" /> : <PenTool className="w-4 h-4" />}
+            {isDirty ? '保存并去写书' : '进入写作工坊'}
+          </Button>
+        )}
       </div>
     </div>
   );

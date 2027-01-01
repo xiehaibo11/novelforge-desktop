@@ -1,4 +1,11 @@
 import type { CharacterCard, ForeshadowItem } from '../../../shared/types';
+import {
+  CLICHE_AI_NAMING_PROMPT_RULE,
+  formatCharacterBioSnippet,
+  isGarbageOrTitleOnlyName,
+  isRetiredCharacterState,
+  rolePriority,
+} from './characterFilter';
 import { pickRelated } from './recall';
 
 /** 没点到名的人补到这么多张为止；点到名的都给，另设上限防止太长 */
@@ -10,12 +17,18 @@ const RELATED_FORESHADOWS = 5;
 /** 本地规则从正文里认出来、之后再没更新过的卡：除了名字什么都没有，名字还常常认错（「闻言」「双手」） */
 const isBareCard = (c: CharacterCard): boolean => c.id.startsWith('char-ledger-') && /^于第\d+章《.*》登场$/.test(c.currentState);
 
-/** 书写长了有上百张卡，只给用得上的：主角在前，about 里点到名的按先后都给，不够再拿没点到的补 */
+/** 书写长了有上百张卡，只给用得上的：主角在前，about 里点到名的按先后都给，不够再按核心活跃角色补齐（排除已退场/已身亡旧龙套） */
 function pickCards(characters: readonly CharacterCard[], about: string): CharacterCard[] {
   const rank = (c: CharacterCard): number => (c.role === 'protagonist' ? -1 : about.indexOf(c.name));
-  const usable = characters.filter((c) => !isBareCard(c));
-  const named = usable.filter((c) => c.role === 'protagonist' || about.includes(c.name)).sort((a, b) => rank(a) - rank(b)).slice(0, MAX_CARDS);
-  const others = usable.filter((c) => !named.includes(c));
+  const usable = characters.filter((c) => !isBareCard(c) && !isGarbageOrTitleOnlyName(c.name));
+  const named = usable
+    .filter((c) => c.role === 'protagonist' || about.includes(c.name))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, MAX_CARDS);
+  const namedSet = new Set(named);
+  const others = usable
+    .filter((c) => !namedSet.has(c) && !isRetiredCharacterState(c.currentState))
+    .sort((a, b) => rolePriority(a.role) - rolePriority(b.role));
   return [...named, ...others.slice(0, Math.max(0, FILL_CARDS - named.length))];
 }
 
@@ -66,15 +79,20 @@ export function stripQuotes(text: string): string {
 /** about 是这次要写或要查的内容，越要紧的放越前；卡上的处境已经记到后面章节时，withState 传 false */
 export function formatCharacterSummary(characters: readonly CharacterCard[], about: string, withState = true): string {
   if (characters.length === 0) {
-    return '暂无独立角色卡，请严格依据项目梗概保持人设统一。';
+    return `暂无独立角色卡，请严格依据项目梗概保持人设统一，并随剧情自然引入新人物（${CLICHE_AI_NAMING_PROMPT_RULE}）。`;
   }
-  const cards = pickCards(characters, about)
-    .map(
-      (c) =>
-        `- ${c.name}（${c.role}｜${c.archetype}）：特征[${c.traits.join('、') || '鲜明'}]；说话样例：${c.catchphrase || '自然口语'}${withState ? `；当前状态：${c.currentState || '正常'}` : ''}`,
-    )
+  const picked = pickCards(characters, about);
+  const cards = picked
+    .map((c) => {
+      const bio = formatCharacterBioSnippet(c.notes);
+      return `- ${c.name}（${c.role}｜${c.archetype}）：特征[${c.traits.join('、') || '鲜明'}]；说话样例：${c.catchphrase || '自然口语'}${bio ? `；动机/背景：${bio}` : ''}${withState ? `；当前状态：${c.currentState || '正常'}` : ''}`;
+    })
     .join('\n');
-  return `（说话样例只用来学腔调，台词要按当场的事现写，不要把样例原句搬进正文；旁白叫同一个人，从头到尾用同一个名字）\n${cards}`;
+  const dynamicHint =
+    picked.length <= 1
+      ? `；当前为单主角轻启动模式：其余对手、配角与见证人请随本章具体剧情自然出场，写完后记账会自动为值得返场的立体角色建卡`
+      : '';
+  return `（说话样例只用来学腔调，台词要按当场的事现写，不要把样例原句搬进正文；旁白叫同一个人，从头到尾用同一个名字${dynamicHint}；${CLICHE_AI_NAMING_PROMPT_RULE}）\n${cards}`;
 }
 
 export function formatOpenForeshadows(foreshadows: readonly ForeshadowItem[], about: string): string {

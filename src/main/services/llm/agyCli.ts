@@ -4,6 +4,7 @@ import { formatTimeoutSeconds, resolveEffectiveTimeoutMs } from './timeout';
 import { runCliProcess } from './cliProcess';
 import type { ExecResult } from './cliProcess';
 import {
+  createAgyStreamLineParser,
   hasAgyEffortSuffix,
   hasExplicitAgyModel,
   isAgyTimeoutSignal,
@@ -52,7 +53,7 @@ export async function callAgyCli(
   config: LlmConfig,
   messages: ChatMessage[],
   maxTokens?: number,
-  options?: { readonly signal?: AbortSignal },
+  options?: { readonly signal?: AbortSignal; readonly onStdoutChunk?: (chunk: string) => void },
 ): Promise<string> {
   const target = resolveAgyAttemptTarget(config.model, config.cliEffort);
   const timeoutMs = resolveEffectiveTimeoutMs(config.timeoutMs, maxTokens, true, target.model);
@@ -68,6 +69,9 @@ export async function callAgyCli(
     ? `[系统要求]\n${systemText}\n\n[用户任务]\n${userText}\n\n请直接输出最终正文或 JSON 结果，不要调用任何本地工具。`
     : userText || '你好';
 
+  let lastStreamedText = '';
+  const useStreamJson = typeof options?.onStdoutChunk === 'function';
+
   const executeAgy = async (
     requestedModel: string,
     attemptTimeoutMs: number,
@@ -77,7 +81,7 @@ export async function callAgyCli(
     const args: string[] = [
       '--disable-slash-commands',
       '--output-format',
-      'json',
+      useStreamJson ? 'stream-json' : 'json',
       '--print-timeout',
       `${attemptTimeoutSec}s`,
     ];
@@ -92,11 +96,21 @@ export async function callAgyCli(
     }
     args.push(`--print=${combinedPrompt}`);
 
-    return runCliProcess(binary, args, {
+    const streamParser = options?.onStdoutChunk
+      ? createAgyStreamLineParser(options.onStdoutChunk)
+      : null;
+
+    const execResult = await runCliProcess(binary, args, {
       timeoutMs: attemptTimeoutMs + 12000,
       stripEnvKeys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI'],
       signal: options?.signal,
+      ...(streamParser ? { onStdoutChunk: (chunk: string) => streamParser.push(chunk) } : {}),
     });
+    if (streamParser) {
+      streamParser.flush();
+      lastStreamedText = streamParser.getStreamedText();
+    }
+    return execResult;
   };
 
   let model = retiredModels.has(target.model) ? 'auto' : target.model;
@@ -145,8 +159,9 @@ export async function callAgyCli(
 
   if (parsed.ok) {
     if (parsed.status === 'SUCCESS') {
-      if (parsed.response && parsed.response.length > 0) {
-        return parsed.response;
+      const finalText = parsed.response && parsed.response.length > 0 ? parsed.response : lastStreamedText;
+      if (finalText.length > 0) {
+        return finalText;
       }
       throw new Error('Google / Antigravity 会员返回内容为空');
     }

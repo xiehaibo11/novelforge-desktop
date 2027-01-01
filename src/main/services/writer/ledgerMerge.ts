@@ -6,8 +6,13 @@ import type {
   ForeshadowItem,
   StoryLedgerEvent,
 } from '../../../shared/types';
+import {
+  isBlockedAutoCharacter,
+  MAX_AUTO_NEW_CHARACTERS_PER_CHAPTER,
+  resolveExistingCharacterName,
+  rolePriority,
+} from './characterFilter';
 import { cleanStringArray, isRecord } from './textUtils';
-import { isPlaceholderCharacterName } from './titleAnchors';
 
 export function mergeLlmExtractedLedger(
   raw: unknown,
@@ -43,7 +48,8 @@ export function mergeLlmExtractedLedger(
 
   const keyChanges = cleanStringArray(raw.keyChanges, 5, 64);
 
-  const newCharacters: CharacterCard[] = [];
+  const hasProtagonist = characters.some((c) => c.role === 'protagonist');
+  const candidateCards: CharacterCard[] = [];
   if (Array.isArray(raw.newCharacters)) {
     for (let i = 0; i < Math.min(6, raw.newCharacters.length); i += 1) {
       const item = raw.newCharacters[i];
@@ -52,12 +58,11 @@ export function mergeLlmExtractedLedger(
       if (
         name.length < 2 ||
         existingNames.has(name) ||
-        isPlaceholderCharacterName(name) ||
-        newCharacters.some((c) => c.name === name)
+        candidateCards.some((c) => c.name === name)
       ) {
         continue;
       }
-      const role: CharacterRole =
+      const rawRole: CharacterRole =
         item.role === 'protagonist' ||
         item.role === 'antagonist' ||
         item.role === 'ally' ||
@@ -65,36 +70,60 @@ export function mergeLlmExtractedLedger(
         item.role === 'other'
           ? item.role
           : 'other';
-      newCharacters.push({
+      // 一本书只能有一个主角卡，防止模型把关键配角标成第二个主角
+      const role: CharacterRole = rawRole === 'protagonist' && hasProtagonist ? 'ally' : rawRole;
+      const archetype =
+        typeof item.archetype === 'string' && item.archetype.trim().length > 0
+          ? item.archetype.trim().slice(0, 64)
+          : `第${chapter.chapterNo}章出场人物`;
+      const currentState =
+        typeof item.currentState === 'string' && item.currentState.trim().length > 0
+          ? item.currentState.trim().slice(0, 80)
+          : `第${chapter.chapterNo}章已出场`;
+      if (isBlockedAutoCharacter({ name, role, archetype, currentState }, characters)) {
+        continue;
+      }
+      const motivation = typeof item.motivation === 'string' ? item.motivation.trim().slice(0, 50) : '';
+      const weakness = typeof item.weakness === 'string' ? item.weakness.trim().slice(0, 40) : '';
+      const relation = typeof item.relation === 'string' ? item.relation.trim().slice(0, 32) : '';
+      const bioParts = [
+        motivation ? `诉求：${motivation}` : '',
+        weakness ? `软肋：${weakness}` : '',
+        relation ? `关系：${relation}` : '',
+      ].filter((part) => part.length > 0);
+      candidateCards.push({
         id: `char-ai-${Date.now()}-${i}`,
         name,
         role,
-        archetype:
-          typeof item.archetype === 'string' && item.archetype.trim().length > 0
-            ? item.archetype.trim().slice(0, 64)
-            : `第${chapter.chapterNo}章出场人物`,
+        archetype,
         traits: cleanStringArray(item.traits, 4, 14),
         catchphrase:
           typeof item.catchphrase === 'string' ? item.catchphrase.trim().slice(0, 64) : '',
-        currentState:
-          typeof item.currentState === 'string' && item.currentState.trim().length > 0
-            ? item.currentState.trim().slice(0, 80)
-            : `第${chapter.chapterNo}章已出场`,
-        notes: `由第${chapter.chapterNo}章记忆账本自动抽取沉淀。`,
+        currentState,
+        notes:
+          bioParts.length > 0
+            ? `${bioParts.join('｜')}（第${chapter.chapterNo}章自动建卡）`
+            : `由第${chapter.chapterNo}章记忆账本自动抽取沉淀。`,
       });
     }
   }
+  const newCharacters = candidateCards
+    .sort((a, b) => rolePriority(a.role) - rolePriority(b.role))
+    .slice(0, MAX_AUTO_NEW_CHARACTERS_PER_CHAPTER);
 
   const characterStateUpdates: Array<{ readonly name: string; readonly currentState: string }> = [];
+  const seenUpdatedNames = new Set<string>();
   if (Array.isArray(raw.characterStateUpdates)) {
-    for (const item of raw.characterStateUpdates.slice(0, 8)) {
+    for (const item of raw.characterStateUpdates.slice(0, 10)) {
       if (!isRecord(item) || typeof item.name !== 'string' || typeof item.currentState !== 'string') {
         continue;
       }
-      const name = item.name.trim();
+      const rawName = item.name.trim();
+      const canonicalName = resolveExistingCharacterName(rawName, characters) ?? rawName;
       const state = item.currentState.trim().slice(0, 90);
-      if (name.length > 0 && state.length > 0) {
-        characterStateUpdates.push({ name, currentState: state });
+      if (canonicalName.length > 0 && state.length > 0 && !seenUpdatedNames.has(canonicalName)) {
+        seenUpdatedNames.add(canonicalName);
+        characterStateUpdates.push({ name: canonicalName, currentState: state });
       }
     }
   }

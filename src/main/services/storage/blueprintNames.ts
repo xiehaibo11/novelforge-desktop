@@ -1,4 +1,4 @@
-import type { FusionBlueprint, FusionGenreFocus } from '../../../shared/types';
+import type { FusionBlueprint } from '../../../shared/types';
 
 export function extractProtagonistName(protagonistCard: string, openingSample: string): string {
   const combined = `${protagonistCard}\n${openingSample}`;
@@ -26,22 +26,11 @@ export function extractProtagonistName(protagonistCard: string, openingSample: s
   return '主角';
 }
 
-export const GENRE_DEFAULT_RIVALS: Readonly<Record<FusionGenreFocus, string>> = {
-  auto: '陆承泽',
-  'free-mix': '周明远',
-  xuanhuan: '沈玉衡',
-  urban: '周子豪',
-  suspense: '林副官',
-  history: '沈少卿',
-  scifi: '陈督察',
-  romance: '顾景辰',
-  'coder-isekai': '玄霄子',
-};
-
+/** 仅从蓝图正文/冲突中抽取真实已具名的开局对手；未写明时返回 null，绝不硬塞固定模板名 */
 export function extractAntagonistName(
   blueprint: FusionBlueprint,
   protagonistName: string,
-): string {
+): string | null {
   const conflictBlob = [
     blueprint.openingSample,
     blueprint.goldenThreeChapters[0]?.conflict ?? '',
@@ -62,6 +51,5 @@ export function extractAntagonistName(
       return candidate;
     }
   }
-  const fallback = GENRE_DEFAULT_RIVALS[blueprint.genreApplied ?? 'auto'] ?? '陆承泽';
-  return fallback === protagonistName ? '周明远' : fallback;
+  return null;
 }

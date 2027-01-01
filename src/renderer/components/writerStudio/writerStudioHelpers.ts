@@ -139,13 +139,14 @@ export function buildNextOutlineRequest(input: {
       styles: project.styles,
       writerSkillIds: project.writerSkillIds,
     },
-    recentChapters: input.priorChapters.slice(-2).map((ch) => ({
+    recentChapters: input.priorChapters.slice(-3).map((ch, idx, arr) => ({
       chapterNo: ch.chapterNo,
       title: ch.title,
       outlineHook: ch.outlineHook,
       outlineConflict: ch.outlineConflict,
       outlinePayoff: ch.outlinePayoff,
-      content: ch.content.slice(-1000),
+      // 保留前两章细纲做近三章防套路撞车比对，正文末尾节选只带最近一章控制提示词体积
+      content: idx === arr.length - 1 ? ch.content.slice(-1000) : '',
     })),
     characters: [...input.characters],
     openForeshadows: input.foreshadows.filter((f) => f.status === 'open'),

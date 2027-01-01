@@ -18,6 +18,9 @@ export interface WriterCharacterCardProps {
   readonly onDelete: (id: string) => void;
 }
 
+const AUTO_NOTES_FOOTER_RE =
+  /(?:由第\d+章记忆账本自动抽取沉淀。?|由融书蓝图[^。]*。?|由写作工坊自动[^。]*。?|（立项生成于[^）]*）|（第\d+章自动建卡）)/g;
+
 export const WriterCharacterCard = memo(function WriterCharacterCard({
   card: c,
   isEditing,
@@ -28,6 +31,8 @@ export const WriterCharacterCard = memo(function WriterCharacterCard({
   onCancelEdit,
   onDelete,
 }: WriterCharacterCardProps): ReactElement {
+  const bioSummary = (c.notes ?? '').replace(AUTO_NOTES_FOOTER_RE, '').trim();
+  const isRetired = /【已退场】|【已身亡】|已身亡|彻底退场|永久下线/.test(c.currentState ?? '');
   return (
     <div className="p-3 rounded-xl bg-panel/60 border border-border space-y-1.5 text-xs">
       <div className="flex items-center justify-between gap-2">
@@ -65,6 +70,7 @@ export const WriterCharacterCard = memo(function WriterCharacterCard({
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-semibold text-slate-100 truncate">{c.name}</span>
               <Badge tone="cyber">{ROLE_LABELS[c.role]}</Badge>
+              {isRetired && <Badge size="sm" className="text-slate-400">已退场</Badge>}
             </div>
             <div className="flex items-center gap-0.5 shrink-0">
               <IconButton
@@ -89,9 +95,19 @@ export const WriterCharacterCard = memo(function WriterCharacterCard({
         )}
       </div>
       <p className="text-[11px] text-slate-300">{c.archetype}</p>
+      {c.traits.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {c.traits.slice(0, 4).map((t) => (
+            <span key={t} className="px-1.5 py-0.5 rounded bg-surface border border-border/70 text-[10px] text-slate-300">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
       {c.catchphrase && (
         <p className="text-[11px] text-accent-ink italic leading-relaxed">口癖：{c.catchphrase}</p>
       )}
+      {bioSummary && <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2">{bioSummary}</p>}
       {c.currentState && <p className="text-[11px] text-slate-400">当前：{c.currentState}</p>}
     </div>
   );

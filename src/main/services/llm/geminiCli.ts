@@ -17,7 +17,10 @@ export async function callGeminiCli(
 ): Promise<string> {
   const agyBinary = await resolveCliBinary('agy');
   if (agyBinary) {
-    return callAgyCli(agyBinary, config, messages, maxTokens, { signal: options?.signal });
+    return callAgyCli(agyBinary, config, messages, maxTokens, {
+      signal: options?.signal,
+      onStdoutChunk: options?.onStdoutChunk,
+    });
   }
 
   const binary = await resolveCliBinary('gemini');

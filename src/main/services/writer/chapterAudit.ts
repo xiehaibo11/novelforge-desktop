@@ -9,7 +9,32 @@ import { extractLocalChapterLedger } from './ledgerExtract';
 import { mergeLlmExtractedLedger } from './ledgerMerge';
 import { formatStoryLedgerContext } from './storyLedger';
 import { buildWriterSkillBlock } from './skillBlock';
+import { isGarbageOrTitleOnlyName, isRetiredCharacterState, rolePriority } from './characterFilter';
 import { countChars, isRecord } from './textUtils';
+
+function formatExistingCharacterDirectory(
+  characters: ExtractLedgerRequest['characters'],
+  bodyExcerpt: string,
+): string {
+  const usable = characters.filter((c) => !isGarbageOrTitleOnlyName(c.name));
+  if (usable.length === 0) return '暂无';
+  const sorted = [...usable].sort((a, b) => {
+    const aHit = bodyExcerpt.includes(a.name) ? 0 : 1;
+    const bHit = bodyExcerpt.includes(b.name) ? 0 : 1;
+    if (aHit !== bHit) return aHit - bHit;
+    const aRet = isRetiredCharacterState(a.currentState) ? 1 : 0;
+    const bRet = isRetiredCharacterState(b.currentState) ? 1 : 0;
+    if (aRet !== bRet) return aRet - bRet;
+    return rolePriority(a.role) - rolePriority(b.role);
+  });
+  return sorted
+    .slice(0, 60)
+    .map((c) => {
+      const arch = c.archetype.trim().slice(0, 20);
+      return `${c.name}(${c.role}${arch ? `｜${arch}` : ''})`;
+    })
+    .join('、');
+}
 
 /** 章节记忆账本提取：本地提取器兜底，大模型结果经合并后同步 */
 export async function extractChapterLedger(
@@ -47,7 +72,7 @@ export async function extractChapterLedger(
             buildWriterSkillBlock(req.project, 'ledger', req.chapter.chapterNo),
             '只记录正文有证据的事实，不能为满足创作建议而推演未来剧情。',
             `刚刚完成的章节：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
-            `已有角色卡姓名：${req.characters.map((c) => `${c.name}(${c.role})`).join('、') || '暂无'}`,
+            `已有角色卡（遇到官职/称谓简称如“赵执事/聂大人”请直接对应已有真名更新状态，严禁重复新建卡）：${formatExistingCharacterDirectory(req.characters, bodyExcerpt)}`,
             `当前待回收伏笔：\n${
               req.openForeshadows
                 .filter((f) => f.status === 'open')
@@ -56,15 +81,20 @@ export async function extractChapterLedger(
             }`,
             `现有记忆账本：\n${formatStoryLedgerContext(req.currentLedger) || '空账本'}`,
             `本章正文：\n${bodyExcerpt}`,
+            `【新人物建卡铁律（严格对照番茄课堂人设与精简群像规范）】\n` +
+              `1. 宁缺毋滥，本章没有真正重要且后文还会再出场的新人物时，newCharacters 直接返回空数组 []；最多新建 2 人。\n` +
+              `2. 四类绝不建卡：① 一次性炮灰、龙套、围观群众、传话跑腿、本章即死或彻底退场的反派杂兵；② 只有身份称谓没有全名者（掌柜、差役、守卫、黑衣人、老仆、某执事、某师兄）；③ 已有角色卡的别称或官职简称（请写入 characterStateUpdates 对应原名）；④ 器物、功法、地点、身体部位或动作词。\n` +
+              `3. 凡建卡者必须立住人设四要素：身份反差(archetype)、2-3个具体可演出的习惯/底线(traits，不用“冷酷傲慢”等空词)、核心诉求(motivation，想要什么)、软肋/忌惮(weakness，怕失去什么)、与主角关系(relation)及贴合身份的口吻样例(catchphrase)。\n` +
+              `4. 已有角色若在本章身亡或永久退场，在 characterStateUpdates 中以「【已身亡】」或「【已退场】」开头标注，避免后续诈尸。`,
             `请输出严格 JSON：\n` +
               `{\n` +
               `  "chapterSummary": "60-120字精准剧情摘要（写明地点、核心事件、结果）",\n` +
-              `  "currentTimeLocation": "本章结束时的最新时间与地点",\n` +
-              `  "protagonistState": "主角本章结束时的境界/伤势/身份/处境",\n` +
+              `  "currentTimeLocation": "本章结束时的精确故事日期/季节/时辰与地点（对照前文时间线与行程耗时，严禁日期倒流）",\n` +
+              `  "protagonistState": "主角本章结束时的境界/伤势/身份/处境与金手指反噬/冷却状态",\n` +
               `  "inventory": ["主角当前持有或本章新获得的关键道具/灵石/功法（最多12项）"],\n` +
               `  "keyChanges": ["本章最关键的2-4项事实变动"],\n` +
-              `  "newCharacters": [{"name":"本章新出场的具名真名（不在已有角色卡中）","role":"antagonist|ally|mentor|other","archetype":"身份与性格","traits":["特征1","特征2"],"catchphrase":"代表台词","currentState":"本章结尾状态"}],\n` +
-              `  "characterStateUpdates": [{"name":"已有角色姓名","currentState":"本章结束后最新状态"}],\n` +
+              `  "newCharacters": [{"name":"后文还会出场的重要新人物真名（0-2人，无则[]）","role":"antagonist|ally|mentor|other","archetype":"身份与核心反差标签","traits":["具体习惯或底线1","特征2"],"motivation":"核心诉求（想要什么）","weakness":"软肋或忌惮（怕什么）","relation":"与主角当前关系","catchphrase":"贴合身份的短句口吻样例","currentState":"本章结尾真实处境"}],\n` +
+              `  "characterStateUpdates": [{"name":"已有角色真名","currentState":"本章结束后最新状态（身亡/退场加【已身亡】/【已退场】前缀）"}],\n` +
               `  "resolvedForeshadowIds": ["若已有待回收伏笔在本章已明确回收则填其id"],\n` +
               `  "newForeshadows": [{"title":"本章新埋下的重要伏笔标题","detail":"具体线索与后续悬念"}]\n` +
               `}`,

@@ -10,6 +10,7 @@ import type {
 import { IDEATION_PRESET_SKILLS, WRITER_SKILL_MODULES } from '../../../shared/writerSkills';
 import { isRecord } from '../llm/utils';
 import { syncMainSkillSettings } from '../writer/skillBlock';
+import { inspectProposalQuality } from './qualityGuard';
 import { buildNormalizedCustomSkill } from './skillExtractor';
 import type { AgentToolContext, ToolExecutionOutcome } from './toolTypes';
 
@@ -103,20 +104,35 @@ function parseToolStarterCharacters(raw: unknown): StarterCharacterDraft[] {
     .filter(isRecord)
     .filter((c) => typeof c.name === 'string' && c.name.trim().length > 0)
     .slice(0, 6)
-    .map((c) => ({
-      name: String(c.name).trim().slice(0, 24),
-      role:
-        c.role === 'antagonist' || c.role === 'ally' || c.role === 'mentor' || c.role === 'other'
-          ? c.role
-          : 'protagonist',
-      persona: typeof c.persona === 'string' ? c.persona.trim().slice(0, 160) : '',
-      ...(typeof c.catchphrase === 'string' && c.catchphrase.trim()
-        ? { catchphrase: c.catchphrase.trim().slice(0, 80) }
-        : {}),
-      ...(typeof c.secretGoal === 'string' && c.secretGoal.trim()
-        ? { secretGoal: c.secretGoal.trim().slice(0, 120) }
-        : {}),
-    }));
+    .map((c) => {
+      const traits = Array.isArray(c.traits)
+        ? c.traits
+            .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+            .map((t) => t.trim().slice(0, 18))
+            .slice(0, 4)
+        : [];
+      return {
+        name: String(c.name).trim().slice(0, 24),
+        role:
+          c.role === 'antagonist' || c.role === 'ally' || c.role === 'mentor' || c.role === 'other'
+            ? c.role
+            : 'protagonist',
+        persona: typeof c.persona === 'string' ? c.persona.trim().slice(0, 160) : '',
+        ...(traits.length > 0 ? { traits } : {}),
+        ...(typeof c.catchphrase === 'string' && c.catchphrase.trim()
+          ? { catchphrase: c.catchphrase.trim().slice(0, 80) }
+          : {}),
+        ...(typeof c.secretGoal === 'string' && c.secretGoal.trim()
+          ? { secretGoal: c.secretGoal.trim().slice(0, 120) }
+          : {}),
+        ...(typeof c.weakness === 'string' && c.weakness.trim()
+          ? { weakness: c.weakness.trim().slice(0, 80) }
+          : {}),
+        ...(typeof c.relation === 'string' && c.relation.trim()
+          ? { relation: c.relation.trim().slice(0, 48) }
+          : {}),
+      };
+    });
 }
 
 function parseToolStarterChapters(raw: unknown): StarterChapterDraft[] {
@@ -159,7 +175,11 @@ export async function runProposeSettings(
   const starterCharacters = parseToolStarterCharacters(args.starterCharacters);
   const starterChapters = parseToolStarterChapters(args.starterChapters);
 
-  const proposal: ProjectSettingProposal = {
+  const innovationHook =
+    typeof args.innovationHook === 'string' && args.innovationHook.trim()
+      ? args.innovationHook.trim().slice(0, 140)
+      : '';
+  const draftProposal: ProjectSettingProposal = {
     creationMode: ctx.creationMode,
     ...(ctx.creationMode === 'derivative' ? { derivativeSubMode: ctx.derivativeSubMode } : {}),
     title: rawTitle,
@@ -177,16 +197,29 @@ export async function runProposeSettings(
       typeof args.goldenFinger === 'string' && args.goldenFinger.trim()
         ? args.goldenFinger.trim()
         : ctx.project.goldenFinger,
+    ...(innovationHook ? { innovationHook } : {}),
     recommendedSkillIds: ctx.loadedSkills.map((s) => s.id),
     ...(ctx.referenceBookIds.length > 0 ? { sourceBookIds: [...ctx.referenceBookIds] } : {}),
     ...(starterCharacters.length > 0 ? { starterCharacters } : {}),
     ...(starterChapters.length > 0 ? { starterChapters } : {}),
   };
+  const homogenizationWarnings = inspectProposalQuality(draftProposal);
+  const proposal: ProjectSettingProposal = {
+    ...draftProposal,
+    ...(homogenizationWarnings.length > 0 ? { homogenizationWarnings } : {}),
+  };
 
   return {
     ok: true,
-    summary: `已生成《${proposal.title.replace(/^《|》$/g, '')}》完整立项提案卡（支持一键更新当前书或新建独立新书）`,
-    llmResultJson: JSON.stringify({ proposedTitle: proposal.title, styles: proposal.styles }),
+    summary:
+      homogenizationWarnings.length > 0
+        ? `已生成《${proposal.title.replace(/^《|》$/g, '')}》立项提案卡（发现 ${homogenizationWarnings.length} 项同质化/代价预警，可先补强再开写）`
+        : `已生成《${proposal.title.replace(/^《|》$/g, '')}》完整立项提案卡（已通过防同质化与微创新体检）`,
+    llmResultJson: JSON.stringify({
+      proposedTitle: proposal.title,
+      styles: proposal.styles,
+      homogenizationWarnings,
+    }),
     card: { kind: 'project-proposal', proposal },
   };
 }

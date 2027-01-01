@@ -107,20 +107,35 @@ function parseProposalCharacters(raw: unknown): StarterCharacterDraft[] {
     .filter(isRecord)
     .filter((c) => typeof c.name === 'string' && c.name.trim().length > 0)
     .slice(0, 8)
-    .map((c) => ({
-      name: String(c.name).trim().slice(0, 24),
-      role:
-        c.role === 'antagonist' || c.role === 'ally' || c.role === 'mentor' || c.role === 'other'
-          ? c.role
-          : 'protagonist',
-      persona: typeof c.persona === 'string' ? c.persona.trim().slice(0, 200) : '',
-      ...(typeof c.catchphrase === 'string' && c.catchphrase.trim()
-        ? { catchphrase: c.catchphrase.trim().slice(0, 80) }
-        : {}),
-      ...(typeof c.secretGoal === 'string' && c.secretGoal.trim()
-        ? { secretGoal: c.secretGoal.trim().slice(0, 120) }
-        : {}),
-    }));
+    .map((c) => {
+      const traits = Array.isArray(c.traits)
+        ? c.traits
+            .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+            .map((t) => t.trim().slice(0, 18))
+            .slice(0, 4)
+        : [];
+      return {
+        name: String(c.name).trim().slice(0, 24),
+        role:
+          c.role === 'antagonist' || c.role === 'ally' || c.role === 'mentor' || c.role === 'other'
+            ? c.role
+            : 'protagonist',
+        persona: typeof c.persona === 'string' ? c.persona.trim().slice(0, 200) : '',
+        ...(traits.length > 0 ? { traits } : {}),
+        ...(typeof c.catchphrase === 'string' && c.catchphrase.trim()
+          ? { catchphrase: c.catchphrase.trim().slice(0, 80) }
+          : {}),
+        ...(typeof c.secretGoal === 'string' && c.secretGoal.trim()
+          ? { secretGoal: c.secretGoal.trim().slice(0, 120) }
+          : {}),
+        ...(typeof c.weakness === 'string' && c.weakness.trim()
+          ? { weakness: c.weakness.trim().slice(0, 80) }
+          : {}),
+        ...(typeof c.relation === 'string' && c.relation.trim()
+          ? { relation: c.relation.trim().slice(0, 48) }
+          : {}),
+      };
+    });
 }
 
 function parseProposalChapters(raw: unknown): StarterChapterDraft[] {
@@ -165,6 +180,12 @@ export function parseApplyProjectProposalRequest(raw: unknown): ApplyProjectProp
     styles: p.styles.map((s) => s.trim()).filter(Boolean).slice(0, 15),
     premise: p.premise.trim().slice(0, 4000),
     goldenFinger: p.goldenFinger.trim().slice(0, 2000),
+    ...(typeof p.innovationHook === 'string' && p.innovationHook.trim()
+      ? { innovationHook: p.innovationHook.trim().slice(0, 160) }
+      : {}),
+    ...(isStringArray(p.homogenizationWarnings)
+      ? { homogenizationWarnings: p.homogenizationWarnings.slice(0, 6) }
+      : {}),
     ...(isStringArray(p.recommendedSkillIds) ? { recommendedSkillIds: p.recommendedSkillIds } : {}),
     ...(isStringArray(p.sourceBookIds) ? { sourceBookIds: p.sourceBookIds } : {}),
     ...(isStringArray(p.sourceBookTitles) ? { sourceBookTitles: p.sourceBookTitles } : {}),

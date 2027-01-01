@@ -30,6 +30,7 @@ export interface ProjectTitleViewProps {
   onProjectUpdated: (project: NovelProject) => void;
   onSettingsSaved?: (settings: AppSettings) => void;
   onWorkspaceReplaced?: (workspace: WorkspaceState, jumpToWriter?: boolean) => void;
+  onJumpToWriter?: () => void;
   onJumpToFusion: () => void;
   onJumpToSettings?: () => void;
   onNotify: (message: string, level?: 'success' | 'info' | 'error') => void;
@@ -45,6 +46,7 @@ export function ProjectTitleView({
   onProjectUpdated,
   onSettingsSaved,
   onWorkspaceReplaced,
+  onJumpToWriter,
   onJumpToFusion,
   onJumpToSettings,
   onNotify,
@@ -101,6 +103,7 @@ export function ProjectTitleView({
         exporting={save.exporting}
         cardCollapsed={cardCollapsed}
         onToggleCardCollapsed={() => setCardCollapsed((v) => !v)}
+        onJumpToWriter={onJumpToWriter}
         handleSaveProject={save.handleSaveProject}
         handleExportMarkdown={save.handleExportMarkdown}
       />
@@ -120,6 +123,7 @@ export function ProjectTitleView({
         <div className={cardCollapsed ? 'xl:col-span-12' : 'xl:col-span-7'}>
           <ProjectAiChatPane
             chat={chat}
+            selectedTitle={draft.title}
             skillSettings={settings.skills}
             deconstructedBooks={deconstructedBooks}
             hasWrittenChapters={hasWrittenChapters}

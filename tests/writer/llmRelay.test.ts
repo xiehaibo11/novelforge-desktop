@@ -114,7 +114,7 @@ describe('WriterService LLM 调用与四幕接力', () => {
     expect(progressEvents.some((e) => e.totalStages === 4 && e.stageIndex === 4)).toBe(true);
   });
 
-  it('grounds Chapter 1 with opening premise, seeds 4+ initial blueprint characters, and auto-discovers new named/titled cast', async () => {
+  it('grounds Chapter 1 with opening premise, avoids hardcoded template NPCs, and auto-discovers new cast as chapters unfold', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'novelforge-cast-growth-'));
     tempDirs.push(tmpDir);
     const storage = new StorageService(tmpDir);
@@ -151,12 +151,9 @@ describe('WriterService LLM 调用与四幕接力', () => {
       mode: 'new-project',
     });
 
-    // Initial blueprint cast includes protagonist + antagonist + ally + mentor (4 cards, not capped at 2)
-    expect(launched.characters.length).toBeGreaterThanOrEqual(4);
-    expect(launched.characters.some((c) => c.role === 'protagonist')).toBe(true);
-    expect(launched.characters.some((c) => c.role === 'antagonist')).toBe(true);
-    expect(launched.characters.some((c) => c.role === 'ally')).toBe(true);
-    expect(launched.characters.some((c) => c.role === 'mentor')).toBe(true);
+    // 遵循番茄开篇精简人物原则：只提取蓝图里真实写明的主角与对手，不再硬塞写死的苏青禾/沈长老工具人
+    expect(launched.characters.map((c) => c.name)).toEqual(['谢临', '顾承礼']);
+    expect(launched.characters.some((c) => c.name === '苏青禾' || c.name === '沈长老')).toBe(false);
 
     // Chapter 1 LLM prompt enforces opening premise grounding + organic new cast expansion
     const writer = new WriterService(async () => createConfiguredLlm());
@@ -234,6 +231,50 @@ describe('WriterService LLM 调用与四幕接力', () => {
     expect(reloadedClean.foreshadows).toHaveLength(0);
     expect(reloadedClean.fusionHistory).toHaveLength(0);
     expect(reloadedClean.deconstructedBooks).toHaveLength(0);
+  });
+
+  it('四幕写作在流式 SSE 到达期间实时回调 onProgress 推送正文，不等整幕结束才出字', async () => {
+    const encoder = new TextEncoder();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const chunks = [
+              '大雍景和三年腊月十六清晨，青阳县学明伦堂外寒风割面。',
+              '礼房书吏当众划去陈书白的名字，逼他签字除籍回盐场做灶丁。',
+              '陈书白指节轻敲案沿三下，目光定在结状上尚未干透的朱砂湿印上。',
+            ];
+            for (const c of chunks) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}\n\n`));
+            }
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }),
+    );
+
+    const progressTexts: string[] = [];
+    const writer = new WriterService(async () => createConfiguredLlm());
+    const out = await writer.generateChapterText(
+      {
+        mode: 'expand',
+        chapter: SAMPLE_CHAPTER,
+        project: DEFAULT_PROJECT,
+        characters: SAMPLE_CHARACTERS,
+        openForeshadows: [],
+        targetWords: 1600,
+      },
+      (evt) => {
+        if (evt.partialText.trim()) progressTexts.push(evt.partialText);
+      },
+    );
+
+    expect(out.text).toContain('朱砂湿印');
+    expect(progressTexts.length).toBeGreaterThanOrEqual(2);
+    expect(progressTexts[0]).toContain('明伦堂外');
   });
 
 });

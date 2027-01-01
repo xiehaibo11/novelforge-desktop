@@ -96,8 +96,9 @@ describe('WriterService 融书开书', () => {
     expect(launched.chapters[0].content).toBe('');
     expect(launched.chapters[0].status).toBe('outline');
     expect(launched.project.draftText).toBe('');
+    expect(launched.characters).toHaveLength(1);
     expect(launched.characters.some((c) => c.name === '沈砚' && c.role === 'protagonist')).toBe(true);
-    expect(launched.characters.some((c) => c.role === 'antagonist' && c.name !== '首卷核心对手')).toBe(true);
+    expect(launched.characters.some((c) => c.name === '林小满' || c.name === '周先生' || c.name === '苏青禾')).toBe(false);
     expect(launched.storyLedger.worldRules.length).toBeGreaterThanOrEqual(1);
     expect(launched.foreshadows.length).toBeGreaterThanOrEqual(1);
 

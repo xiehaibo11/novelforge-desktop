@@ -119,7 +119,7 @@ export function useProjectChatActions({
     (title: string, report?: TitleUniquenessReport): void => {
       draft.setTitle(title);
       setProjectTitleReport(report ?? null);
-      onNotify(`已将书名 ${title} 填入左侧作品卡，点击「保存作品设定」即可落盘`, 'success');
+      onNotify(`已将书名 ${title} 填入左侧作品卡：可点「生成完整作品立项卡」或右上角「保存并去写书」`, 'success');
     },
     [draft, onNotify, setProjectTitleReport],
   );

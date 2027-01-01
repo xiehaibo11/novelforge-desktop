@@ -1,4 +1,5 @@
 import type { ChapterGenerateRequest, ChapterSceneBeat } from '../../../shared/types';
+import { CLICHE_AI_NAMING_PROMPT_RULE } from './characterFilter';
 import { sanitizeProseConcept } from './fusionDna';
 import { extractTitleLocationAndKeywords } from './titleAnchors';
 
@@ -36,7 +37,7 @@ export function buildActPlan(
       ].join('\n')
     : '';
   const dynamicCastDirective =
-    '【群像要求】别让整章只有 2 个人对话：让在场的第三个人有立场、有动作（偏袒的执事、递消息的同门、起哄的旁观者）。已有角色卡的姓名照用，优先用角色卡和前文已经出场的人；确实要新人物时，一章最多新添 1 个有名字的，其余用身份称呼就够（掌柜、差役、守门弟子），不为凑群像硬起名字。';
+    `【群像与命名要求】别让整章只有 2 个人对话：让在场的第三个人有立场、有动作（偏袒的书吏/执事、旁观同窗、各怀算盘的利益相关方）。已有角色卡的姓名照用，优先用角色卡和前文已经出场的人；确实要新人物时，一章最多新添 1 个有名字的，其余用身份称呼就够（掌柜、差役、书吏），不为凑群像硬起名字。${CLICHE_AI_NAMING_PROMPT_RULE}`;
 
   const formatBeatDirective = (actIndex: number): string => {
     const beat = sceneBeats?.[actIndex];

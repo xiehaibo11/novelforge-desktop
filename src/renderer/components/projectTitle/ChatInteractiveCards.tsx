@@ -18,11 +18,15 @@ export interface ChatInteractiveCardsProps {
   readonly toolTraces?: readonly ProjectChatToolTrace[];
   readonly cards?: readonly ProjectChatCard[];
   readonly selectedReferenceIds: readonly string[];
+  readonly selectedTitle?: string;
+  readonly isStreaming?: boolean;
   readonly hasWrittenChapters: boolean;
   readonly applyingProposal: boolean;
   readonly onPickTitle: (title: string, report?: TitleUniquenessReport) => void;
+  readonly onPickAndPropose?: (title: string, report?: TitleUniquenessReport) => void;
   readonly onToggleReferenceBook: (bookId: string) => void;
   readonly onPreviewProposal: (proposal: ProjectSettingProposal) => void;
+  readonly onRefineProposal?: (proposal: ProjectSettingProposal) => void;
   readonly onCommitProposal: (
     proposal: ProjectSettingProposal,
     action: 'apply-current' | 'create-new',
@@ -34,11 +38,15 @@ export function ChatInteractiveCards({
   toolTraces,
   cards,
   selectedReferenceIds,
+  selectedTitle,
+  isStreaming,
   hasWrittenChapters,
   applyingProposal,
   onPickTitle,
+  onPickAndPropose,
   onToggleReferenceBook,
   onPreviewProposal,
+  onRefineProposal,
   onCommitProposal,
 }: ChatInteractiveCardsProps): ReactElement | null {
   const hasTools = Boolean(toolTraces && toolTraces.length > 0);
@@ -73,7 +81,10 @@ export function ChatInteractiveCards({
             <ChatTitleCandidatesCard
               key={`titles-${cardIdx}`}
               items={card.items}
+              selectedTitle={selectedTitle}
+              isStreaming={isStreaming}
               onPickTitle={onPickTitle}
+              onPickAndPropose={onPickAndPropose}
             />
           );
         }
@@ -83,8 +94,10 @@ export function ChatInteractiveCards({
               key={`prop-${cardIdx}`}
               proposal={card.proposal}
               hasWrittenChapters={hasWrittenChapters}
+              isStreaming={isStreaming}
               applyingProposal={applyingProposal}
               onPreviewProposal={onPreviewProposal}
+              onRefineProposal={onRefineProposal}
               onCommitProposal={onCommitProposal}
             />
           );

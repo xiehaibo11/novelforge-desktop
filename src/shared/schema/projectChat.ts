@@ -56,8 +56,11 @@ export interface StarterCharacterDraft {
   readonly name: string;
   readonly role: 'protagonist' | 'antagonist' | 'ally' | 'mentor' | 'other';
   readonly persona: string;
+  readonly traits?: readonly string[];
   readonly catchphrase?: string;
   readonly secretGoal?: string;
+  readonly weakness?: string;
+  readonly relation?: string;
 }
 
 export interface StarterChapterDraft {
@@ -76,6 +79,10 @@ export interface ProjectSettingProposal {
   readonly styles: readonly string[];
   readonly premise: string;
   readonly goldenFinger: string;
+  /** 一句话差异化微创新卖点（对照同类爆款多出的 20% 新鲜感） */
+  readonly innovationHook?: string;
+  /** 自动检测出的同质化/低质风险提示 */
+  readonly homogenizationWarnings?: readonly string[];
   readonly recommendedSkillIds?: readonly string[];
   readonly sourceBookIds?: readonly string[];
   readonly sourceBookTitles?: readonly string[];

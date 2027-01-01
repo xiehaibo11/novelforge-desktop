@@ -100,6 +100,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   applyNewWorkspaceSnapshot(nextWs);
                   if (jumpToWriter) setActiveTab('writer');
                 }}
+                onJumpToWriter={() => setActiveTab('writer')}
                 onJumpToFusion={() => setActiveTab('fusion')}
                 onJumpToSettings={() => setActiveTab('settings')}
                 onNotify={(msg, lvl) => notify(msg, lvl)}
