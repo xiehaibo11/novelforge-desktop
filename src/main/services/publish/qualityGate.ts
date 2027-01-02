@@ -1,4 +1,6 @@
 import type { ChapterItem, ChapterQualityGateResult, PublishApiConfig } from '../../../shared/types';
+import { chapterHold } from '../../../shared/chapterIntegrity';
+import { diagnoseChapterTitle } from '../../../shared/chapterTitle';
 import { cleanChapterForPublish } from '../../../shared/textFormat';
 import { getPublishConfig } from './publishContext';
 import type { PublishContext } from './publishContext';
@@ -15,6 +17,8 @@ export function evaluateChapterQuality(
   });
   const wordCount = countNonWsChars(cleaned);
   const issues: string[] = [];
+  const hold = chapterHold(ch);
+  if (hold) issues.push(`需要作者复核：${hold}`);
 
   if (wordCount === 0) {
     issues.push('正文为空，无法发布');
@@ -25,8 +29,10 @@ export function evaluateChapterQuality(
   if (wordCount > 0 && ch.aiScore !== undefined && ch.aiScore > config.maxAiScoreGate) {
     issues.push(`AI 味评分偏高（${ch.aiScore} 分 > 阈值 ${config.maxAiScoreGate} 分，建议先精修）`);
   }
-  if (!ch.title.trim() || /待拟标题/.test(ch.title)) {
-    issues.push('章节标题尚未正式拟定');
+  for (const titleIssue of diagnoseChapterTitle(ch.title)) {
+    if (!issues.includes(titleIssue)) {
+      issues.push(titleIssue);
+    }
   }
 
   return {

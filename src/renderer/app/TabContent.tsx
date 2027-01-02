@@ -1,3 +1,5 @@
+import { chapterMetrics } from './chapterMetrics';
+import { DeAiEditorTab } from './SessionViews';
 import type { ReactElement } from 'react';
 import type { DesktopApi } from '@shared/ipc';
 import type {
@@ -17,7 +19,6 @@ import type {
 } from '@shared/types';
 import type { AppNotify, NavTab } from './appTypes';
 import {
-  DeAiLabView,
   FanqieRadarView,
   FusionStudioView,
   ProjectTitleView,
@@ -67,10 +68,10 @@ export interface TabContentProps {
 }
 
 export function TabContent({ api, workspace, hasLlmConfigured, session, actions, notify }: TabContentProps): ReactElement {
-  const { activeTab, setActiveTab, visitedTabs, setWriterBgStatus, setVideoBgStatus,
+  const { activeTab, setActiveTab, visitedTabs, writerStatus, setVideoBgStatus,
     publishInitialSubTab, setPublishInitialSubTab, videoInitialChapterId,
     setVideoInitialChapterId, workspaceResetVersion, fanqieResponse, setFanqieResponse,
-    fanqieBatchResponse, setFanqieBatchResponse, deAiEditorText, setDeAiEditorText,
+    fanqieBatchResponse, setFanqieBatchResponse, deAiBuffer,
     activeChapterId, setActiveChapterId, linkedDeAiChapterId, setLinkedDeAiChapterId,
     preselectedFusionIds, setPreselectedFusionIds, preferredTargetWords, autoWriteChapterId,
     setAutoWriteChapterId } = session;
@@ -91,7 +92,8 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                 project={workspace.project}
                 settings={workspace.settings}
                 deconstructedBooks={workspace.deconstructedBooks}
-                hasWrittenChapters={workspace.chapters.some((ch) => ch.content.trim().length > 0)}
+                hasWrittenChapters={chapterMetrics(workspace.chapters).written > 0}
+                currentChapterNo={Math.max(1, workspace.chapters.length)}
                 resetVersion={workspaceResetVersion}
                 latestBlueprint={workspace.fusionHistory[0]}
                 onProjectUpdated={handleProjectUpdated}
@@ -134,7 +136,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   project={workspace.project}
                   deconstructedBooks={workspace.deconstructedBooks}
                   fusionHistory={workspace.fusionHistory}
-                  hasWrittenChapters={workspace.chapters.some((ch) => ch.content.trim().length > 0)}
+                  hasWrittenChapters={chapterMetrics(workspace.chapters).written > 0}
                   hasLlmConfigured={hasLlmConfigured}
                   resetVersion={workspaceResetVersion}
                   preselectedBookIds={preselectedFusionIds}
@@ -196,7 +198,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   }}
                   skillSettings={workspace.settings.skills}
                   onJumpToSkillSettings={() => setActiveTab('settings')}
-                  onGeneratingStateChange={setWriterBgStatus}
+                  onGeneratingStateChange={writerStatus.update}
                   onNotify={(msg, lvl) => notify(msg, lvl)}
                 />
               </TabErrorBoundary>
@@ -225,7 +227,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
           {visitedTabs.includes('deai') && (
             <div className={activeTab === 'deai' ? '' : 'hidden'}>
               <TabErrorBoundary>
-                <DeAiLabView
+                <DeAiEditorTab
                   api={api}
                   project={workspace.project}
                   chapters={workspace.chapters}
@@ -235,8 +237,7 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
                   hasLlmConfigured={hasLlmConfigured}
                   isActive={activeTab === 'deai'}
                   resetVersion={workspaceResetVersion}
-                  editorText={deAiEditorText}
-                  onEditorTextChange={setDeAiEditorText}
+                  buffer={deAiBuffer}
                   onSelectLinkedChapter={setLinkedDeAiChapterId}
                   onWriteBackToChapter={handleWriteBackToChapter}
                   onChapterScored={handleChapterScored}
@@ -247,27 +248,30 @@ export function TabContent({ api, workspace, hasLlmConfigured, session, actions,
             </div>
           )}
 
-          {activeTab === 'publish' && (
-            <TabErrorBoundary>
-              <PublishCenterView
-                api={api}
-                polish={actions.polish}
-                project={workspace.project}
-                chapters={workspace.chapters}
-                settings={workspace.settings}
-                resetVersion={workspaceResetVersion}
-                initialSubTab={publishInitialSubTab}
-                onInitialSubTabConsumed={() => setPublishInitialSubTab(null)}
-                onChaptersSaved={handleChaptersSaved}
-                onSettingsSaved={handleSettingsSaved}
-                onJumpToWriter={(chapterId) => {
-                  setActiveChapterId(chapterId);
-                  setActiveTab('writer');
-                }}
-                onSendChapterToDeAi={handleSendChapterToDeAi}
-                onNotify={(msg, lvl) => notify(msg, lvl)}
-              />
-            </TabErrorBoundary>
+          {visitedTabs.includes('publish') && (
+            <div className={activeTab === 'publish' ? '' : 'hidden'}>
+              <TabErrorBoundary>
+                <PublishCenterView
+                  api={api}
+                  polish={actions.polish}
+                  project={workspace.project}
+                  chapters={workspace.chapters}
+                  settings={workspace.settings}
+                  isActive={activeTab === 'publish'}
+                  resetVersion={workspaceResetVersion}
+                  initialSubTab={publishInitialSubTab}
+                  onInitialSubTabConsumed={() => setPublishInitialSubTab(null)}
+                  onChaptersSaved={handleChaptersSaved}
+                  onSettingsSaved={handleSettingsSaved}
+                  onJumpToWriter={(chapterId) => {
+                    setActiveChapterId(chapterId);
+                    setActiveTab('writer');
+                  }}
+                  onSendChapterToDeAi={handleSendChapterToDeAi}
+                  onNotify={(msg, lvl) => notify(msg, lvl)}
+                />
+              </TabErrorBoundary>
+            </div>
           )}
 
           {activeTab === 'settings' && (

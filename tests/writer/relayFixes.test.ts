@@ -17,7 +17,7 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
     vi.restoreAllMocks();
   });
 
-  it('A6: 目标 2200–2999 字时首幕配额不再只有约 34%', async () => {
+  it('A6: 目标 2200–2999 字时三幕按 0.34/0.38/0.28 分配，首幕配额约 34% 不拉爆', async () => {
     const writer = new WriterService(async () => createConfiguredLlm());
     const prompts: string[] = [];
     vi.stubGlobal(
@@ -38,10 +38,11 @@ describe('写作服务修复回归（A6 / A11 / A12）', () => {
       targetWords: 2500,
     });
 
-    // 2500 字目标下首幕硬控区间：旧逻辑上限约 850 字（34%），修复后应至少约 1250 字（上限由 clamp 决定）
+    // 2500 字目标三幕模式（0.34 + 0.38 + 0.28 = 1.00）：首幕配额约 850 字，不再被 ratio=1 拉爆至 1250 字
+    expect(prompts).toHaveLength(3);
     const match = /严格控制在 (\d+)–(\d+) 个中文字符/.exec(prompts[0] ?? '');
     expect(match).not.toBeNull();
-    expect(Number(match?.[1])).toBeGreaterThanOrEqual(1200);
+    expect(Number(match?.[1])).toBe(850);
   });
 
   it('写最后一幕时看得到第一幕全文，不会重复报信、前后改口', async () => {

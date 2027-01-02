@@ -24,13 +24,13 @@ export function useProjectActions(
 ): ProjectActions {
   const [newProjectTitle, setNewProjectTitle] = useState<string>('');
   const [switchingProject, setSwitchingProject] = useState<boolean>(false);
-  const { isMountedRef, workspace, setWorkspace, setActiveTab, writerBgStatus, setDeAiEditorText,
+  const { isMountedRef, workspace, setWorkspace, setActiveTab, writerStatus, setDeAiEditorText,
     setActiveChapterId, setLinkedDeAiChapterId, setPreferredTargetWords, setAutoWriteChapterId,
     setProjectMenuOpen } = session;
-  const writerBusy = writerBgStatus?.active === true;
+  const writerBusy = writerStatus.busy;
   const handleCreateProject = useCallback(
     async (req: CreateProjectRequest, jumpTab?: NavTab): Promise<void> => {
-      if (writerBusy) {
+      if (writerBusy()) {
         notify('当前有章节正在后台四幕生成，请等待完成后再新建作品', 'info');
         return;
       }
@@ -62,7 +62,7 @@ export function useProjectActions(
         setProjectMenuOpen(false);
         return;
       }
-      if (writerBusy) {
+      if (writerBusy()) {
         notify('当前有章节正在后台四幕生成，请等待完成后再切换作品', 'info');
         return;
       }
@@ -86,7 +86,7 @@ export function useProjectActions(
   );
   const handleDeleteProject = useCallback(
     async (projectId: string): Promise<void> => {
-      if (writerBusy) {
+      if (writerBusy()) {
         notify('当前有章节正在后台四幕生成，请等待完成后再删除作品', 'info');
         return;
       }
@@ -116,7 +116,7 @@ export function useProjectActions(
   );
   const handleLaunchFromBlueprint = useCallback(
     async (req: LaunchFromBlueprintRequest, autoStartWrite: boolean): Promise<void> => {
-      if (writerBgStatus?.active) {
+      if (writerBusy()) {
         notify('当前有章节正在后台四幕生成，请等待完成后再切换或覆盖书库', 'info');
         return;
       }
@@ -170,11 +170,11 @@ export function useProjectActions(
         }
       }
     },
-    [api, applyNewWorkspaceSnapshot, notify, workspace?.chapters, writerBgStatus?.active],
+    [api, applyNewWorkspaceSnapshot, notify, workspace?.chapters, writerBusy],
   );
   const handleResetProjectMemory = useCallback(async (): Promise<void> => {
     if (!workspace) return;
-    if (writerBgStatus?.active) {
+    if (writerBusy()) {
       notify('当前有章节正在后台生成，请等待完成后再清空记忆', 'info');
       return;
     }
@@ -186,7 +186,7 @@ export function useProjectActions(
     } else {
       notify(`清空本书记忆失败：${res.error.message}`, 'error');
     }
-  }, [api, applyNewWorkspaceSnapshot, notify, workspace, writerBgStatus?.active]);
+  }, [api, applyNewWorkspaceSnapshot, notify, workspace, writerBusy]);
   return {
     newProjectTitle,
     setNewProjectTitle,

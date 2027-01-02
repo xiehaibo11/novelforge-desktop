@@ -3,12 +3,13 @@ import { WriterEditorEmptyState } from './WriterEditorEmptyState';
 import { WriterChapterEditorHeader } from './WriterChapterEditorHeader';
 import { WriterOutlineCard } from './WriterOutlineCard';
 import { WriterAiToolbar } from './WriterAiToolbar';
+import { DraftReviewNotice } from './DraftReviewNotice';
 import { WriterGenerationStatus } from './WriterGenerationStatus';
 import type { WriterStudioAll } from './writerStudioTypes';
 
-export type WriterChapterEditorPaneProps = Pick<WriterStudioAll, 'chapters' | 'handleSwitchChapter' | 'writingChapterId' | 'project' | 'characters' | 'foreshadows' | 'fusionHistory' | 'hasLlmConfigured' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'onJumpToVideoDrama' | 'onJumpToPublish' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'showOutlineCard' | 'setShowOutlineCard' | 'showFusionOptions' | 'setShowFusionOptions' | 'direction' | 'setDirection' | 'customContinuePrompt' | 'setCustomContinuePrompt' | 'injectFusionDna' | 'setInjectFusionDna' | 'targetChapterWords' | 'setTargetChapterWords' | 'setShowLaunchModal' | 'writerProgress' | 'activeChapter' | 'draftTitle' | 'setDraftTitle' | 'draftStatus' | 'setDraftStatus' | 'draftHook' | 'setDraftHook' | 'draftConflict' | 'setDraftConflict' | 'draftPayoff' | 'setDraftPayoff' | 'draftMeme' | 'setDraftMeme' | 'draftSceneBeats' | 'setDraftSceneBeats' | 'draftContent' | 'setDraftContent' | 'premiseDraft' | 'setPremiseDraft' | 'savingPremise' | 'autoPlanBeats' | 'setAutoPlanBeats' | 'planningBeats' | 'reviewingChapter' | 'revisingChapter' | 'reviewReport' | 'setReviewReport' | 'extractingLedger' | 'savingChapter' | 'generatingMode' | 'genElapsedSec' | 'genWarning' | 'resettingMemory' | 'hasResidualMemory' | 'activeFusionDna' | 'dynamicFusionChips' | 'isDirty' | 'currentChapterWords' | 'targetPct' | 'chapterGoalReached' | 'chapterBloated' | 'remainingWordsToTarget' | 'previousChapter' | 'nextChapter' | 'handleSaveCurrentChapter' | 'handleWriteNextChapter' | 'isWriting' | 'handleStopWriting' | 'autoNextChapter' | 'handleToggleAutoNext' | 'handleAddChapter' | 'handleImportFromBlueprint' | 'handleSendToDeAi' | 'handleExtractLedger' | 'handlePlanSceneBeats' | 'handleReviewChapter' | 'handleReviseByReview' | 'handleDismissFactDoubts' | 'handleGenerate' | 'handleTriggerResetMemory' | 'handleSaveOpeningPremise'>;
+export type WriterChapterEditorPaneProps = Pick<WriterStudioAll, 'persistChapterList' | 'setGenWarning' | 'chapters' | 'handleSwitchChapter' | 'writingChapterId' | 'project' | 'characters' | 'foreshadows' | 'fusionHistory' | 'hasLlmConfigured' | 'onLaunchFromBlueprint' | 'onResetProjectMemory' | 'onJumpToVideoDrama' | 'onJumpToPublish' | 'showChapterRail' | 'setShowChapterRail' | 'showBibleRail' | 'setShowBibleRail' | 'showOutlineCard' | 'setShowOutlineCard' | 'showFusionOptions' | 'setShowFusionOptions' | 'direction' | 'setDirection' | 'customContinuePrompt' | 'setCustomContinuePrompt' | 'injectFusionDna' | 'setInjectFusionDna' | 'targetChapterWords' | 'setTargetChapterWords' | 'setShowLaunchModal' | 'writerProgress' | 'activeChapter' | 'draftTitle' | 'setDraftTitle' | 'draftStatus' | 'setDraftStatus' | 'draftHook' | 'setDraftHook' | 'draftConflict' | 'setDraftConflict' | 'draftPayoff' | 'setDraftPayoff' | 'draftMeme' | 'setDraftMeme' | 'draftSceneBeats' | 'setDraftSceneBeats' | 'draftContent' | 'setDraftContent' | 'premiseDraft' | 'setPremiseDraft' | 'savingPremise' | 'autoPlanBeats' | 'setAutoPlanBeats' | 'planningBeats' | 'reviewingChapter' | 'revisingChapter' | 'reviewReport' | 'setReviewReport' | 'extractingLedger' | 'savingChapter' | 'generatingMode' | 'genElapsedSec' | 'genWarning' | 'resettingMemory' | 'hasResidualMemory' | 'activeFusionDna' | 'dynamicFusionChips' | 'isDirty' | 'currentChapterWords' | 'targetPct' | 'chapterGoalReached' | 'chapterBloated' | 'remainingWordsToTarget' | 'previousChapter' | 'nextChapter' | 'handleSaveCurrentChapter' | 'handleWriteNextChapter' | 'isWriting' | 'handleStopWriting' | 'autoNextChapter' | 'handleToggleAutoNext' | 'handleAddChapter' | 'handleImportFromBlueprint' | 'handleSendToDeAi' | 'handleExtractLedger' | 'handlePlanSceneBeats' | 'handleReviewChapter' | 'handleReviseByReview' | 'handleDismissFactDoubts' | 'handleGenerate' | 'handleTriggerResetMemory' | 'handleSaveOpeningPremise'>;
 
-export function WriterChapterEditorPane({ chapters, handleSwitchChapter, writingChapterId, project, characters, foreshadows, fusionHistory, hasLlmConfigured, onLaunchFromBlueprint, onResetProjectMemory, onJumpToVideoDrama, onJumpToPublish, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, showOutlineCard, setShowOutlineCard, showFusionOptions, setShowFusionOptions, direction, setDirection, customContinuePrompt, setCustomContinuePrompt, injectFusionDna, setInjectFusionDna, targetChapterWords, setTargetChapterWords, setShowLaunchModal, writerProgress, activeChapter, draftTitle, setDraftTitle, draftStatus, setDraftStatus, draftHook, setDraftHook, draftConflict, setDraftConflict, draftPayoff, setDraftPayoff, draftMeme, setDraftMeme, draftSceneBeats, setDraftSceneBeats, draftContent, setDraftContent, premiseDraft, setPremiseDraft, savingPremise, autoPlanBeats, setAutoPlanBeats, planningBeats, reviewingChapter, revisingChapter, reviewReport, setReviewReport, extractingLedger, savingChapter, generatingMode, genElapsedSec, genWarning, resettingMemory, hasResidualMemory, activeFusionDna, dynamicFusionChips, isDirty, currentChapterWords, targetPct, chapterGoalReached, chapterBloated, remainingWordsToTarget, previousChapter, nextChapter, handleSaveCurrentChapter, handleWriteNextChapter, isWriting, handleStopWriting, autoNextChapter, handleToggleAutoNext, handleAddChapter, handleImportFromBlueprint, handleSendToDeAi, handleExtractLedger, handlePlanSceneBeats, handleReviewChapter, handleReviseByReview, handleDismissFactDoubts, handleGenerate, handleTriggerResetMemory, handleSaveOpeningPremise }: WriterChapterEditorPaneProps): ReactElement {
+export function WriterChapterEditorPane({ persistChapterList, setGenWarning, chapters, handleSwitchChapter, writingChapterId, project, characters, foreshadows, fusionHistory, hasLlmConfigured, onLaunchFromBlueprint, onResetProjectMemory, onJumpToVideoDrama, onJumpToPublish, showChapterRail, setShowChapterRail, showBibleRail, setShowBibleRail, showOutlineCard, setShowOutlineCard, showFusionOptions, setShowFusionOptions, direction, setDirection, customContinuePrompt, setCustomContinuePrompt, injectFusionDna, setInjectFusionDna, targetChapterWords, setTargetChapterWords, setShowLaunchModal, writerProgress, activeChapter, draftTitle, setDraftTitle, draftStatus, setDraftStatus, draftHook, setDraftHook, draftConflict, setDraftConflict, draftPayoff, setDraftPayoff, draftMeme, setDraftMeme, draftSceneBeats, setDraftSceneBeats, draftContent, setDraftContent, premiseDraft, setPremiseDraft, savingPremise, autoPlanBeats, setAutoPlanBeats, planningBeats, reviewingChapter, revisingChapter, reviewReport, setReviewReport, extractingLedger, savingChapter, generatingMode, genElapsedSec, genWarning, resettingMemory, hasResidualMemory, activeFusionDna, dynamicFusionChips, isDirty, currentChapterWords, targetPct, chapterGoalReached, chapterBloated, remainingWordsToTarget, previousChapter, nextChapter, handleSaveCurrentChapter, handleWriteNextChapter, isWriting, handleStopWriting, autoNextChapter, handleToggleAutoNext, handleAddChapter, handleImportFromBlueprint, handleSendToDeAi, handleExtractLedger, handlePlanSceneBeats, handleReviewChapter, handleReviseByReview, handleDismissFactDoubts, handleGenerate, handleTriggerResetMemory, handleSaveOpeningPremise }: WriterChapterEditorPaneProps): ReactElement {
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const stickBottomRef = useRef(true);
   const isStreamingHere = Boolean(activeChapter && writingChapterId === activeChapter.id);
@@ -19,9 +20,11 @@ export function WriterChapterEditorPane({ chapters, handleSwitchChapter, writing
       return;
     }
     const el = editorRef.current;
-    if (el && stickBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
-    }
+    if (!el || !stickBottomRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (stickBottomRef.current && el.clientHeight > 0) el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [draftContent, isStreamingHere]);
 
   return (
@@ -123,6 +126,20 @@ export function WriterChapterEditorPane({ chapters, handleSwitchChapter, writing
             handleReviewChapter={handleReviewChapter}
             handleGenerate={handleGenerate}
           />
+          <DraftReviewNotice
+            chapter={activeChapter}
+            blocked={isDirty || savingChapter || isWriting || extractingLedger || revisingChapter}
+            onConfirm={async () => {
+              const ok = await persistChapterList(
+                (items) => items.map((ch) => ch.id === activeChapter.id && ch.content === activeChapter.content
+                  ? { ...ch, incompleteReason: undefined, reviewReason: undefined }
+                  : ch),
+                undefined,
+                project.id,
+              );
+              if (ok) setGenWarning(null);
+            }}
+          />
           <WriterGenerationStatus
             writerProgress={writerProgress}
             chapters={chapters}
@@ -140,6 +157,7 @@ export function WriterChapterEditorPane({ chapters, handleSwitchChapter, writing
           {/* Main Novel Prose Textarea (Fills Remaining Full Height) */}
           <textarea
             ref={editorRef}
+            data-nf-streaming={isStreamingHere}
             value={draftContent}
             onChange={(e) => setDraftContent(e.target.value)}
             onScroll={(e) => {

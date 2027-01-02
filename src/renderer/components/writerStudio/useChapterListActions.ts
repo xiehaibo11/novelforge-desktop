@@ -1,8 +1,9 @@
 import { useRef } from 'react';
+import { invalidateInheritedSummary, reconcileChapterEvents } from '@shared/chapterMemory';
 import type { ChapterItem } from '@shared/types';
 import { compileBookTxt, compileBookMarkdown, createPlaceholderChapter, replaceWith } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions } from './writerStudioTypes';
-import { chapterTitleBody, formatChapterTitle } from '@shared/chapterTitle';
+import { formatChapterTitle, sanitizeChapterTitleBody } from '@shared/chapterTitle';
 
 export function useChapterListActions(ctx: WriterStudioShared): ChapterListActions {
   const {
@@ -31,7 +32,7 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
     } else {
       delete next.sceneBeats;
     }
-    return next;
+    return invalidateInheritedSummary(activeChapter, next);
   }
 
   function persistChapterList(
@@ -39,7 +40,9 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
     successMsg?: string,
     targetProjectId?: string,
   ): Promise<boolean> {
-    const job = saveQueueRef.current.then(() => saveChapterList(next, successMsg, targetProjectId ?? projectIdRef.current));
+    // 排队时固定作品，避免执行时误用已经切换到的另一本书。
+    const bookId = targetProjectId ?? project.id;
+    const job = saveQueueRef.current.then(() => saveChapterList(next, successMsg, bookId));
     saveQueueRef.current = job;
     return job;
   }
@@ -57,6 +60,8 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       if (!isMountedRef.current) return false;
       if (res.ok) {
         if (projectIdRef.current === saveProjectId) {
+          const ledger = ctx.storyLedgerRef.current;
+          ctx.storyLedgerRef.current = reconcileChapterEvents(ledger, chaptersRef.current, res.data);
           chaptersRef.current = res.data;
           onChaptersSaved(res.data);
         }
@@ -115,7 +120,8 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       return;
     }
     const nextNo = chaptersRef.current.length + 1;
-    const created = createPlaceholderChapter(nextNo);
+    const prevVolume = chaptersRef.current[chaptersRef.current.length - 1]?.volumeName;
+    const created = createPlaceholderChapter(nextNo, prevVolume);
     const ok = await persistChapterList((latest) => [...withDraft(latest), created], `已新建第 ${nextNo} 章`);
     if (ok) {
       onSelectChapterId(created.id);
@@ -148,37 +154,36 @@ export function useChapterListActions(ctx: WriterStudioShared): ChapterListActio
       onNotify('请先在「拆书与融书台」生成至少一份融书蓝图', 'error');
       return;
     }
-    const existingTitles = new Set(chapters.map((c) => chapterTitleBody(c.title)));
-    const additions: ChapterItem[] = [];
-    for (const beat of latest.goldenThreeChapters) {
-      if (existingTitles.has(chapterTitleBody(beat.title))) {
-        continue;
-      }
-      const chapterNo = chapters.length + additions.length + 1;
-      additions.push({
-        id: `ch-bp-${Date.now()}-${beat.chapterNo}-${Math.random().toString(36).slice(2, 5)}`,
-        chapterNo,
-        // 序号以导入后的真实章节号为准，蓝图里的「第1章」导到第 5 章时不能还叫第 1 章
-        title: formatChapterTitle(chapterNo, beat.title),
-        outlineHook: beat.hook,
-        outlineConflict: beat.conflict,
-        outlinePayoff: beat.payoff,
-        memeLine: beat.memeLine,
-        content: '',
-        status: 'outline',
-        updatedAt: new Date().toISOString(),
-      });
-    }
-    if (additions.length === 0) {
+    const existingTitles = new Set(chapters.map((c) => sanitizeChapterTitleBody(c.title)));
+    const nextBeat = latest.goldenThreeChapters.find(
+      (beat) => !existingTitles.has(sanitizeChapterTitleBody(beat.title)),
+    );
+    if (!nextBeat) {
       onNotify('最新融书蓝图的全部细纲章节均已导入过', 'info');
       return;
     }
+    const chapterNo = chapters.length + 1;
+    const inheritedVolume = nextBeat.volumeName?.trim() || chapters[chapters.length - 1]?.volumeName?.trim();
+    const created: ChapterItem = {
+      id: `ch-bp-${Date.now()}-${nextBeat.chapterNo}-${Math.random().toString(36).slice(2, 5)}`,
+      chapterNo,
+      // 序号以导入后的真实章节号为准，蓝图里的「第1章」导到第 5 章时不能还叫第 1 章
+      title: formatChapterTitle(chapterNo, nextBeat.title),
+      ...(inheritedVolume ? { volumeName: inheritedVolume } : {}),
+      outlineHook: nextBeat.hook,
+      outlineConflict: nextBeat.conflict,
+      outlinePayoff: nextBeat.payoff,
+      memeLine: nextBeat.memeLine,
+      content: '',
+      status: 'outline',
+      updatedAt: new Date().toISOString(),
+    };
     const ok = await persistChapterList(
-      (latest) => [...withDraft(latest), ...additions],
-      `已从融书蓝图一键导入 ${additions.length} 个细纲章节`,
+      (latestList) => [...withDraft(latestList), created],
+      `已导入第 ${chapterNo} 章细纲（逐章递进：写完本章后再续推下一章）`,
     );
-    if (ok && additions[0]) {
-      onSelectChapterId(additions[0].id);
+    if (ok) {
+      onSelectChapterId(created.id);
     }
   }
 

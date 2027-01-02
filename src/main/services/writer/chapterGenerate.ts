@@ -103,7 +103,7 @@ export async function generateChapterText(
     }
   }
 
-  /** 核对只是锦上添花：没查成或作者点了停止，就用写好的原稿 */
+  /** 核对失败或被停止时保留待核标记。旧章重写被停止时，由下方拦截覆盖。 */
   const checkFacts = async (draft: ChapterGenerateResponse): Promise<ChapterGenerateResponse> => {
     if (!deps.bookChapters) return draft;
     report?.({
@@ -137,7 +137,7 @@ export async function generateChapterText(
         ...(checked.doubts.length > 0 ? { factDoubts: [...checked.doubts] } : {}),
       };
     } catch {
-      return deps.signal?.aborted ? draft : { ...draft, factCheckFailed: true };
+      return { ...draft, factCheckFailed: true };
     }
   };
 
@@ -162,6 +162,12 @@ export async function generateChapterText(
     signal: deps.signal,
     onProgress: report,
   });
+  // 旧稿重写只有完整成功才可替换。中断、停止和过短返回均须保护已写正文。
+  const rewriting = req.mode === 'expand' && req.chapter.content.trim().length > 0;
+  if (rewriting && (written.warning || deps.signal?.aborted)) {
+    throw new Error('重写没有完成，原来的正文已保留。');
+  }
   const result = !written.warning ? await checkFacts(written) : written;
+  if (rewriting && deps.signal?.aborted) throw new Error('已停止重写，保留原来的正文。');
   return skillIds ? { ...result, skillIds } : result;
 }

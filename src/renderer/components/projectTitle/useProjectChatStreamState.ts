@@ -52,12 +52,28 @@ export function useProjectChatStreamState(
   }, []);
 
   useEffect(() => {
-    return api.onProjectChatStream((ev) => {
+    let pending = '';
+    let request = '';
+    let frame: number | undefined;
+    const flush = (): void => {
+      frame = undefined;
+      const chunk = pending;
+      pending = '';
+      if (chunk && isMountedRef.current && request === activeRequestIdRef.current) {
+        setStreamingText((prev) => prev + chunk);
+      }
+    };
+    const off = api.onProjectChatStream((ev) => {
       if (!isMountedRef.current || ev.requestId !== activeRequestIdRef.current) return;
       if (ev.type === 'status') setStreamStatus(ev.label);
       else if (ev.type === 'skill_loaded') setStreamingSkills(ev.skills);
-      else if (ev.type === 'delta') setStreamingText((prev) => prev + ev.text);
-      else if (ev.type === 'tool_start') {
+      else if (ev.type === 'delta') {
+        // 同一显示帧内合并增量，切换请求时舍弃还没显示的旧回复。
+        if (request !== ev.requestId) pending = '';
+        request = ev.requestId;
+        pending += ev.text;
+        frame ??= requestAnimationFrame(flush);
+      } else if (ev.type === 'tool_start') {
         setStreamingTools((prev) => [
           ...prev.filter((t) => t.callId !== ev.callId),
           { callId: ev.callId, toolName: ev.toolName, status: 'running', summary: ev.summary },
@@ -77,6 +93,10 @@ export function useProjectChatStreamState(
       } else if (ev.type === 'card') setStreamingCards((prev) => [...prev, ev.card]);
       else if (ev.type === 'suggestions') setStreamingSuggestions(ev.items);
     });
+    return () => {
+      off();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [activeRequestIdRef, api, isMountedRef]);
 
   return {

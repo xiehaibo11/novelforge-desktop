@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { BookMarked, PanelLeftClose, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import type { ChapterItem } from '@shared/types';
 import { Badge } from '../ui/Badge';
@@ -8,7 +8,8 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { IconButton } from '../ui/IconButton';
 import { Input, inputVariants } from '../ui/Input';
 import { Spinner } from '../ui/Spinner';
-import { countWords } from './writerStudioHelpers';
+import { chapterMetrics, savedWordCount } from '../../app/chapterMetrics';
+import { RAIL_STRIDE } from './railWindow';
 import { useRailFollow } from './useRailFollow';
 import { WriterChapterRailCard } from './WriterChapterRailCard';
 import type { WriterStudioAll } from './writerStudioTypes';
@@ -16,7 +17,7 @@ import type { WriterStudioAll } from './writerStudioTypes';
 export type WriterChapterRailProps = Pick<WriterStudioAll, 'chapters' | 'setShowChapterRail' | 'chapterRailQuery' | 'setChapterRailQuery' | 'chapterRailVolume' | 'setChapterRailVolume' | 'chapterRailLimit' | 'setChapterRailLimit' | 'targetChapterWords' | 'generatingNextOutline' | 'activeChapter' | 'draftTitle' | 'draftStatus' | 'savingChapter' | 'isWriting' | 'writingChapterId' | 'chapterVolumes' | 'filteredRailChapters' | 'visibleRailChapters' | 'totalBookWords' | 'currentChapterWords' | 'handleSwitchChapter' | 'handleAddChapter' | 'handleDeleteChapter' | 'handleGenerateNextOutline'>;
 
 export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQuery, setChapterRailQuery, chapterRailVolume, setChapterRailVolume, chapterRailLimit, setChapterRailLimit, targetChapterWords, generatingNextOutline, activeChapter, draftTitle, draftStatus, savingChapter, isWriting, writingChapterId, chapterVolumes, filteredRailChapters, visibleRailChapters, totalBookWords, currentChapterWords, handleSwitchChapter, handleAddChapter, handleDeleteChapter, handleGenerateNextOutline }: WriterChapterRailProps): ReactElement {
-  const { listRef, handleRailScroll } = useRailFollow({ filteredRailChapters, chapterRailLimit, setChapterRailLimit, activeChapter, writingChapterId });
+  const { listRef, range, handleRailScroll, handleRailKey } = useRailFollow({ chapterRailQuery, chapterRailVolume, filteredRailChapters, chapterRailLimit, setChapterRailLimit, activeChapter, writingChapterId });
   // 一键删除两步确认：第一次点亮出确认态，4 秒内再点才真删
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   useEffect(() => {
@@ -37,13 +38,10 @@ export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQue
   }, [isWriting]);
 
   // 各章已保存正文的字数只在 chapters 变化时算一次；打字时其余章节不重跑正则、不重绘卡片
-  const savedWordsById = useMemo(
-    () => new Map(chapters.map((ch) => [ch.id, countWords(ch.content)])),
-    [chapters],
-  );
+  const savedWordsById = chapterMetrics(chapters).words;
   /** 删掉这一章会丢多少字：正在编辑的章，没保存的字也算 */
   function wordsAtStake(ch: ChapterItem): number {
-    const saved = savedWordsById.get(ch.id) ?? countWords(ch.content);
+    const saved = savedWordsById.get(ch.id) ?? savedWordCount(ch);
     return Math.max(saved, ch.id === activeChapter?.id ? currentChapterWords : 0);
   }
 
@@ -151,7 +149,7 @@ export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQue
         </div>
       )}
 
-      <div ref={listRef} onScroll={handleRailScroll} className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
+      <div data-nf-rail ref={listRef} onScroll={handleRailScroll} onKeyDown={handleRailKey} className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
         {chapters.length === 0 ? (
           <div className="py-10 px-3 text-center rounded-xl border border-dashed border-border bg-panel/40 space-y-2">
             <p className="text-xs text-slate-400">当前目录暂无章节</p>
@@ -175,23 +173,28 @@ export function WriterChapterRail({ chapters, setShowChapterRail, chapterRailQue
           </div>
         ) : (
           <>
-            {visibleRailChapters.map((ch) => {
-              const selected = ch.id === activeChapter?.id;
-              return (
-                <WriterChapterRailCard
-                  key={ch.id}
-                  chapter={ch}
-                  selected={selected}
-                  title={selected ? draftTitle || ch.title : ch.title}
-                  status={selected ? draftStatus : ch.status}
-                  words={selected ? currentChapterWords : (savedWordsById.get(ch.id) ?? 0)}
-                  targetWords={targetChapterWords}
-                  deleteDisabled={savingChapter || isWriting}
-                  onOpen={handleCardOpen}
-                  onDelete={handleCardDelete}
-                />
-              );
-            })}
+            <div className="relative" style={{ height: visibleRailChapters.length * RAIL_STRIDE }}>
+              <div className="absolute inset-x-0 top-0 flex flex-col gap-[8px]"
+                style={{ transform: `translate3d(0, ${range.start * RAIL_STRIDE}px, 0)` }}>
+                {visibleRailChapters.slice(range.start, range.end).map((ch) => {
+                  const selected = ch.id === activeChapter?.id;
+                  return (
+                    <WriterChapterRailCard
+                      key={ch.id}
+                      chapter={ch}
+                      selected={selected}
+                      title={selected ? draftTitle || ch.title : ch.title}
+                      status={selected ? draftStatus : ch.status}
+                      words={selected ? currentChapterWords : (savedWordsById.get(ch.id) ?? 0)}
+                      targetWords={targetChapterWords}
+                      deleteDisabled={savingChapter || isWriting}
+                      onOpen={handleCardOpen}
+                      onDelete={handleCardDelete}
+                    />
+                  );
+                })}
+              </div>
+            </div>
             {filteredRailChapters.length > chapterRailLimit && (
               <Button
                 size="xs"

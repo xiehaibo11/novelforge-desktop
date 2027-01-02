@@ -2,9 +2,8 @@ import type { CharacterCard, ChapterItem, DraftOutline, ForeshadowItem, NextChap
 import { formatChapterTitle, isDuplicateChapterTitle, isPlaceholderChapterTitle, PLACEHOLDER_CHAPTER_TITLE } from '@shared/chapterTitle';
 import { ROLE_LABELS, STATUS_META } from './constants';
 
-export function countWords(text: string): number {
-  return text.replace(/\s+/g, '').length;
-}
+import { countWords } from '../../app/chapterMetrics';
+export { countWords };
 
 export function compileBookTxt(project: NovelProject, chapters: readonly ChapterItem[]): string {
   const header = [
@@ -103,11 +102,12 @@ export function resumeChapterId(chapters: readonly ChapterItem[]): string | null
 }
 
 /** 待规划的空白章：标题是占位，四幕开写前会先按前文规划标题与细纲 */
-export function createPlaceholderChapter(chapterNo: number): ChapterItem {
+export function createPlaceholderChapter(chapterNo: number, volumeName?: string): ChapterItem {
   return {
     id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     chapterNo,
     title: `第${chapterNo}章：${PLACEHOLDER_CHAPTER_TITLE}`,
+    ...(volumeName?.trim() ? { volumeName: volumeName.trim() } : {}),
     outlineHook: '',
     outlineConflict: '',
     outlinePayoff: '',
@@ -138,6 +138,7 @@ export function buildNextOutlineRequest(input: {
       goldenFinger: project.goldenFinger,
       styles: project.styles,
       writerSkillIds: project.writerSkillIds,
+      writingWeights: project.writingWeights,
     },
     recentChapters: input.priorChapters.slice(-3).map((ch, idx, arr) => ({
       chapterNo: ch.chapterNo,

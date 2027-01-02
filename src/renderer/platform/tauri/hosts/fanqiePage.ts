@@ -11,7 +11,7 @@ const ATTEMPT_MS = 30_000;
 const PROBE_MS = 5000;
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-const MARK_OLD_PAGE = '(() => { window.__nfOldPage = 1; return true; })()';
+const MARK_OLD_PAGE = '(() => { window.__nfOldPage = 1; return location.href; })()';
 const PROBE =
   "(() => ({ old: window.__nfOldPage === 1, ready: document.readyState === 'complete', href: location.href }))()";
 
@@ -57,18 +57,27 @@ async function openAt(
 ): Promise<void> {
   const target = url.split('?')[0];
   let moved = false;
+  let prevHref = '';
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    let marked = false;
     if (hasOldPage || attempt > 0) {
-      await runInSite(label, MARK_OLD_PAGE, PROBE_MS).catch((err: unknown) => {
+      try {
+        const res = await runInSite(label, MARK_OLD_PAGE, PROBE_MS);
+        marked = true;
+        if (typeof res === 'string') prevHref = res;
+      } catch (err: unknown) {
         if (err instanceof HostError && err.code === 'ECLOSED') throw err;
-      });
+      }
     }
     await go(attempt);
+    if (hasOldPage && !marked) await wait(400);
     const giveUpAt = Date.now() + ATTEMPT_MS;
     // 新页面停下来一秒还没到，说明这次跳转被顶掉了，重开
     for (let still = 0; still < 10 && Date.now() < giveUpAt; ) {
       const state = await probe(label);
-      const settled = state !== null && !state.old && state.ready;
+      const freshContext =
+        state !== null && (marked ? !state.old : !hasOldPage || (prevHref ? state.href !== prevHref : true));
+      const settled = state !== null && freshContext && state.ready;
       if (settled) moved = true;
       // 番茄打开写作页后会自己跳到带草稿号的地址，所以只比开头
       if (settled && state.href.startsWith(target)) return;

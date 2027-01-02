@@ -6,12 +6,12 @@ import { CHAPTER_MIN_CHARS } from '../../../shared/constants';
 import { callLlmChat, requireLlm } from '../llmClient';
 import { cleanChapterChunk } from './actRelay';
 import { PROSE_NATURALNESS_TAIL_ANCHOR } from './chapterPrompt';
-import { formatCharacterSummary } from './characters';
+import { canonExcerpt, priorContext } from './chapterEvidence';
+import { STORY_CHECKS } from './continuityRules';
 import { DEFAULT_CHAPTER_TARGET_WORDS } from './constants';
 import type { WriterDeps } from './deps';
 import { formatSceneBeatsOverview } from './sceneBeats';
 import { buildChapterSkillBlock } from './skillBlock';
-import { formatStoryLedgerContext } from './storyLedger';
 import { clamp, countChars } from './textUtils';
 
 export { reviewChapter } from './chapterReview';
@@ -40,7 +40,7 @@ export async function reviseChapterByReview(
         `${idx + 1}. [${iss.severity.toUpperCase()}/${iss.category}] ${iss.problem}（位置：${iss.excerpt}）→ 改法：${iss.fixSuggestion}`,
     )
     .join('\n');
-  const ledgerBlock = formatStoryLedgerContext(req.storyLedger);
+  const { cast, ledgerBlock } = priorContext(req.chapter.chapterNo, req.characters, req.storyLedger, original);
   const beatsBlock =
     req.chapter.sceneBeats && req.chapter.sceneBeats.length > 0
       ? `【本章锁定分场剧本】\n${formatSceneBeatsOverview(req.chapter.sceneBeats)}`
@@ -48,9 +48,15 @@ export async function reviseChapterByReview(
 
   const systemPrompt =
     buildChapterSkillBlock(req.project, req.chapter) +
-    '\n只在原文和审稿意见范围内应用以上技巧，不新增支线或改变既有事实。\n' +
-    '你是番茄小说金牌精修主编，专做“定点外科手术式精修”：只精准修复审稿意见点出的跑偏、逻辑、人设或节奏问题，其余没有毛病的段落尽量原样保留，严禁扩写天气、光线、气味、心理独白或堆砌五感形容词拉长字数！直接输出修订后的完整纯正文，不要加任何标题、解释或 Markdown 标记。\n' +
-    PROSE_NATURALNESS_TAIL_ANCHOR;
+    `\n${STORY_CHECKS}\n仅用上述标准复核本次修改，不改未被点名的情节。若意见缺乏依据，保留原文。细纲未写到的安排不得补成已发生的事实。\n` +
+    '你是番茄小说金牌精修主编，专做“定点外科手术式精修”：只精准修复审稿意见点出的跑偏、逻辑、人设或节奏问题（审稿意见要求拆散 ≥120 字大段时可按动作/对白拆成短段），其余没有毛病的段落尽量原样保留，严禁扩写天气、光线、气味、心理独白或堆砌五感形容词拉长字数！直接输出修订后的完整纯正文，不要加任何标题、解释或 Markdown 标记。';
+  const projectCanonBlock = [
+    req.project.styles.length > 0 ? `作品标签：${req.project.styles.join('、')}` : '',
+    req.project.premise.trim() ? `核心脑洞与主线：${canonExcerpt(req.project.premise, 520)}` : '',
+    req.project.goldenFinger.trim() ? `硬核金手指规则（严禁违背其代价与限制）：${canonExcerpt(req.project.goldenFinger, 520)}` : '',
+  ]
+    .filter((line) => line.length > 0)
+    .join('\n');
 
   // 超长正文（>4200字）拆成前半章与后半章两段精修，防止输出截断
   const originalChars = countChars(original);
@@ -79,11 +85,12 @@ export async function reviseChapterByReview(
             content: [
               retryNote,
               `书名：《${req.project.title.replace(/^《|》$/g, '').trim()}》`,
+              projectCanonBlock,
               `本章标题（必须严格贴合）：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
               `字数硬控红线（必须严格遵守）：原文 ${originalChars} 字、本章目标 ${targetWords} 字；精修成稿必须严格控制在 ${minTotal}–${maxTotal} 字之间（约 ${aimWords} 字）！只改审稿意见指出的句子，其余段落保持原样，严禁扩写环境/心理/五感描写拉长字数！`,
               `本章细纲：Hook=${req.chapter.outlineHook} ｜ 冲突=${req.chapter.outlineConflict} ｜ 爽点=${req.chapter.outlinePayoff}`,
               beatsBlock,
-              `角色圣经：\n${formatCharacterSummary(req.characters, original)}`,
+              `角色圣经：\n${cast}`,
               ledgerBlock,
               `【本次必须逐条修复的审稿意见】\n${issueLines || '1. 定点删去冗余修饰与 AI 套话，收紧注水段落，贴紧本章标题与细纲（严禁扩写增字）。'}`,
               `【原文】\n${original}`,
@@ -136,10 +143,12 @@ export async function reviseChapterByReview(
           role: 'user',
           content: [
             `本章标题：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
-            `角色圣经：\n${formatCharacterSummary(req.characters, original)}`,
+            projectCanonBlock,
+            `角色圣经：\n${cast}`,
             ledgerBlock,
             beatsBlock,
             `【审稿意见】\n${issueLines}`,
+            PROSE_NATURALNESS_TAIL_ANCHOR,
             `当前精修【上半章】（定点修正跑偏、删掉多余修饰与氛围水文，严格控制在 ${halfFloor(firstHalf)}–${halfCeil(firstHalf)} 字之间，约 ${halfBudget} 字，严禁扩写增字或提前写完下半章高潮）：\n${firstHalf}`,
           ]
             .filter((line) => line.length > 0)
@@ -166,10 +175,12 @@ export async function reviseChapterByReview(
             role: 'user',
             content: [
               `本章标题：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
-              `角色圣经：\n${formatCharacterSummary(req.characters, original)}`,
+              projectCanonBlock,
+              `角色圣经：\n${cast}`,
               ledgerBlock,
               `【审稿意见】\n${issueLines}`,
               `【刚精修完的上半章末尾（请无缝承接人名与场景）】\n${revisedFirst.slice(-900)}`,
+              PROSE_NATURALNESS_TAIL_ANCHOR,
               `当前精修【下半章】（紧接上文定点修正问题、删去注水，严格控制在 ${halfFloor(secondHalf)}–${halfCeil(secondHalf)} 字之间，约 ${halfBudget} 字，严禁扩写增字）：\n${secondHalf}`,
             ]
               .filter((line) => line.length > 0)

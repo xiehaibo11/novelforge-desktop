@@ -73,4 +73,37 @@ describe('从融书剧情拟短书名', () => {
     expect(other.length).toBeGreaterThan(0);
     expect(other.map((t) => t.title).join()).not.toMatch(/万象熔炉|星际|倒计时|战甲|旧梦|灯塔|怪潮/);
   });
+
+  it('IP/国漫/周边命名门禁：封杀副作用期、零件词与套壳刷屏，放行有冲突画面的 4–6 字高营养 IP 书名', () => {
+    for (const bad of ['《焦脆反噬期》', '《纯阳灰纹丹》', '《一骨不容二火》', '《合炉骸》', '《白玉糖丸》', '《气轮》', '《异气叠压》']) {
+      expect(isShortBookTitle(bad), bad).toBe(false);
+    }
+    const noisyPlot = {
+      logline: '少年在「墨渊」以凡骨对抗「叠潮」异变，凭「镇潮」古法逆转命运。',
+      worldRule: '墨渊深处每逢叠潮便吞噬人间城池，世人以气轮与异气叠压维系生机。',
+      goldenFinger: '以凡骨接引墨渊暗火，逆转叠潮潮汐。',
+      protagonistCard: '陈野：守炉杂役，凡骨逆命。',
+      goldenThreeChapters: [],
+    };
+    const ideas = buildPlotTitles(noisyPlot, {
+      sources: [],
+      proposals: [
+        { title: '气轮', angle: '零件', hook: '设定里的气轮' },
+        { title: '异气叠压', angle: '机制', hook: '设定里的机制' },
+        { title: '叠潮录', angle: '套壳', hook: '普通记录' },
+        { title: '墨渊图', angle: '套壳', hook: '普通图谱' },
+        { title: '叠潮印', angle: '套壳', hook: '普通印记' },
+        { title: '潮起墨渊', angle: '史诗画面', hook: '暗潮冲破深渊的国漫大片意象，一眼立住世界压迫感' },
+        { title: '凡骨逆潮者', angle: '身份反差', hook: '底层杂役以凡骨逆抗墨渊暗潮，自带主角手办站姿与宿命感' },
+        { title: '墨渊之上', angle: '高概念冲突', hook: '压迫与超脱并置，既有世界观纵深又朗朗上口' },
+      ],
+    });
+    const titles = ideas.map((t) => t.title);
+    expect(titles.slice(0, 3)).toEqual(expect.arrayContaining(['《潮起墨渊》', '《凡骨逆潮者》', '《墨渊之上》']));
+    expect(titles.join()).not.toMatch(/气轮|异气叠压/);
+    // 「3字 + 录/图/印」套壳名整组最多只允许出现 1 个，彻底杜绝满屏无营养水名
+    const lazyCount = titles.filter((t) => /^《..[录图志纪印谱]》$/u.test(t)).length;
+    expect(lazyCount).toBeLessThanOrEqual(1);
+    expect(ideas.find((i) => i.title === '《凡骨逆潮者》')?.reason).toContain('凡骨逆抗墨渊暗潮');
+  });
 });

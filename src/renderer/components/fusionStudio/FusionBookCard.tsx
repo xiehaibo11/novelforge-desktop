@@ -123,9 +123,9 @@ export function FusionBookCard({ book, selection, config, setCompanionSeedDecon,
       <div className="space-y-1.5 text-xs">
         <div className="p-2.5 rounded-lg bg-canvas/70 border border-border/80">
           <span className="text-accent-ink font-medium">核心钩子：</span>
-          <span className="text-slate-200">{book.coreHook}</span>
+          <span className="text-slate-200 line-clamp-3" title={book.coreHook}>{book.coreHook}</span>
         </div>
-        <p className="text-slate-300 leading-relaxed">
+        <p className="text-slate-300 leading-relaxed line-clamp-3" title={book.goldenFingerPattern}>
           <span className="text-cyber-ink font-medium">金手指模式：</span>
           {book.goldenFingerPattern}
         </p>
@@ -143,13 +143,25 @@ export function FusionBookCard({ book, selection, config, setCompanionSeedDecon,
       </div>
 
       {book.comedyAndMemeTechniques.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {book.comedyAndMemeTechniques.map((tech) => (
-            <Badge key={`${book.id}-${tech}`} tone="cyber" size="sm" className="shrink font-normal">
-              {tech}
-            </Badge>
-          ))}
-        </div>
+        <details
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-lg bg-canvas/55 border border-border/75 px-2.5 py-2 text-[11px]"
+        >
+          <summary className="cursor-pointer text-cyber-ink font-medium select-none flex items-center justify-between gap-2">
+            <span>节奏与风格技法（{book.comedyAndMemeTechniques.length} 条）</span>
+            <span className="text-[10px] text-slate-400 font-normal">点击展开详情</span>
+          </summary>
+          <ul className="mt-2 pt-2 border-t border-border/60 space-y-1.5 text-slate-300 leading-relaxed">
+            {book.comedyAndMemeTechniques.map((tech, idx) => (
+              <li key={`${book.id}-${tech}`} className="flex items-start gap-1.5">
+                <span className="font-mono text-[10px] text-accent-ink shrink-0 mt-0.5">
+                  0{idx + 1}
+                </span>
+                <span>{tech}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

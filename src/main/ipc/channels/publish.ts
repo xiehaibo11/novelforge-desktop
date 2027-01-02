@@ -4,10 +4,10 @@ import { IPC_CHANNELS } from '../../../shared/ipc';
 import type { ChapterQualityGateResult, PublishBatchResponse } from '../../../shared/types';
 import type { IpcHandlerDeps } from '../deps';
 import { handleExportTextFile } from '../fileDialogs';
-import { isStringArray } from '../guards';
+import { isRecord, isStringArray } from '../guards';
 import { registerChannel } from '../registerChannel';
 import { redactSensitiveText, toSafeResult, validationError } from '../safeResult';
-import { parsePublishApiConfig, parsePublishBundleExportRequest, parsePublishChapterRequest } from '../validators/publish';
+import { MAX_PUBLISH_BATCH, parsePublishApiConfig, parsePublishBundleExportRequest, parsePublishChapterRequest } from '../validators/publish';
 
 export function registerPublishChannels(deps: IpcHandlerDeps): void {
   const { storage, publish } = deps;
@@ -31,6 +31,11 @@ export function registerPublishChannels(deps: IpcHandlerDeps): void {
     async (_event, rawReq) => {
       const req = parsePublishChapterRequest(rawReq);
       if (!req) {
+        const count =
+          isRecord(rawReq) && Array.isArray(rawReq.chapterIds) ? rawReq.chapterIds.length : 0;
+        if (count > MAX_PUBLISH_BATCH) {
+          return validationError(`单次最多批量发布 ${MAX_PUBLISH_BATCH} 章（当前勾选 ${count} 章），请分批勾选`);
+        }
         return validationError('一键发布章节请求参数无效');
       }
       let secrets: string[] = [];

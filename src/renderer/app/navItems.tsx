@@ -1,4 +1,7 @@
-import type { ReactElement } from 'react';
+import { WriterProgressText } from './SessionViews';
+import { chapterMetrics } from './chapterMetrics';
+import type { WriterStatus } from './sessionText';
+import type { ReactElement, ReactNode } from 'react';
 import { BookMarked, Clapperboard, GitMerge, Loader2, Radar, Rocket, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import type { WorkspaceState } from '@shared/types';
 import type { BackgroundStatus, NavTab } from './appTypes';
@@ -6,14 +9,15 @@ import type { BackgroundStatus, NavTab } from './appTypes';
 export interface NavItem {
   readonly id: NavTab;
   readonly label: string;
-  readonly desc: string;
+  readonly desc: ReactNode;
   readonly icon: ReactElement;
   readonly badge?: number;
 }
 
 export function buildNavItems(
   workspace: WorkspaceState,
-  writerBgStatus: BackgroundStatus | null,
+  writerStatus: WriterStatus,
+  writing: boolean,
   videoBgStatus: BackgroundStatus | null,
   polishLabel: string | null,
 ): ReadonlyArray<NavItem> {
@@ -40,8 +44,8 @@ export function buildNavItems(
     {
       id: 'writer',
       label: '章节写作工坊',
-      desc: writerBgStatus?.active ? `写作中 · ${writerBgStatus.label}` : '分章续写与设定集',
-      icon: writerBgStatus?.active ? (
+      desc: writing ? <>写作中 · <WriterProgressText status={writerStatus} /></> : '分章续写与设定集',
+      icon: writing ? (
         <Loader2 className="w-4 h-4 animate-spin text-accent" />
       ) : (
         <BookMarked className="w-4 h-4" />
@@ -70,7 +74,7 @@ export function buildNavItems(
       label: '连载与发布中心',
       desc: polishLabel ?? '排期、官站登录与一键发布',
       icon: polishLabel ? <Loader2 className="w-4 h-4 animate-spin text-accent" /> : <Rocket className="w-4 h-4" />,
-      badge: workspace.chapters.filter((c) => c.publishStatus === 'published').length || undefined,
+      badge: chapterMetrics(workspace.chapters).published || undefined,
     },
     {
       id: 'settings',

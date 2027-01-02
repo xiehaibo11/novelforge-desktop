@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import type { AppSettings, ChapterItem, CharacterCard, DramaEpisode, ForeshadowItem, NovelProject, StoryLedger, WorkspaceState } from '@shared/types';
 import { resumeChapterId } from '../components/writerStudio/writerStudioHelpers';
+import { reconcileChapterEvents } from '@shared/chapterMemory';
+import { chapterMetrics } from './chapterMetrics';
 import type { AppSession } from './useAppSession';
 
 export interface WorkspaceMutations {
@@ -58,13 +60,11 @@ export function useWorkspaceMutations(session: AppSession): WorkspaceMutations {
   const handleChaptersSaved = useCallback((nextChapters: ChapterItem[], projectId?: string): void => {
     setWorkspace((prev) => {
       if (!prev || (projectId && prev.project.id !== projectId)) return prev;
-      const totalWords = nextChapters.reduce(
-        (sum, ch) => sum + ch.content.replace(/\s+/g, '').length,
-        0,
-      );
+      const totalWords = chapterMetrics(nextChapters).total;
       return {
         ...prev,
         chapters: nextChapters,
+        storyLedger: reconcileChapterEvents(prev.storyLedger, prev.chapters, nextChapters),
         projects: prev.projects.map((p) =>
           p.id === prev.project.id
             ? { ...p, chapterCount: nextChapters.length, totalWordCount: totalWords }

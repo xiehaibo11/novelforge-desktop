@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FUSION_WEIGHTS, DEFAULT_PROJECT } from '@shared/constants';
 import { WRITER_SKILL_MODULES, resolveWriterSkillIds, writerSkillsForStage } from '@shared/writerSkills';
-import { CLASSROOM_COURSES } from '@shared/writerSkills/courses';
+import { CLASSROOM_COURSES, COURSE_SNAPSHOT_DATE } from '@shared/writerSkills/courses';
 import { buildWriterSkillBlock } from '@shared/writerSkills/prompt';
 import { WriterService } from '../../src/main/services/writerService';
 import { FusionService } from '../../src/main/services/fusionService';
@@ -13,11 +13,13 @@ import { AI_PLAN_REPLY, SAMPLE_CHAPTER, createConfiguredLlm } from './fixtures';
 
 describe('作家课堂目录与自动加载', () => {
   it('按官方栏目和文章 ID 核对，全部课程能回到技能，所有技能能找到来源', () => {
-    const counts = { 平台宝典: 29, 新手专区: 67, 品类指南: 85, 写作技巧: 60, 大神专访: 69 };
+    expect(COURSE_SNAPSHOT_DATE).toBe('2027-01-02');
+    const counts = { 平台宝典: 30, 新手专区: 69, 品类指南: 88, 写作技巧: 60, 大神专访: 69 };
     for (const [tab, count] of Object.entries(counts)) {
       expect(CLASSROOM_COURSES.filter((course) => course.tab === tab)).toHaveLength(count);
     }
-    expect(new Set(CLASSROOM_COURSES.map((c) => c.id)).size).toBe(310);
+    expect(CLASSROOM_COURSES).toHaveLength(316);
+    expect(new Set(CLASSROOM_COURSES.map((c) => c.id)).size).toBe(CLASSROOM_COURSES.length);
     for (const course of CLASSROOM_COURSES) {
       expect(course.skillIds.length).toBeGreaterThan(0);
       for (const id of course.skillIds) {
@@ -28,6 +30,43 @@ describe('作家课堂目录与自动加载', () => {
     for (const skill of WRITER_SKILL_MODULES) {
       expect(skill.sources.some((s) => s.material !== '历史参考')).toBe(true);
       if (skill.stages.length) expect(resolveWriterSkillIds({ styles: [...skill.genres] })).toContain(skill.id);
+    }
+  });
+
+  it('新增六篇图文均可回查，上传指南和行业数据只供查阅', () => {
+    const additions = [
+      ['7725408943899410494', '平台宝典', 'fq-release-order'],
+      ['7724238205406412825', '新手专区', 'fq-conflict-payoff'],
+      ['7722383485842751513', '新手专区', 'fq-cause-effect'],
+      ['7724634594724544574', '品类指南', 'fq-duanju-adapt'],
+      ['7722803218429788222', '品类指南', 'fq-short-events'],
+      ['7720459643897511998', '品类指南', 'fq-short-idea'],
+    ] as const;
+    for (const [id, tab, skill] of additions) {
+      const course = CLASSROOM_COURSES.find((c) => c.id === id);
+      expect(course).toMatchObject({ tab, material: '图文', link: 'https://fanqienovel.com/writer/zone/article/' + id });
+      expect(course?.skillIds).toContain(skill);
+      if (skill === 'fq-release-order' || skill === 'fq-short-events') {
+        for (const id of course?.skillIds ?? []) {
+          expect(WRITER_SKILL_MODULES.find((m) => m.id === id)?.stages).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('结构和冲突两课进入审稿检查，默认、手选和全选压缩后仍能检查破局与节奏', () => {
+    const ids = ['fq-cause-effect', 'fq-conflict-payoff', 'fq-chapter-hook'];
+    for (const writerSkillIds of [undefined, ids, WRITER_SKILL_MODULES.map((m) => m.id)]) {
+      const review = buildWriterSkillBlock({ styles: ['玄幻升级'], writerSkillIds }, 'review', 6);
+      expect(review).toMatch(/巧合.*空降外援/);
+      expect(review).toContain('伏笔');
+      expect(review).toContain('张弛');
+      expect(review.length).toBeLessThanOrEqual(2000);
+      if (writerSkillIds === ids) {
+        expect(review).toContain('拿掉这条支线');
+        expect(review).toContain('解释或求援');
+        expect(review).toContain('旧悬念');
+      }
     }
   });
 

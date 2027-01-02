@@ -103,6 +103,8 @@ export interface FusionBlueprint {
   sourceBookIds?: string[];
   /** 本次融书使用的自定义风格标签 */
   stylesApplied?: string[];
+  /** 本次融书使用的开篇四维权重（立项开书时继承为前 15 章基调，16 章起默认自动演进） */
+  weightsApplied?: FusionWeights;
   /** 本次融书是否严格仅由所选拆书驱动 */
   sourceDrivenOnly?: boolean;
   /** 是否以单本/主参考书整书全部章节作为结构基准 */

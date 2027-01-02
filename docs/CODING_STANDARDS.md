@@ -1,6 +1,6 @@
 # 穿书热更工坊（NovelForge Desktop）代码与工程规范
 
-> 版本：v1.0 | 适用范围：`novelforge-desktop` 全仓库源码、配置与自动化测试
+> **桌面端唯一开发基线为 Tauri 1.0.47。** 1.0.47 是应用版本，后续功能开发、修复、验证、打包、发布、升级和更新都沿用 Tauri 2 + Rust，禁止使用 Electron。以最新 Tauri 版本继续升级。详见[开发约定](../AGENTS.md)。
 > 约束级别：`[必须]` 强制门禁，违反不得合入；`[建议]` 推荐实践；`[禁止]` 安全与架构红线。
 
 ---
@@ -14,32 +14,36 @@
 3. **小说 AI 检测**：由大模型评估正文 AI 味并逐句定位问题。
 4. **一键去 AI 味**：大模型只改点名的段落，没变好的留用原文，并输出前后评分与逐段对比。
 
-- **技术栈**：Electron 34 + React 19 + TypeScript 5.7 + Vite 6 + Tailwind CSS 3.4 + Lucide React + Vitest 2.1。
-- **四层架构边界** `[必须]`：严格遵循 `Renderer -> Preload -> Main -> Shared` 单向依赖，严禁反向依赖或渲染层直引 `src/main` 源码。
+桌面端采用 Tauri 2、Rust、React 19、TypeScript、Vite 和 Tailwind CSS。`src/renderer/platform/boot.ts` 在挂载 React 前装配 Tauri 适配器与业务核心。界面和业务核心运行在同一个 WebView 内，原生功能由 Rust 提供。
 
-| 层级 | 目录 | 运行环境 | 允许职责 | 禁止事项 |
-| --- | --- | --- | --- | --- |
-| **Shared** | `src/shared` | 跨进程通用 | 纯类型、IPC 频道白名单、错误码、无副作用常量 | 引入 `electron`、`node:*` 或 DOM API |
-| **Main** | `src/main` | Node + Electron | 窗口生命周期、文件对话框、抓取、融书、AI 检测/改写、落盘 | 持有前端组件状态或直接操作 DOM |
-| **Preload** | `src/preload` | 受限上下文 | 经 `contextBridge` 暴露强类型、最小化业务 API | 暴露原始 `ipcRenderer` 或 Node 全局对象 |
-| **Renderer** | `src/renderer` | Chromium 沙盒 | 界面渲染、交互状态流转、经 `useDesktopApi()` 调用 `window.desktopApi` | 直接读写本地文件、绕过主进程发抓取请求 |
+| 模块 | 入口 | 负责的工作 |
+| --- | --- | --- |
+| 原生层 | `src-tauri/src/lib.rs` | 注册 Tauri 命令，管理窗口、文件、网络、进程和密钥 |
+| 宿主适配 | `src/renderer/platform/tauri/` | 实现 `src/main/platform/` 的接口，调用 Rust 命令 |
+| 业务核心 | `src/main/core.ts` | 装配业务服务和进程内通道，通过平台接口使用系统能力 |
+| 业务接口 | `src/preload/index.ts` | 创建类型明确的 `desktopApi`，由启动入口挂到 `window` |
+| 界面 | `src/renderer/` | 管理交互和界面状态，组件通过 `useDesktopApi()` 调用业务方法 |
+| 共享规则 | `src/shared/` | 维护类型、通道、默认值和纯函数，禁止依赖桌面宿主、Node 和 DOM |
 
 ---
 
 ## 2. 目录与模块职责规范
 
 ```text
+src-tauri/
+├── tauri.conf.json                 # 应用标识、版本来源、窗口、打包与权限范围
+└── src/                            # Rust 入口、文件、网络、命令行、窗口与密钥
 src/
-├── shared/                         # 【契约层】纯类型、IPC 白名单、默认值、跨进程纯函数
+├── shared/                         # 【契约层】纯类型、IPC 白名单、默认值、共享纯函数
 │   ├── types.ts                    # 入口：re-export schema/*，调用方一律从此导入
 │   ├── schema/<domain>.ts          # 按领域拆分的类型（common/project/writer/title/fanqie/fusion/ai/settings/publish/drama…）
 │   ├── constants.ts                # 入口：re-export defaults/*
 │   ├── defaults/<domain>.ts        # 默认配置、预设表与元数据（project/fanqie/fusion/deai/llmProviders/theme/publish…）
 │   ├── ipc.ts                      # IPC_CHANNELS + DesktopApi 接口
-│   └── <tool>.ts                   # 跨进程纯函数（textFormat、directoryDigest、comfyuiPresets…）
+│   └── <tool>.ts                   # 共享纯函数（textFormat、directoryDigest、comfyuiPresets…）
 ├── main/
-│   ├── index.ts                    # 【装配入口】app.whenReady 构造服务并注入控制层
-│   ├── app/                        # 窗口、菜单、CSP 与安全、冒烟自检
+│   ├── core.ts                     # 【装配入口】createCore 构造和注册业务服务
+│   ├── platform/                   # 宿主能力接口与测试适配器
 │   ├── ipcHandlers.ts              # 【控制层入口】registerIpcHandlers，只按领域调用 ipc/channels/*
 │   ├── ipc/
 │   │   ├── registerChannel.ts …    # 通用件：registerChannel、toSafeResult、类型守卫、白名单、文件对话框、依赖接口
@@ -48,8 +52,9 @@ src/
 │   └── services/
 │       ├── <domain>Service.ts      # 【领域服务入口】原路径保留，导出原有名称
 │       └── <domain>/               # fanqie/ fusion/ deAi/ titleCheck/ llm/ storage/ writer/ videoDrama/ publish/
-├── preload/index.ts                # 【桥接层】contextBridge 暴露 window.desktopApi
+├── preload/index.ts                # 【桥接层】创建进程内业务接口 createDesktopApi
 └── renderer/
+    ├── platform/                   # boot.ts 组装业务核心，tauri/ 对接 Rust
     ├── App.tsx                     # 【外壳入口】组合 app/*
     ├── app/                        # 标题栏、侧边导航、Toast、工作区加载与变更 Hook
     ├── hooks/                      # 跨视图共享 Hook（useDesktopApi…）
@@ -69,12 +74,12 @@ tests/
 | --- | --- | --- | --- |
 | 契约类型 | `shared/schema/` | 只有 `type` / `interface`，无运行时代码 | 同目录 schema |
 | 默认值与预设 | `shared/defaults/` | 无副作用常量、预设表、元数据 | schema |
-| 跨进程纯函数 | `shared/<tool>.ts` | 无 I/O、主进程与渲染层都会用 | schema、defaults |
-| 装配与窗口 | `main/index.ts`、`main/app/` | Electron 生命周期、窗口、CSP、菜单 | services、ipc |
+| 共享纯函数 | `shared/<tool>.ts` | 无 I/O，供业务核心和界面复用 | schema、defaults |
+| 装配与窗口 | `main/core.ts`、`renderer/platform/boot.ts`、`src-tauri/src/` | 组装服务，原生层管理窗口和菜单 | services、ipc、Tauri |
 | 控制层 | `main/ipc/` | 校验 `unknown` 入参、委托服务、返回 `Result<T>`，不写业务逻辑 | services、shared |
 | 领域逻辑 | `services/<domain>/` | 规则库、算法、提示词构造、结果规整；优先写成无 I/O 纯函数 | 同领域、llm、shared |
-| 外部适配器 | `services/llm/`、`httpFetch.ts`、`comfyUiClient.ts`、`readerViewService.ts`、`creatorPortalService.ts` | 网络、子进程、`WebContentsView` 等 I/O | shared |
-| 持久化 | `services/storage/` | 读写 `userData`、信封与迁移、密钥加解密 | shared |
+| 外部适配器 | `main/platform/`、`renderer/platform/tauri/` | 经平台接口访问网络、子进程和独立站点窗口 | shared、Tauri |
+| 持久化 | `main/services/storage/` | 管理存档、迁移和密钥，读写平台指定的数据目录 | shared、platform |
 | 内置数据 | `services/<domain>/` 下的 `snapshot*.ts`、`*Patterns*.ts`、`genreBlueprints*.ts` 等；渲染层也要展示的放 `shared/<tool>/`（如 `shared/writerSkills/`） | 大段静态表（套话库、榜单快照、题材蓝图、写作技能包） | schema |
 | 外壳 | `renderer/App.tsx`、`renderer/app/` | 布局、导航、Toast、工作区状态 | hooks、components |
 | 视图入口 | `components/<View>.tsx` | 只组合子组件与 Hook | 本视图目录 |
@@ -85,13 +90,13 @@ tests/
 | 测试 | `tests/`、`tests/<domain>/` | 每个领域一组 `*.test.ts` + `fixtures.ts` | 被测模块 |
 
 - 跨视图复用的 Hook 或组件上移到 `renderer/hooks/` 或 `components/` 根下，不在多个视图目录里各留一份。
-- 已有 `services/` 根下的小文件（`writerMemes.ts`、`offscreenPngRenderer.ts` 等）不足 300 行时不强行迁移；拆分超限文件时再归入对应领域目录。
+- 已有 `services/` 根下的小文件（`writerMemes.ts`、`httpFetch.ts` 等）不足 300 行时不强行迁移；拆分超限文件时再归入对应领域目录。
 
 - **双编译路径导入规则** `[必须]`：
   - `src/renderer` 与 `tests` 使用路径别名 `@shared/*`、`@renderer/*`（配置于 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts`）。
-  - `src/main` 与 `src/preload` 由 `tsconfig.main.json` 以 CommonJS 编译输出至 `dist-electron/`，**必须使用相对路径导入**（如 `../shared/ipc`），禁止在主进程源码中使用 `@shared/*` 别名。
+  - `src/main` 与 `src/preload` 使用相对路径导入，例如 `../shared/ipc`。业务核心及其正式运行依赖不得导入 `node:*` 或 `electron`。Node 适配器只供测试使用，见 `tests/platform/browserSafe.test.ts`。
 - **契约先行与模块粒度** `[建议]`：新增跨进程功能时先更新 `src/shared/types.ts` 与 `src/shared/ipc.ts`；单函数 ≤ 60 行，复杂纯算法抽离为无 I/O 依赖的函数以便单测。
-- **单文件行数上限** `[必须]`：`src/` 与 `tests/` 下每个源码文件 ≤ 300 行（`wc -l`），宜控制在 200–300 行内的高内聚模块。超出时按职责拆分：原文件路径保留为入口并继续导出原有名称（调用方无需改动），拆出的模块放入同级领域目录（如 `services/fanqie/`、`components/fanqieRadar/`、`shared/schema/`），子模块不得反向导入入口文件以免循环依赖。
+- **单文件行数上限** `[必须]`：`src/`、`tests/` 与 `src-tauri/src/` 下每个源码文件 ≤ 300 行（`wc -l`），宜控制在 200–300 行内的高内聚模块。超出时按职责拆分：原文件路径保留为入口并继续导出原有名称（调用方无需改动），拆出的模块放入同级领域目录（如 `services/fanqie/`、`components/fanqieRadar/`、`shared/schema/`），子模块不得反向导入入口文件以免循环依赖。
 
 ---
 
@@ -139,13 +144,12 @@ export async function toSafeResult<T>(task: () => Promise<T> | T): Promise<Resul
 
 ---
 
-## 4. Electron 安全与 IPC 通信规范
+## 4. Tauri 窗口与通信规范
 
-- **BrowserWindow 安全基线** `[必须]`：
-  - 强制配置 `contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`；`[建议]` 启用 `sandbox: true`。
-  - `[禁止]` 开启 `allowRunningInsecureContent`、`webSecurity: false` 或加载未信任远程页面。
-  - 外链跳转（`shell.openExternal`）前必须解析 `new URL(raw)` 并校验协议仅为 `https:`。
-- **频道白名单集中管理** `[必须]`：全部频道集中声明于 `src/shared/ipc.ts` 的 `IPC_CHANNELS`，采用 `领域:动作` 命名（如 `project:update`、`writer:saveChapters`、`fusion:generate`）；`DesktopApi` 接口是 `window.desktopApi` 的唯一类型定义，Preload 只暴露语义化桥接方法，`[禁止]` 暴露原始 `ipcRenderer` 或任意动态频道透传。
+- **原生权限** `[必须]` 在 `src-tauri/tauri.conf.json` 和 `src-tauri/capabilities/` 管理安全策略、窗口和权限。主窗口加载本地应用页面，外部站点使用独立窗口并限制域名，不向远程页面开放原生命令。
+- **外部链接** `[必须]` 通过宿主接口交给 `src-tauri/src/shell.rs` 校验，只允许合法的 HTTPS 地址。
+- **业务通道** `[必须]` 在 `src/shared/ipc.ts` 统一声明 `IPC_CHANNELS` 和 `DesktopApi`。`src/main/ipc/registerChannel.ts` 负责进程内分发。界面只暴露明确的业务方法，禁止任意透传命令。
+- **系统能力**  新增原生功能时同步更新 Rust 实现、`src-tauri/src/lib.rs` 注册表、平台接口与 Tauri 适配器。业务规则留在 TypeScript 服务层。
 - **新增 IPC 调用五处同步** `[必须]`：`shared/types`（请求/响应类型）→ `shared/ipc.ts`（频道 + `DesktopApi` 方法）→ `preload/index.ts`（桥接）→ `main/ipc/channels/<domain>.ts`（`registerChannel` + `validators/<domain>.ts` 校验）→ `renderer/hooks/useDesktopApi.ts`（`FALLBACK_DESKTOP_API` 桩）。
 - **薄控制层与运行时校验** `[必须]`：控制层仅负责校验 `unknown` 入参、委托 `services/` 与返回 `Result<T>`，禁止在控制层内编写业务逻辑或文件直写：
 
@@ -188,7 +192,7 @@ registerChannel<AiDetectionReport>(IPC_CHANNELS.DEAI_DETECT, async (_event, rawT
 
 ## 6. React UI 与交互规范
 
-- **组件职责与单向数据流** `[必须]`：统一采用 React 19 函数组件；状态 Hook 负责经 `useDesktopApi()` 调用主进程与维护异步状态，展示组件仅接收 Props 与事件回调，单组件文件超过 300 行须拆分为子组件、自定义 Hook 与纯函数模块；切页卸载时需忽略过期异步回调。
+- **组件职责与单向数据流** `[必须]`：统一采用 React 19 函数组件；状态 Hook 负责经 `useDesktopApi()` 调用业务核心与维护异步状态，展示组件仅接收 Props 与事件回调，单组件文件超过 300 行须拆分为子组件、自定义 Hook 与纯函数模块；切页卸载时需忽略过期异步回调。
 - **Tailwind 设计 Token** `[必须]`：样式严格复用 `tailwind.config.js` 定义的语义 Token，`[禁止]` 在 JSX 中硬编码散落的任意十六进制色值：
   - 语义 Token：`canvas`、`surface`、`panel`、`border`、`accent`（主按钮/热榜高亮）、`cyber`（AI 检测与数据指标）及重映射的 `slate-100..600`。
   - Token 解析为 `--nf-*` CSS 变量，按 `src/renderer/index.css` 中 `:root[data-theme=...]` 随主题切换，与 `THEME_PRESETS` 一一对应。
@@ -198,62 +202,48 @@ registerChannel<AiDetectionReport>(IPC_CHANNELS.DEAI_DETECT, async (_event, rawT
   2. **加载态（Loading）**：禁用触发按钮防重复提交，展示阶段状态或骨架屏。
   3. **错误态（Error）**：展示友好中文原因与「重试」操作，不静默吞错。
   4. **成功态（Success）**：支持指标可视化、差异对照、一键复制与文件导出。
-- **macOS 标题栏拖拽区规范** `[必须]`：配合 `titleBarStyle: 'hiddenInset'`，顶部栏左侧预留 `pl-20`（≥ 80px）避让交通灯按钮；统一使用样式工具类区分拖拽区与可交互元素：
-
-```css
-.app-drag { -webkit-app-region: drag; }
-.app-no-drag { -webkit-app-region: no-drag; } /* 标题栏内所有按钮、输入框、Tab 必须挂载 */
-```
-
-- **大文本性能保障** `[建议]`：单章万字以上正文粘贴时显示实时字数与上限提醒，高开销分析或统计经由防抖或主进程异步执行，避免阻塞渲染线程。
+- **macOS 标题栏拖拽区规范** `[必须]` 使用 Tauri 的 `Overlay` 标题栏。预留交通灯区域，按 `src/renderer/app/TitleBar.tsx` 标注 `data-tauri-drag-region`，按钮和输入区域需排除拖拽。
+- **大文本性能保障** `[建议]`：单章万字以上正文粘贴时显示实时字数与上限提醒，高开销分析或统计通过防抖或异步任务执行，避免阻塞渲染线程。
 
 ---
 
 ## 7. 本地存储与文件安全规范
 
-- **存储根路径与版本化** `[必须]`：应用设置、榜单缓存与融书工程统一保存在 `app.getPath('userData')` 子目录下；JSON 顶层携带 `schemaVersion` 字段，读取损坏数据时自动备份 `.corrupt` 并回退默认结构。
-- **原子写入协议** `[必须]`：任何本地落盘必须遵循「建目录 -> 写同目录 `.tmp` -> `rename` 原子替换 -> 异常清理残留 `.tmp`」：
-
-```ts
-export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  try {
-    await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-    await fs.rename(tmpPath, filePath);
-  } catch (err: unknown) {
-    await fs.rm(tmpPath, { force: true }).catch(() => undefined);
-    throw err;
-  }
-}
-```
+- **存储根路径与版本化** `[必须]` 使用 `src-tauri/src/env.rs` 解析的 `dataDir`。默认目录为应用数据目录下的 `novelforge-data`。JSON 顶层携带 `schemaVersion`，解析损坏时保留损坏文件备份。升级时保留原有应用标识和用户数据，迁移测试使用独立目录。
+- **原子写入** `[必须]` 经 `src/main/services/storage/envelope.ts` 调用 `getPlatform().fs.writeAtomic`。Rust 宿主负责同目录临时文件、同步、改名和异常清理。
 
 - **密钥与日志脱敏** `[必须]`：
-  - LLM API Key 优先使用 Electron `safeStorage` 加密持久化；项目导出或诊断打包时自动剥离密钥字段。
+  - 模型和发布密钥由 `src-tauri/src/secrets.rs` 通过系统钥匙串和加密存储保护。项目导出和诊断包须剥离密钥字段。
   - `[禁止]` 在控制台、本地日志文件或报错提示中输出 API Key、`Authorization` 请求头或完整用户小说正文。
 - **导入导出路径校验** `[必须]`：
-  - 导入稿件与导出文档必须经主进程 `dialog.showOpenDialog` / `dialog.showSaveDialog` 授权，`[禁止]` 接受渲染层传入的未授权任意路径直接读写。
-  - 写入/读取前执行 `path.resolve` 路径规范化（拦截 `..` 路径穿越）、校验扩展名白名单（仅允许 `.txt`、`.md`、`.json`）并限制单文件体积（默认 ≤ 10 MB）。
+  - 导入和导出使用 `shell.pickFile` 与 `shell.pickSavePath`。Rust 宿主只授权对话框选定的路径，禁止直接接受界面提供的任意路径。
+  - 规范化路径，按 `src/main/ipc/allowlists.ts` 校验导入与导出的扩展名和 10 MB 文本文件上限。
 
 ---
 
 ## 8. 测试、构建与提交检查清单
 
-- **标准工程脚本**（定义于 `package.json`）：
-  - 类型检查：`npm run typecheck`（同步校验 Renderer/Tests 与 Main/Preload 双 tsconfig）
-  - 单元测试：`npm run test`（Vitest 执行 `tests/**/*.test.ts`）
-  - 生产构建：`npm run build`（主进程 `tsc` + 渲染层 `vite build`）
-  - macOS 打包：`npm run package:mac`（经 `electron-builder` 输出 `.dmg` 与应用目录）
+在 Tauri 工作区执行以下命令，详见 [README](../README.md)。
+
+```bash
+npm run typecheck
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run build:renderer
+npm run smoke
+```
+
 - **单元测试约束** `[必须]`：
   - 覆盖范围：AI 检测与去 AI 味流程（用假的大模型回复）、拆书融书与写作全链路 AI 校验与缺字段报错、本地结构骨架、IPC 入参守卫与原子存储服务。
   - 隔离性：单测严禁请求真实外网或真实 LLM 接口，统一通过依赖注入或 `vi.fn()` 覆盖正常、超时、缺字段报错与非法输入分支。
 - **发布前冒烟验证** `[建议]`：
   - 未配置或断开大模型时，确认番茄热榜自动展示降级快照，而拆书、融书、写作、审稿、记账与去 AI 味全部明确提示先接入大模型，绝不静默写入本地模板内容。
-  - 执行 `npm run start` 检查主进程与渲染进程控制台无未捕获异常与 CSP/安全警告。
-  - 发版前执行 `npm run package:mac`，验证产物启动后 macOS 标题栏拖拽、交通灯避让及导入导出对话框正常。
+  - 使用 `npm run dev:tauri` 检查界面交互，使用 `npm run smoke` 和独立测试书库验证原生能力。
+  - 发版前运行 `npm run package:tauri`，核对 `src-tauri/target/release/bundle/` 下的应用和安装盘。检查标题栏拖拽、交通灯避让与导入导出对话框。
+  - 安装或更新后检查应用标识 `com.novelforge.tauri` 和目标版本，确认使用 Tauri 产物。
 - **提交信息规范** `[建议]`：采用 Conventional Commits，格式 `<type>(<scope>): <中文简述>`，如 `feat(humanizer): 增加深度网文化去AI味档位`、`fix(storage): 修复临时文件清理异常`。
 - **PR / 提交前强制自查清单** `[必须]`：
-  - [ ] `npm run typecheck`、`npm run test`、`npm run build` 均零错误通过。
+  - [ ] 本节的类型检查、前端与 Rust 测试、前端构建和桌面自测全部通过。
   - [ ] 变更涉及的源码文件均 ≤ 300 行。
   - [ ] 变更中无新增 `any`、无敏感密钥/正文日志泄露、无越权 Node/IPC 暴露。
   - [ ] 新增 IPC 频道已按「五处同步」落到 types、ipc、preload、控制层与 `FALLBACK_DESKTOP_API`。

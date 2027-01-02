@@ -1,5 +1,7 @@
 import { pickOtherVersion } from '../../../shared/chapterPolish';
+import { readGate } from '../../../shared/chapterIntegrity';
 import { parseFactDoubts } from '../../../shared/factDoubts';
+import { normalizeWritingWeightConfig } from '../../../shared/writingWeights';
 import type {
   ChapterItem,
   CharacterCard,
@@ -10,7 +12,7 @@ import type {
 import { isRecord } from './guards';
 import { cloneDefaultProject } from './defaults';
 import { normalizeSceneBeatList } from './storyLedgerNormalizers';
-import { extractProtagonistName } from './blueprintNames';
+import { extractExplicitProtagonistName } from './blueprintNames';
 
 export function normalizeWriterFusionDna(raw: unknown): WriterFusionDna | undefined {
   if (!isRecord(raw)) {
@@ -79,6 +81,7 @@ export function normalizeProject(raw: unknown): NovelProject {
   const writerSkillIds = Array.isArray(raw.writerSkillIds)
     ? raw.writerSkillIds.filter((item: unknown): item is string => typeof item === 'string' && item.length > 0)
     : undefined;
+  const writingWeights = normalizeWritingWeightConfig(raw.writingWeights);
   const targetChapterWords =
     typeof raw.targetChapterWords === 'number' && Number.isFinite(raw.targetChapterWords)
       ? Math.min(6000, Math.max(1000, Math.round(raw.targetChapterWords)))
@@ -98,6 +101,7 @@ export function normalizeProject(raw: unknown): NovelProject {
     ...(fusionDna ? { fusionDna } : {}),
     ...(targetChapterWords ? { targetChapterWords } : {}),
     ...(writerSkillIds ? { writerSkillIds } : {}),
+    ...(writingWeights ? { writingWeights } : {}),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : defaults.updatedAt,
   };
 }
@@ -172,6 +176,7 @@ export function normalizeChapterItem(raw: unknown, fallbackNo: number): ChapterI
       : {}),
     ...(parseFactDoubts(raw.factDoubts).length > 0 ? { factDoubts: parseFactDoubts(raw.factDoubts) } : {}),
     ...pickOtherVersion(raw),
+    ...readGate(raw),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
 }
@@ -195,8 +200,8 @@ export function normalizeCharacterCard(raw: unknown): CharacterCard | null {
   const notes = typeof raw.notes === 'string' ? raw.notes : '';
   let resolvedName = raw.name.trim();
   if (role === 'protagonist' && resolvedName === '主角') {
-    const recovered = extractProtagonistName(notes || archetype, '');
-    if (recovered !== '主角') {
+    const recovered = extractExplicitProtagonistName(`${archetype}\n${notes}`);
+    if (recovered) {
       resolvedName = recovered;
     }
   }

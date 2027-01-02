@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { PublishCenterViewProps, PublishFormState, PublishStats } from './types';
-import { countWords, pendingChapterIds } from './publishHelpers';
+import { chapterHold } from '@shared/chapterIntegrity';
+import { chapterMetrics } from '../../app/chapterMetrics';
+import { cappedPendingChapterIds } from './publishHelpers';
 import type { ChapterItem } from '@shared/types';
 
 export interface PublishSyncState {
@@ -11,10 +13,9 @@ export interface PublishSyncState {
 
 /** 挂载/切换作品/章节变化时的副作用与派生统计；effect 顺序与原视图一致。 */
 export function usePublishSync(options: PublishCenterViewProps, form: PublishFormState): PublishSyncState {
-  const { api, project, chapters, settings, resetVersion = 0, initialSubTab = null, onInitialSubTabConsumed } = options;
+  const { project, chapters, settings, resetVersion = 0, initialSubTab = null, onInitialSubTabConsumed } = options;
   const {
     isMountedRef,
-    portalOpenRef,
     setSubTab,
     setSelectedIds,
     setQualityResults,
@@ -28,16 +29,13 @@ export function usePublishSync(options: PublishCenterViewProps, form: PublishFor
     pubConfig,
   } = form;
 
+  // 官方后台是独立系统窗口：切换页面或组件卸载不强行关闭，由作者手动关或点击退出登录
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (portalOpenRef.current) {
-        portalOpenRef.current = false;
-        void api.closeCreatorPortal();
-      }
     };
-  }, [api]);
+  }, []);
 
   useEffect(() => {
     setPubConfig({
@@ -55,7 +53,7 @@ export function usePublishSync(options: PublishCenterViewProps, form: PublishFor
     setDefaultVolumeName('第一卷');
     const nextUnpub = chapters.find((c) => c.publishStatus !== 'published') ?? chapters[0];
     setPortalChapterId(nextUnpub?.id ?? '');
-    setSelectedIds(pendingChapterIds(chapters));
+    setSelectedIds(cappedPendingChapterIds(chapters));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, resetVersion]);
 
@@ -66,7 +64,10 @@ export function usePublishSync(options: PublishCenterViewProps, form: PublishFor
       const nextUnpub = chapters.find((c) => c.publishStatus !== 'published') ?? chapters[0];
       setPortalChapterId(nextUnpub.id);
     }
-    setSelectedIds((prev) => prev.filter((id) => chapters.some((c) => c.id === id)));
+    const pendingIdSet = new Set(
+      chapters.filter((c) => c.publishStatus !== 'published' && !chapterHold(c)).map((c) => c.id),
+    );
+    setSelectedIds((prev) => prev.filter((id) => pendingIdSet.has(id)));
   }, [chapters, portalChapterId]);
 
   const activePortalChapter = useMemo(
@@ -75,12 +76,10 @@ export function usePublishSync(options: PublishCenterViewProps, form: PublishFor
   );
 
   const stats = useMemo(() => {
-    const totalWords = chapters.reduce((sum, ch) => sum + countWords(ch.content), 0);
-    const readyCount = chapters.filter(
-      (ch) => countWords(ch.content) >= (pubConfig.minWordCountGate || 2000),
-    ).length;
-    const scheduledCount = chapters.filter((ch) => ch.publishStatus === 'scheduled').length;
-    const publishedCount = chapters.filter((ch) => ch.publishStatus === 'published').length;
+    const { total: totalWords, scheduled: scheduledCount, published: publishedCount, words } = chapterMetrics(chapters);
+    const threshold = pubConfig.minWordCountGate || 2000;
+    let readyCount = 0;
+    for (const chapter of chapters) if ((words.get(chapter.id) ?? 0) >= threshold && !chapterHold(chapter)) readyCount++;
     return { totalWords, readyCount, scheduledCount, publishedCount };
   }, [chapters, pubConfig.minWordCountGate]);
 

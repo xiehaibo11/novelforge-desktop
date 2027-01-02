@@ -140,6 +140,7 @@ export function buildLocalFusion(
     genreApplied: resolvedGenre,
     sourceBookIds: sources.map((s) => s.id),
     stylesApplied: styles,
+    weightsApplied: { ...weights },
     sourceDrivenOnly: effectiveSourceDriven,
     ...(isFullBookRef ? { fullBookReference: true } : {}),
     ...(referenceBook ? { referenceBookTitle: referenceBook.title } : {}),

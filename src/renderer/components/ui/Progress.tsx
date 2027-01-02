@@ -29,7 +29,10 @@ export function Progress({ value, label, tone = 'cyber', className }: ProgressPr
       aria-valuenow={Math.round(pct)}
       className={cn('h-1.5 rounded-full bg-canvas overflow-hidden', className)}
     >
-      <div className={cn('h-full rounded-full transition-all duration-300', BAR_TONE[tone])} style={{ width: `${pct}%` }} />
+      <div
+        className={cn('h-full w-full origin-left rounded-full motion-safe:transition-transform duration-200', BAR_TONE[tone])}
+        style={{ transform: `scaleX(${pct / 100})` }}
+      />
     </div>
   );
 }

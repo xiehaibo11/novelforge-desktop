@@ -1,8 +1,11 @@
 // IPC 入参校验：发布 API 配置、发布章节与打包导出。
 
 import type { PublishApiConfig, PublishBundleExportRequest, PublishChapterRequest } from '../../../shared/types';
+import { MAX_PUBLISH_BATCH } from '../../../shared/defaults/publish';
 import { PUBLISH_CONNECTORS, PUBLISH_MODES } from '../allowlists';
 import { isFiniteNumber, isOneOf, isRecord, isStringArray } from '../guards';
+
+export { MAX_PUBLISH_BATCH };
 
 export function parsePublishApiConfig(raw: unknown): PublishApiConfig | null {
   if (!isRecord(raw)) return null;
@@ -56,18 +59,20 @@ export function parsePublishChapterRequest(raw: unknown): PublishChapterRequest 
   if (!isRecord(raw)) return null;
   if (
     !isStringArray(raw.chapterIds) ||
-    raw.chapterIds.length === 0 ||
-    raw.chapterIds.length > 50 ||
     !isOneOf(raw.connector, PUBLISH_CONNECTORS) ||
     !isOneOf(raw.mode, PUBLISH_MODES)
   ) {
+    return null;
+  }
+  const chapterIds = Array.from(new Set(raw.chapterIds.map((id) => id.trim()).filter(Boolean)));
+  if (chapterIds.length === 0 || chapterIds.length > MAX_PUBLISH_BATCH) {
     return null;
   }
   if (raw.scheduledAt !== undefined && typeof raw.scheduledAt !== 'string') return null;
   if (raw.bypassQualityGate !== undefined && typeof raw.bypassQualityGate !== 'boolean') return null;
   if (raw.usedAi !== undefined && typeof raw.usedAi !== 'boolean') return null;
   return {
-    chapterIds: raw.chapterIds,
+    chapterIds,
     connector: raw.connector,
     mode: raw.mode,
     ...(raw.scheduledAt ? { scheduledAt: raw.scheduledAt.trim() } : {}),

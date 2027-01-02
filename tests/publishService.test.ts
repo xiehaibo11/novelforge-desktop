@@ -176,6 +176,15 @@ describe('PublishService, Serialization Storage & CreatorPortal Allowlist', () =
     expect(quality[0].aiScore).toBeUndefined();
     await storage.saveChapters([{ ...ch1, aiScore: 80 }]);
     expect((await publishService.checkChaptersQuality([ch1.id]))[0]).toMatchObject({ passed: false, aiScore: 80 });
+    // 不合规章节标题（含问号/口水反问或超长逗号对仗）发布前质检直接拦截
+    const badQuestionCh = buildLongChapter('ch-bad-q', 2, '第2章：半夜凿船带钱了吗？');
+    const badLongCh = buildLongChapter('ch-bad-l', 3, '第3章：考核场暗设门槛，我偏在众目睽睽下刷新上限');
+    await storage.saveChapters([ch1, badQuestionCh, badLongCh]);
+    const badChecks = await publishService.checkChaptersQuality([badQuestionCh.id, badLongCh.id]);
+    expect(badChecks[0].passed).toBe(false);
+    expect(badChecks[0].issues.some((i) => i.includes('违规标点'))).toBe(true);
+    expect(badChecks[1].passed).toBe(false);
+    expect(badChecks[1].issues.some((i) => i.includes('字数不合规'))).toBe(true);
     await storage.saveChapters([ch1]);
 
     // 2. Webhook publish

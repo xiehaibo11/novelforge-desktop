@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { Suspense } from 'react';
+import { Suspense, useSyncExternalStore } from 'react';
 import { Loader2 } from 'lucide-react';
 import { ACCENT_PRESETS, THEME_PRESETS } from '@shared/constants';
 import { useDesktopApi } from '@renderer/hooks/useDesktopApi';
@@ -28,7 +28,7 @@ import { useWorkspaceMutations } from './app/useWorkspaceMutations';
 export type { NavTab, ToastLevel } from './app/appTypes';
 
 export function App(): ReactElement {
-  const { api, isElectron } = useDesktopApi();
+  const { api, hasDesktopApi } = useDesktopApi();
   const session = useAppSession();
   const {
     workspace,
@@ -36,7 +36,7 @@ export function App(): ReactElement {
     loadError,
     activeTab,
     setActiveTab,
-    writerBgStatus,
+    writerStatus,
     videoBgStatus,
     isEditingTitle,
     titleDraft,
@@ -47,6 +47,7 @@ export function App(): ReactElement {
     themeMenuOpen,
     setThemeMenuOpen,
   } = session;
+  const writing = useSyncExternalStore(writerStatus.subscribe, writerStatus.busy);
   const { toasts, dismissToast, notify } = useToasts(session.isMountedRef);
   const { loadWorkspaceData } = useWorkspaceLoader(api, session);
   const {
@@ -118,7 +119,7 @@ export function App(): ReactElement {
       : activeAccentPreset.hex;
 
   const hasLlmConfigured = isLlmReady(workspace.settings);
-  const navItems = buildNavItems(workspace, writerBgStatus, videoBgStatus, polish.running ? `精修中 · ${polish.done}/${polish.total} 章` : null);
+  const navItems = buildNavItems(workspace, writerStatus, writing, videoBgStatus, polish.running ? `精修中 · ${polish.done}/${polish.total} 章` : null);
   const actions: TabActions = {
     polish,
     handleProjectUpdated,
@@ -178,9 +179,9 @@ export function App(): ReactElement {
           projectMenuOpen={projectMenuOpen}
           setProjectMenuOpen={setProjectMenuOpen}
           setPublishInitialSubTab={setPublishInitialSubTab}
-          writerBgStatus={writerBgStatus}
+          writerStatus={writerStatus}
           videoBgStatus={videoBgStatus}
-          isElectron={isElectron}
+          hasDesktopApi={hasDesktopApi}
           hasLlmConfigured={hasLlmConfigured}
           exportingProject={exportingProject}
           handleExportWholeProject={handleExportWholeProject}

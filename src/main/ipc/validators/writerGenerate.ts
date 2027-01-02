@@ -2,7 +2,7 @@
 
 import type { ChapterGenerateRequest, ChapterSceneBeat, CharacterCard, ForeshadowItem, WriterFusionDna } from '../../../shared/types';
 import { CONTINUATION_DIRECTIONS } from '../allowlists';
-import { isFiniteNumber, isOneOf, isRecord, isStringArray, pickWriterSkillIds } from '../guards';
+import { isFiniteNumber, isOneOf, isRecord, isStringArray, pickWriterSkillIds, pickWritingWeights } from '../guards';
 import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseSceneBeatItem, parseStoryLedger } from './writer';
 
 export function parseChapterGenerateRequest(raw: unknown): ChapterGenerateRequest | null {
@@ -41,6 +41,7 @@ export function parseChapterGenerateRequest(raw: unknown): ChapterGenerateReques
       goldenFinger: raw.project.goldenFinger,
       styles: [...raw.project.styles],
       ...pickWriterSkillIds(raw.project),
+      ...pickWritingWeights(raw.project),
     },
     characters,
     openForeshadows,

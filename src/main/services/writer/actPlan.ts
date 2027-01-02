@@ -1,6 +1,4 @@
 import type { ChapterGenerateRequest, ChapterSceneBeat } from '../../../shared/types';
-import { CLICHE_AI_NAMING_PROMPT_RULE } from './characterFilter';
-import { sanitizeProseConcept } from './fusionDna';
 import { extractTitleLocationAndKeywords } from './titleAnchors';
 
 export interface ActSpec {
@@ -13,37 +11,28 @@ export function buildActPlan(
   targetWords: number,
   sceneBeats?: readonly ChapterSceneBeat[],
 ): ActSpec[] {
-  const { chapter, project } = req;
-  const hook = chapter.outlineHook.trim() || '立刻用高冲突现场或异常变故抓牢读者注意力';
-  const conflict = chapter.outlineConflict.trim() || '对手层层加码施压，主角看似陷入绝境';
-  const payoff = chapter.outlinePayoff.trim() || '主角动用底牌与金手指逆风反杀，赢下关键筹码';
-  const memeLine = chapter.memeLine.trim();
-  const goldenFingerHint = project.goldenFinger.trim().slice(0, 120) || '主角核心金手指/底牌';
-  const anchors = extractTitleLocationAndKeywords(chapter.title, hook);
+  const { chapter } = req;
+  const anchors = extractTitleLocationAndKeywords(chapter.title, chapter.outlineHook);
   const titleLockLine = anchors.primaryLocation
     ? `【标题场景死约束】本章标题明确指定地点「${anchors.primaryLocation}」${
         anchors.keywords.length > 1 ? `与核心要素「${anchors.keywords.slice(0, 4).join('、')}」` : ''
       }，严禁擅自改换到演武场/酒楼等无关通用场景！`
     : '';
   const isOpeningChapter = chapter.chapterNo === 1;
-  const cleanPremiseHint = sanitizeProseConcept(project.premise).slice(0, 220);
   const openingPremiseLine = isOpeningChapter
-    ? [
-        '【第 1 章开篇前提硬要求（先讲事，背景跟着事走）】',
-        '开头三句之内主角就得碰上眼前的麻烦。下面三样前提不许单独写成一段介绍，拆成一句一句放进人物的对话和动作里，分散在本幕各处带出，只交代本章用得上的：',
-        `1) 主角身份与处境前提：交待主角原本来历/身份（如穿越、重生、落魄杂役、底层新人等）、如何落到眼下处境，以及眼前迫在眉睫的生存或利益倒计时；`,
-        `2) 世界运转与阶层前提：结合核心设定（${cleanPremiseHint || '本书世界观与残酷规则'}），点明这个世界/宗门/行业/副本的基本规矩与弱肉强食现状，让读者一眼看懂为何常人无解；`,
-        `3) 冲突因果前提：交代清楚对手为何盯上主角、背后靠山或规则偏袒是什么，再引出对手上门刁难，让后续破局与反击有根有据。`,
-      ].join('\n')
+    ? '【第 1 章开篇前提硬要求】三句内让人做事。可直切危机，若用暖场制造情绪温差，约 200–350 字，最迟 450–550 字内发生变故。让读者知道主角要保什么、谁在拦他。'
+    : '';
+  const openingClosingLine = isOpeningChapter
+    ? '【第 1 章收尾硬底线】让主角亲手兑现一次金手指/底牌小爽点。用它造成的新麻烦作动态感官/事件悬念钩，别空喊决心。'
     : '';
   const dynamicCastDirective =
-    `【群像与命名要求】别让整章只有 2 个人对话：让在场的第三个人有立场、有动作（偏袒的书吏/执事、旁观同窗、各怀算盘的利益相关方）。已有角色卡的姓名照用，优先用角色卡和前文已经出场的人；确实要新人物时，一章最多新添 1 个有名字的，其余用身份称呼就够（掌柜、差役、书吏），不为凑群像硬起名字。${CLICHE_AI_NAMING_PROMPT_RULE}`;
+    '遵照角色圣经，不改名、不编冲突年龄。优先用已出场人物，一章最多新添 1 个有名字的，其他人按身份称呼。';
 
-  const formatBeatDirective = (actIndex: number): string => {
+  const formatBeatDirective = (actIndex: number, lastInCall = true): string => {
     const beat = sceneBeats?.[actIndex];
     if (!beat) return '';
     return [
-      `【本幕锁定分场剧本】`,
+      `【第 ${actIndex + 1} 幕锁定分场剧本】`,
       `- 精确场景地点：${beat.location}`,
       `- 本幕出场人物：${beat.charactersPresent.join('、') || '主角与对手'}（严禁给已命名人物改名或凭空换角）`,
       beat.startState ? `- 本幕起点：${beat.startState}` : '',
@@ -51,7 +40,7 @@ export function buildActPlan(
       beat.sensoryAnchors.length > 0
         ? `- 可用的器物锚点（最多挑 1–2 项，只写接下来派得上用场的，一笔带过）：${beat.sensoryAnchors.join('；')}`
         : '',
-      beat.endState ? `- 本幕终点红线（写到此状态立即收笔，严禁越界写下一幕）：${beat.endState}` : '',
+      beat.endState ? `- 本幕终点（${lastInCall ? '到此收笔' : '接着写下一幕'}）：${beat.endState}` : '',
     ]
       .filter((s) => s.length > 0)
       .join('\n');
@@ -65,9 +54,10 @@ export function buildActPlan(
         instruction: [
           titleLockLine,
           openingPremiseLine,
+          openingClosingLine,
           dynamicCastDirective,
-          `完整写出本章全部起承转合：开篇切入「${hook}」，展开「${conflict}」，最终兑现「${payoff}」${memeLine ? `，自然融入台词：${memeLine}` : ''}，结尾留下下一章悬念钩子。`,
-          formatBeatDirective(0),
+          `依照上方细纲写完整章，聚焦一个目标，写出阻力、人物选择和具体后果。台词只在合乎当场身份时使用，收束后留一个待解问题。`,
+          ...(sceneBeats?.map((_, i) => formatBeatDirective(i, i === sceneBeats.length - 1)) ?? []),
         ]
           .filter((s) => s.length > 0)
           .join('\n'),
@@ -81,23 +71,23 @@ export function buildActPlan(
         title: isOpeningChapter
           ? '第 1 幕 · 开篇前提立意与入场压迫'
           : '第 1 幕 · 开篇钩子与入场压迫',
-        ratio: 1,
+        ratio: 0.34,
         instruction: [
           titleLockLine,
           openingPremiseLine,
           dynamicCastDirective,
-          `聚焦开局入场与局势压迫：直接从人物的一个动作或一句话切入「${hook}」，引出对峙双方的站位、具名旁观者反应与初步语言试探。注意：只写到矛盾正式激化前，严禁提前破局或写完本章！`,
+          `从细纲开场动作切入，明确谁在拦、想拿到什么，停在局面将变时，不提前解题。`,
           formatBeatDirective(0),
         ]
           .filter((s) => s.length > 0)
           .join('\n'),
       },
       {
-        title: '第 2 幕 · 冲突升级与底牌反杀',
+        title: '第 2 幕 · 冲突与关键抉择',
         ratio: 0.38,
         instruction: [
-          `紧接上文无缝续写：重点展开「${conflict}」，写出多轮紧凑对话交锋与危急局势，随后主角顺势动用「${goldenFingerHint}」，一步步演实「${payoff}」${memeLine ? `，并找准时机自然说出这句台词：${memeLine}` : ''}。用具体失态动作和改口写出对手从嚣张到措手不及的反差。`,
-          formatBeatDirective(1),
+          `沿上幕的压力展开冲突，先让对手做出合理应对，再由主角利用已经出现的条件作出取舍，兑现本章转折。`,
+          formatBeatDirective(1, false),
           formatBeatDirective(2),
         ]
           .filter((s) => s.length > 0)
@@ -107,7 +97,8 @@ export function buildActPlan(
         title: '第 3 幕 · 战果兑现与章末断章钩',
         ratio: 0.28,
         instruction: [
-          `紧接上文无缝续写：写清破局后在场具体人物的反应与改口、主角拿到手的实质好处，自然呼应一项未回收伏笔（如有），并在最后 150–220 字用一件具体变故或半句没说完的话引出下一章悬念，不做旁白总结！`,
+          openingClosingLine,
+          `从刚才的转折接着写，交代实际得失和关系变化。让一件未了的事引出下一章，不预告解法。`,
           formatBeatDirective(3),
         ]
           .filter((s) => s.length > 0)
@@ -131,27 +122,27 @@ export function buildActPlan(
         titleLockLine,
         openingPremiseLine,
         dynamicCastDirective,
-        `本幕负责“起”（约占全章 1/4）：从人物的一个动作或一句话直切现场，尽快落地开篇钩子「${hook}」，背景前提跟着对话和动作带出。写清具名旁观者的态度和主角留意的破绽，把局面压力立起来。严禁在本幕提前揭露底牌或解决冲突，幕尾不要写总结句！`,
+        `本幕负责“起”。从细纲开场动作或一句话切入，写清眼前阻力，让主角留意一处有用的异常。先不说明用途。`,
         formatBeatDirective(0),
       ]
         .filter((s) => s.length > 0)
         .join('\n'),
     },
     {
-      title: '第 2 幕 · 矛盾升级与多轮博弈',
+      title: '第 2 幕 · 矛盾升级与应对',
       ratio: 0.26,
       instruction: [
-        `本幕负责“承”（紧接第 1 幕结尾无缝续写，严禁重复前文）：全力展开核心冲突「${conflict}」。写出对手步步紧逼的具体手段、至少 4–6 轮带潜台词的短句对白、具名帮腔者/执事或旁观者的站队态度，以及主角暗中记下的破绽细节。注意：本幕停在对手摊牌施压、眼看要压死主角的那一下，不要提前翻盘，也不要写旁白总结！`,
+        `本幕负责“承”。接着上幕最后的动作写。对手用已掌握的线索改变局面，迫使主角调整选择。对白不凑轮次，不换人复述威胁，停在关键选择前。`,
         formatBeatDirective(1),
       ]
         .filter((s) => s.length > 0)
         .join('\n'),
     },
     {
-      title: '第 3 幕 · 底牌反杀与高燃爽点',
+      title: '第 3 幕 · 关键抉择与转折',
       ratio: 0.28,
       instruction: [
-        `本幕负责“转”（紧接第 2 幕紧要关头无缝展开，严禁重复前文）：主角正式亮出「${goldenFingerHint}」或核心破局手段，把破局的每一步操作和依据演实给读者看，兑现爽点「${payoff}」${memeLine ? `，并在最贴合的节拍上自然说出这句台词：${memeLine}` : ''}。重点通过对手打翻物件、语塞失态和具名见证者改口退步等具体动作呈现局势翻转，不写「全场震动」「倒吸凉气」一类泛泛反应！`,
+        `本幕负责“转”。实际演出主角的选择、使它奏效的前因和付出的代价。若有援手，写出他凭什么介入，又改变了哪一步。日常/呼吸期/查案/感情推进可落在发现、取舍或关系变化上。`,
         formatBeatDirective(2),
       ]
         .filter((s) => s.length > 0)
@@ -161,7 +152,8 @@ export function buildActPlan(
       title: '第 4 幕 · 战果兑现与章末断章钩',
       ratio: 0.22,
       instruction: [
-        `本幕负责“合”（紧接第 3 幕余波无缝收束，严禁重复前文）：写透主角拿到手的实际好处、资源或账目变化，以及对手灰头土脸离场后的忌惮，顺手埋下或呼应一条未回收伏笔；最后 180–220 字${cliffhangerSource}，用一件具体变故、露面的物件或半句没说完的话引出下一章悬念，绝不写旁白升华或装深沉短句收尾！`,
+        openingClosingLine,
+        `本幕负责“合”。只写转折带来的新后果，输赢按细纲，不强求对手认输或他人喝彩。${cliffhangerSource}留下一个具体疑问，不另切视角讲完后续部署。`,
         formatBeatDirective(3),
       ]
         .filter((s) => s.length > 0)

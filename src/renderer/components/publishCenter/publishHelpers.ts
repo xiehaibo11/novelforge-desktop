@@ -1,13 +1,18 @@
+import { chapterHold } from '@shared/chapterIntegrity';
+import { MAX_PUBLISH_BATCH } from '@shared/constants';
 import { cleanChapterForPublish } from '@shared/textFormat';
 import type { ChapterItem } from '@shared/types';
 
-export function countWords(text: string): number {
-  return text.replace(/\s+/g, '').length;
-}
+export { countWords } from '../../app/chapterMetrics';
 
 /** 待发的章：写了正文、还没发布。默认勾选和「全选」都只选这些 */
 export function pendingChapterIds(chapters: readonly ChapterItem[]): string[] {
-  return chapters.filter((c) => countWords(c.content) > 0 && c.publishStatus !== 'published').map((c) => c.id);
+  return chapters.filter((c) => /\S/.test(c.content) && c.publishStatus !== 'published' && !chapterHold(c)).map((c) => c.id);
+}
+
+/** 受单次批量发布上限保护的默认勾选列表 */
+export function cappedPendingChapterIds(chapters: readonly ChapterItem[]): string[] {
+  return pendingChapterIds(chapters).slice(0, MAX_PUBLISH_BATCH);
 }
 
 export function cleanTextForCopy(raw: string, autoClean: boolean, indent: boolean): string {

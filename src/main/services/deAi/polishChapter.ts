@@ -52,7 +52,10 @@ export async function polishChapter(
     if (prev.content !== chapter.content || prev.publishStatus === 'published') return {};
     saved = true;
     const aiScore = result.afterReport.overallScore;
-    const noted = { aiScore, ...(factDoubts ? { factDoubts } : {}) };
+    const noted = {
+      aiScore, ...(factDoubts ? { factDoubts } : {}),
+      ...(!checked && !prev.reviewReason ? { reviewReason: '精修时核对前文失败，发布前请确认改动。' } : {}),
+    };
     if (result.rewrittenText === original) return noted;
     return {
       ...noted,

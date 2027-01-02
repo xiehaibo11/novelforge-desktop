@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { ChapterItem } from '@shared/types';
 import { PublishService } from '../../src/main/services/publishService';
+import { MAX_PUBLISH_BATCH, parsePublishChapterRequest } from '../../src/main/ipc/validators/publish';
 import { StorageService } from '../../src/main/services/storageService';
 import type { SecretCipher } from '../../src/main/services/storageService';
 
@@ -142,5 +143,21 @@ describe('publishChapters 发布结果合并与质检', () => {
     expect(res.results[0].ok).toBe(false);
     expect(res.results[0].message).not.toContain('tok-secret-987');
     expect(res.results[0].message).toContain('[REDACTED]');
+  });
+
+  it('超过 50 章的全选批量发布（如 79 章）可通过参数校验，超上限则拦截', () => {
+    const ids79 = Array.from({ length: 79 }, (_, i) => `ch-${i + 1}`);
+    const parsed = parsePublishChapterRequest({
+      chapterIds: ids79,
+      connector: 'fanqie',
+      mode: 'publish',
+      bypassQualityGate: false,
+      usedAi: true,
+    });
+    expect(parsed?.chapterIds).toHaveLength(79);
+    const overLimit = Array.from({ length: MAX_PUBLISH_BATCH + 1 }, (_, i) => `ch-${i + 1}`);
+    expect(
+      parsePublishChapterRequest({ chapterIds: overLimit, connector: 'fanqie', mode: 'publish' }),
+    ).toBeNull();
   });
 });

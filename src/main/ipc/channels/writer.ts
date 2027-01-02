@@ -1,5 +1,6 @@
 // IPC 通道：写作生成、场景规划、审阅、修订与账本抽取。
 
+import { priorHold } from '../../../shared/chapterIntegrity';
 import { IPC_CHANNELS } from '../../../shared/ipc';
 import type { ChapterGenerateResponse, ChapterReviewReport, ChapterReviseResponse, ExtractLedgerResponse, NextChapterOutlineResponse, PlanSceneBeatsResponse, WorkspaceState, WriterProgressEvent } from '../../../shared/types';
 import { withChapterLock } from '../../services/writer/chapterLock';
@@ -21,17 +22,20 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
     }
     return toSafeResult(() => withChapterLock(req.chapter.id, '写作', async () => {
       const originProjectId = req.projectId ?? (await storage.getActiveProjectId());
+      const chapters = await storage.getActiveChapters(originProjectId);
+      const original = chapters.find((ch) => ch.id === req.chapter.id);
+      if (!original) throw new Error('当前书找不到待写章节，请刷新书库');
+      const blocked = priorHold(chapters, original.chapterNo);
+      if (blocked) throw new Error(blocked);
       const result = await writer.generateChapterText(req, (progress: WriterProgressEvent) => {
         emitUiEvent(IPC_CHANNELS.WRITER_PROGRESS, { ...progress, projectId: originProjectId });
-      }, await storage.getActiveChapters(originProjectId));
-      // 主进程兜底自动落盘：严格按发起任务时的 originProjectId 写入，避免中途切换项目导致串写
-      try {
-        await storage.updateChapter(originProjectId, req.chapter.id, (prevCh) =>
-          buildGeneratedChapterPatch(req, result, prevCh),
-        );
-      } catch {
-        // Best-effort main-process durability net
-      }
+      }, chapters);
+      // 章节可能在生成期间被修改或删除。拒绝冲掉新稿，也不能把保存失败报告为成功。
+      const saved = await storage.updateChapter(originProjectId, req.chapter.id, (prevCh) => {
+        if (prevCh.content !== original.content) throw new Error('生成期间正文已改变，本次没有覆盖新稿');
+        return buildGeneratedChapterPatch(req, result, prevCh);
+      });
+      if (!saved) throw new Error('生成期间章节已被移除，未写入书库');
       return result;
     }), 'WRITER_GENERATE_ERROR');
   });
@@ -104,7 +108,7 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
   registerChannel<WorkspaceState>(
     IPC_CHANNELS.WRITER_RESET_PROJECT_MEMORY,
     async (_event, rawProjectId) => {
-      if (rawProjectId !== undefined && typeof rawProjectId !== 'string') {
+      if (rawProjectId !== undefined && (typeof rawProjectId !== 'string' || !rawProjectId.trim())) {
         return validationError('项目 ID 格式无效');
       }
       const targetProjectId =
@@ -126,7 +130,12 @@ export function registerWriterChannels(deps: IpcHandlerDeps): void {
         return validationError('生成下一章细纲的请求参数无效');
       }
       return toSafeResult(
-        async () => writer.generateNextChapterOutline(req, await storage.getActiveChapters()),
+        async () => {
+          const chapters = await storage.getActiveChapters();
+          const blocked = priorHold(chapters, req.nextChapterNo);
+          if (blocked) throw new Error(blocked);
+          return writer.generateNextChapterOutline(req, chapters);
+        },
         'WRITER_NEXT_OUTLINE_ERROR',
       );
     },

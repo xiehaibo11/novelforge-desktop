@@ -55,6 +55,7 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
       ledgerSaveTimerRef.current = null;
     }
     setSavingLedger(false);
+    ctx.storyLedgerRef.current = storyLedger;
     setLedgerDraft(storyLedger);
     setCustomContinuePrompt('');
     setDirection('fusion-auto');
@@ -80,9 +81,11 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
 
   useEffect(() => {
     if (ledgerSaveTimerRef.current !== null) {
-      window.clearTimeout(ledgerSaveTimerRef.current);
-      ledgerSaveTimerRef.current = null;
-      setSavingLedger(false);
+      // 其它章节保存会清掉对应的旧事件。保留仍在防抖等待中的手改字段。
+      const pending = { ...ctx.storyLedgerRef.current, chapterEvents: storyLedger.chapterEvents };
+      ctx.storyLedgerRef.current = pending;
+      setLedgerDraft(pending);
+      return;
     }
     setLedgerDraft(storyLedger);
   }, [storyLedger]);
@@ -126,20 +129,21 @@ export function useWriterSyncEffects(ctx: WriterStudioShared): void {
     };
   }, [api]);
 
-  // 将写作状态实时同步到全局顶栏，切去「去AI味检测」等页面时可随时看到后台写作进度
+  // 开始记账就阻止切书，进度文本由标题栏和侧栏独立订阅。卸载时不得留下忙碌标记。
+  useEffect(() => () => onGeneratingStateChange?.(null), [onGeneratingStateChange]);
   useEffect(() => {
     if (!onGeneratingStateChange) return;
-    if (!generatingMode) {
+    if (!generatingMode && !writingChapterId) {
       onGeneratingStateChange(null);
       return;
     }
-    const writing = chapters.find((ch) => ch.id === writerProgress?.chapterId) ?? activeChapter;
+    const writing = chapters.find((ch) => ch.id === (writingChapterId ?? writerProgress?.chapterId)) ?? activeChapter;
     const chLabel = writing ? `第${writing.chapterNo}章` : '当前章';
     const stageText = writerProgress
       ? `幕 ${writerProgress.stageIndex}/${writerProgress.totalStages} · ${writerProgress.accumulatedChars.toLocaleString()}字`
       : '生成中…';
     onGeneratingStateChange({ active: true, label: `${chLabel}（${stageText}）` });
-  }, [activeChapter, chapters, generatingMode, onGeneratingStateChange, writerProgress]);
+  }, [activeChapter, chapters, generatingMode, writingChapterId, onGeneratingStateChange, writerProgress]);
 
   useEffect(() => {
     if (!activeChapter) {

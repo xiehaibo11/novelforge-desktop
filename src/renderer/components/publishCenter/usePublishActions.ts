@@ -172,13 +172,15 @@ export function usePublishActions(options: PublishCenterViewProps, form: Publish
       if (res.ok) {
         const { results, succeeded, failed } = res.data;
         onChaptersSaved([...res.data.updatedChapters], originProjectId);
-        if (projectIdRef.current === originProjectId) setLastPublishResults([...results]);
-        // 番茄上本来就有、这次只补记成「已发布」的章也要取消勾选
-        const sent = new Set([
-          ...results.filter((r) => r.ok).map((r) => r.chapterId),
-          ...res.data.updatedChapters.filter((c) => c.publishStatus === 'published').map((c) => c.id),
-        ]);
-        setSelectedIds((prev) => prev.filter((id) => !sent.has(id)));
+        if (projectIdRef.current === originProjectId) {
+          setLastPublishResults([...results]);
+          // 番茄上本来就有、这次只补记成「已发布」的章也要取消勾选
+          const sent = new Set([
+            ...results.filter((r) => r.ok).map((r) => r.chapterId),
+            ...res.data.updatedChapters.filter((c) => c.publishStatus === 'published').map((c) => c.id),
+          ]);
+          setSelectedIds((prev) => prev.filter((id) => !sent.has(id)));
+        }
         const problem = results.find((r) => !r.ok);
         const verb = req.mode === 'draft' ? '存进草稿箱' : '发出';
         if (!problem) {

@@ -44,7 +44,7 @@ export function FusionConfigPanel({
   const { setCustomCheckInput, setCustomCheckReport } = titleChecks;
   const { fusionError, setFusionError, handleGenerateFusion } = generation;
   return (
-    <div className="bg-surface border border-border rounded-2xl p-5 space-y-4">
+    <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/80">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-cyber/15 border border-cyber/30 flex items-center justify-center">

@@ -56,7 +56,7 @@ export function buildLocalChapterReview(
       severity: 'high',
       excerpt: `标题要求场景：「${anchors.primaryLocation}」`,
       problem: `章节标题明确提到场景「${anchors.primaryLocation}」，但正文中未出现该地点，疑似开篇跑偏到通用套路场景。`,
-      fixSuggestion: `把第 1 幕开篇场景改回「${anchors.primaryLocation}」，补写该处独有的器物、气味和光线细节。`,
+      fixSuggestion: `把第 1 幕开篇场景改回「${anchors.primaryLocation}」，用与冲突直接相关的具体器物和人物动作交代现场。`,
     });
   }
   const missingKeywords = anchors.keywords
@@ -174,7 +174,7 @@ export function buildLocalChapterReview(
       ? `发现 ${highCount} 项高优先级硬伤（建议先按意见精修再进入下一章，避免设定与标题跑偏蔓延）。`
       : issues.length > 0
         ? `整体主线基本贴合，有 ${issues.length} 处细节与节奏可进一步打磨。`
-        : '标题贴合、人物一致且五感细节扎实，可直接同步记忆账本并推进下一章！';
+        : '标题贴合、人物一致且无明显概括偷懒，可直接同步记忆账本并推进下一章！';
 
   return {
     overallScore,

@@ -2,17 +2,20 @@ import type { PlanSceneBeatsRequest, PlanSceneBeatsResponse } from '../../../sha
 import { parseChapterSkillPicks } from '../../../shared/writerSkills';
 import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
 import { buildStyleDemandBlock } from '../writerMemes';
-import { CLICHE_AI_NAMING_PROMPT_RULE } from './characterFilter';
-import { formatCharacterSummary, formatOpenForeshadows } from './characters';
+import { priorContext } from './chapterEvidence';
+import { formatOpenForeshadows } from './characters';
 import { buildContinuityRules, formatAvoidRepeatBlock } from './continuityRules';
 import type { WriterDeps } from './deps';
 import { preferFastCliJsonConfig } from './deps';
 import { describeFocus, formatEarlierChapters, recentText } from './recall';
 import { normalizeSceneBeats } from './sceneBeats';
 import { buildWriterSkillBlock, listChapterSkillCandidates } from './skillBlock';
-import { formatStoryLedgerContext } from './storyLedger';
 import { isRecord } from './textUtils';
 import { extractTitleLocationAndKeywords } from './titleAnchors';
+import { verifyAndPatchSceneBeats } from './outlineFactCheck';
+import { buildMasterCraftBlock } from './masterCraftPack';
+import { buildGenreCraftBlock } from './genreCraftPack';
+import { buildWritingWeightDirective } from './writingWeightPrompt';
 
 /** 分场剧本规划：大模型拆 4 幕分场；没接上或没拆成就报错，由调用方决定是否直接按细纲写 */
 export async function planChapterSceneBeats(
@@ -23,8 +26,10 @@ export async function planChapterSceneBeats(
   requireLlm(llmConfig);
 
   const anchors = extractTitleLocationAndKeywords(req.chapter.title, req.chapter.outlineHook);
-  const ledgerBlock = formatStoryLedgerContext(req.storyLedger);
   const focus = describeFocus(req.chapter, undefined, req.previousChapterSummary);
+  const { cast, ledgerBlock } = priorContext(
+    req.chapter.chapterNo, req.characters, req.storyLedger, `${focus}\n${recentText(deps.bookChapters, req.chapter.chapterNo)}`,
+  );
   const skillCandidates = listChapterSkillCandidates(req.project, req.chapter.chapterNo);
 
   try {
@@ -51,9 +56,12 @@ export async function planChapterSceneBeats(
             `核心金手指：${req.project.goldenFinger}`,
             req.project.styles.length > 0 ? `风格标签：${req.project.styles.join('、')}` : '',
             buildStyleDemandBlock(req.project.styles),
-            `四拍细纲：\n- 开篇钩子：${req.chapter.outlineHook || '迅速切入冲突'}\n- 核心冲突：${req.chapter.outlineConflict || '对手施压与博弈'}\n- 章节爽点：${req.chapter.outlinePayoff || '亮底牌反杀'}\n- 预埋金句：${req.chapter.memeLine || '无'}`,
-            `角色圣经：\n${formatCharacterSummary(req.characters, `${focus}\n${recentText(deps.bookChapters, req.chapter.chapterNo)}`)}`,
-            `未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows, focus)}`,
+            buildGenreCraftBlock(req.project.styles, req.project.goldenFinger),
+            buildMasterCraftBlock('outline', req.chapter.chapterNo, req.project.styles),
+            buildWritingWeightDirective('beat', req.chapter.chapterNo, req.project.writingWeights),
+            `四拍细纲：\n- 开篇钩子：${req.chapter.outlineHook || '迅速切入冲突'}\n- 核心冲突：${req.chapter.outlineConflict || '对手施压与博弈'}\n- 章节爽点：${req.chapter.outlinePayoff || '写清改变后续选择的结果'}\n- 预埋金句：${req.chapter.memeLine || '无'}`,
+            `角色圣经：\n${cast}`,
+            `未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows.filter((f) => f.plantedChapter <= req.chapter.chapterNo), focus)}`,
             ledgerBlock,
             formatEarlierChapters(deps.bookChapters, req.chapter.chapterNo, focus),
             buildWriterSkillBlock(req.project, 'outline', req.chapter.chapterNo),
@@ -63,15 +71,15 @@ export async function planChapterSceneBeats(
             req.nextChapterOutline?.trim() ? `下一章已定细纲（只用来对准第 4 幕的悬念）：\n${req.nextChapterOutline.trim()}` : '',
             formatAvoidRepeatBlock(req.avoidRepeatNote),
             buildContinuityRules(req.chapter.chapterNo),
-            '先填 check（80 字内）：上一章停在哪、本章怎么接、标题的看点落在第几幕、哪处细纲要给已发生的事让路；再按核对结果写分场。',
+            '先填 check（80 字内）：上一章停在哪、本章怎么接、标题的看点何时发生、谁到哪一幕才获得关键消息；再按核对结果写分场。',
             `请规划正好 4 幕（actNo 1~4）的高细节分场节拍卡，每幕字段：\n` +
               `- actNo: 1 | 2 | 3 | 4\n` +
               `- location: 精确地点（写清方位/建筑/场景）\n` +
-              `- charactersPresent: 本幕真实出场人物数组（优先用角色圣经里的真名；确需出场且后文会复用的重要新配角一章最多新添 1 个真名，其余普通龙套直接写身份称呼如“掌柜/差役/书吏”，不为凑人数硬起新名字；${CLICHE_AI_NAMING_PROMPT_RULE}）\n` +
-              `- startState: 本幕起点局面\n` +
-              `- endState: 本幕终点红线（必须严格防剧透，第1/2幕绝不能提前破局！）\n` +
+              `- charactersPresent: 本幕真实出场人物数组（优先用角色圣经里的真名；确需出场且后文会复用的重要新配角一章最多新添 1 个真名，其余普通龙套直接写身份称呼如“掌柜/差役/书吏”，不为凑人数硬起新名字）\n` +
+              `- startState: 承接上一幕的时地、在场者能做的动作和已知线索\n` +
+              `- endState: 本幕发生的改变和仍未揭开的信息，交给下一幕承接\n` +
               `- sensoryAnchors: 1~2个后面剧情用得上的器物或痕迹（如一张契书、一道刀口），不要气味、光线这类纯氛围描写\n` +
-              `- goal: 本幕核心动作博弈、信息/关系推进及对手真实利益反应（严禁反派无理由降智或旁人纯喊震惊）`,
+              `- goal: 谁因何决定行动、遇到什么应对，下一幕从行动后果起笔`,
             skillCandidates.length
               ? `分场定好后，从下面的写作技能里挑 4～8 个写这一章正文最用得上的，把编号按重要程度填进 skills。看这一章实际要写什么（打斗、谈判、推理、过渡、收伏笔、感情……）来挑，别挑放在哪章都行的：\n${skillCandidates
                   .map((m, i) => `${i + 1} ${m.title}：${m.summary}`)
@@ -91,8 +99,23 @@ export async function planChapterSceneBeats(
     // AI 没给满 4 幕时不凑数；单幕缺了器物等次要栏目直接留空，不拿带氛围描写的本地模板补
     const given = isRecord(parsed) ? parsed.sceneBeats ?? parsed.beats : parsed;
     if (!Array.isArray(given) || given.length < 4) throw new Error('AI 没有给满 4 幕分场');
-    const sceneBeats = normalizeSceneBeats(parsed, []);
-    if (sceneBeats.length < 4) throw new Error('AI 没有给满 4 幕分场');
+    const rawBeats = normalizeSceneBeats(parsed, []);
+    if (rawBeats.length < 4) throw new Error('AI 没有给满 4 幕分场');
+    const beatAuditHint = [
+      req.chapter.title,
+      req.chapter.outlineHook,
+      req.chapter.outlineConflict,
+      req.chapter.outlinePayoff,
+    ]
+      .filter((s) => s.trim().length > 0)
+      .join('\n');
+    const sceneBeats = await verifyAndPatchSceneBeats(llmConfig, rawBeats, req.chapter, deps, {
+      chapterNo: req.chapter.chapterNo,
+      characters: req.characters,
+      openForeshadows: req.openForeshadows,
+      storyLedger: req.storyLedger,
+      focusHint: beatAuditHint,
+    });
     return {
       sceneBeats,
       ...(skillIds ? { skillIds } : {}),

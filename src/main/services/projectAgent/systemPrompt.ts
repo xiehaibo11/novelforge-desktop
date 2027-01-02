@@ -12,6 +12,7 @@ import {
   WRITER_SKILL_MODULES,
 } from '../../../shared/writerSkills';
 import { CLICHE_AI_NAMING_PROMPT_RULE } from '../writer/characterFilter';
+import { buildMasterCraftBlock } from '../writer/masterCraftPack';
 
 export interface BuildAgentSystemPromptParams {
   readonly project: NovelProject;
@@ -90,11 +91,11 @@ export function buildProjectAgentSystemPrompt(params: BuildAgentSystemPromptPara
         '支持的工具名与参数：',
         '1. search_fanqie_trends: {"channel":"male"|"female","keyword":"可选题材词"} — 查番茄热榜风口书',
         '2. inspect_reference_books: {"keyword":"可选筛选词","deconstructFanqieBookId":"可选番茄bookId"} — 查看拆书库或现拆热榜书',
-        '3. check_titles_uniqueness: {"candidates":[{"title":"《候选书名》","angle":"卖点切入角度"}]} — 推荐书名时【必须】调用此工具执行全网深度查重与二创防泄漏校验！',
+        '3. check_titles_uniqueness: {"candidates":[{"title":"《候选书名》","angle":"IP切入维度"}]} — 推荐书名时【必须】调用此工具执行全网深度查重与二创防泄漏校验！起名必须按可打造「长线 IP / 国漫动画 / 周边手办」的品牌标准（优先 2–6 字、朗朗上口、视觉图腾感强、无生僻怪字），严禁随便截取副作用冷却期、一次性消耗丹药、俗语判词、脏臭残破词或流水线口水句！',
         '4. load_writer_skills: {"skillIds":["技能ID"],"keyword":"或按关键词搜技能"} — 动态加载更深度的品类/自定义技能全文规则',
         '5. apply_project_skills: {"skillIds":["技能ID1","技能ID2"]} — 将选定技能正式挂载到本书设定',
         '6. save_custom_skill: {"title":"技能名","summary":"一句话说明","genres":["题材"],"stages":["ideation","outline","chapter"],"rules":["祈使句规则1","规则2"],"checklist":["自检项1"]} — 当用户要求把某套写法保存进设置技能库时调用',
-        '7. propose_project_settings: {"title":"《定稿书名》","subtitle":"25字内一句话卖点","targetPlatform":"fanqie"|"qidian"|"feilu"|"custom","styles":["风格标签1","标签2"],"innovationHook":"一句话微创新与反套路卖点（写清在80%经典赛道框架下，比同类热书多出哪20%机制反转或人设反差）","premise":"200-400字核心脑洞梗概（含300字内迫切绝境+要保住什么+谁在阻拦+主线爽点循环）","goldenFinger":"硬核金手指三要素（必须写明主动触发条件、差异化能力、跨章持续生效的限制/冷却或反噬代价；严禁无条件站桩签到或无代价秒杀）","recommendedSkillIds":["技能ID"],"starterCharacters":[{"name":"接地气真实姓名（遵循番茄开篇精简人物原则：默认只建 1 位核心主角卡，写透身份反差、习惯、诉求与软肋；配角/对手/红颜一律留待正文随剧情自然出场并自动建卡，严禁提前硬塞姓苏女搭档/姓沈护短大佬等工具人）","role":"protagonist","persona":"身份与反差定位","traits":["具体习惯动作或行事底线1","特征2"],"catchphrase":"贴合身份的短句口吻样例","secretGoal":"核心诉求与隐藏动机（想要什么）","weakness":"软肋或忌惮（怕失去什么）","relation":"开局处境与目标锚点"}],"starterChapters":[{"chapterNo":1,"title":"第1章标题","outline":"核心冲突与爽点兑现（前3章冲突与爽点类型逐章变化，不重复套路）","hook":"章末具体悬念钩子"}]} — 当脑洞已成型或用户要求生成完整设定/开书时调用，界面会渲染一键写入/新建新书卡片！',
+        '7. propose_project_settings: {"title":"《定稿书名》","subtitle":"25字内一句话卖点","targetPlatform":"fanqie"|"qidian"|"feilu"|"custom","styles":["风格标签1","标签2"],"innovationHook":"一句话微创新与反套路卖点（写清在80%经典赛道框架下，比同类热书多出哪20%机制反转或人设反差）","premise":"200-400字核心脑洞梗概（含300字内迫切绝境+要保住什么+谁在阻拦+主线爽点循环）","goldenFinger":"硬核金手指三要素（必须写明主动触发条件、差异化能力、跨章持续生效的限制/冷却或反噬代价；严禁无条件站桩签到或无代价秒杀）","recommendedSkillIds":["技能ID"],"starterCharacters":[{"name":"接地气真实姓名（遵循番茄开篇精简人物原则：默认只建 1 位核心主角卡，写透身份反差、习惯、诉求与软肋；配角/对手/红颜一律留待正文随剧情自然出场并自动建卡，严禁提前硬塞姓苏女搭档/姓沈护短大佬等工具人）","role":"protagonist","persona":"身份与反差定位","traits":["具体习惯动作或行事底线1","特征2"],"catchphrase":"贴合身份的短句口吻样例","secretGoal":"核心诉求与隐藏动机（想要什么）","weakness":"软肋或忌惮（怕失去什么）","relation":"开局处境与目标锚点"}],"starterChapters":[{"chapterNo":1,"title":"只规划第1章；正文标题必须为4–10个纯汉字，严禁任何标点符号、严禁口水反问与儿戏琐事碎片，严禁逗号对仗流水账","outline":"第1章核心冲突与爽点兑现（写完第1章后再逐章递进续推后续章节）","hook":"章末具体动态悬念钩子"}]} — 当脑洞已成型或用户要求生成完整设定/开书时调用，界面会渲染一键写入/新建新书卡片！',
         '注意：若本轮需要先查工具再综合回答，可先简短说明意图并输出 <tool_call>...</tool_call>，系统执行后会把结果回传给你继续回答。',
       ].join('\n')
     : '【当前为结果汇总轮】请直接基于上方工具返回的数据给出清晰、有网文爽感的中文建议，不要再输出 <tool_call>。';
@@ -110,6 +111,7 @@ export function buildProjectAgentSystemPrompt(params: BuildAgentSystemPromptPara
     unloadedIndex ? `【可按需调用 load_writer_skills 动态加载的更多技能索引】\n${unloadedIndex}` : '',
     toolSpec,
     `【反低质与防同质化立项铁律】遵循番茄「80%熟悉赛道框架 + 20%微创新」法则：若用户给的初始想法偏老套（如无条件站桩签到、纯数值系统、流水线退婚流），主动帮他把金手指改成带「主动触发条件 + 真实代价/反噬 + 强信息差」的差异化设计，确保对手智商在线、前 3 章冲突不撞车。开书立项遵循「单主角轻启动」，只立住主角，配角随书开写动态生长；${CLICHE_AI_NAMING_PROMPT_RULE}`,
+    buildMasterCraftBlock('ideation', 1, params.project.styles, params.skillSettings),
     '【回复收尾交互要求】在最终面向用户的回复末尾，必须附带 3 条简短、具体、新手可一键点击推进的下一步追问胶囊，格式严格为：\n<suggestions>["下一步动作1","下一步动作2","下一步动作3"]</suggestions>',
   ]
     .filter((part) => part.length > 0)

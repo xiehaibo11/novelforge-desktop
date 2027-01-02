@@ -66,7 +66,8 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
       idx === 0
         ? Math.round(targetWords * plan.ratio)
         : Math.round(remainingBudget * (plan.ratio / remainingRatioSum));
-    const actTarget = clamp(rawActTarget, 450, Math.max(1250, Math.round(targetWords * 0.34)));
+    // 单段整章与短续写使用作者的实际目标，多幕限额只用于分配各幕篇幅。
+    const actTarget = plans.length === 1 ? targetWords : clamp(rawActTarget, 450, Math.max(1250, Math.round(targetWords * 0.34)));
     const actMax = Math.round(actTarget * 1.12);
 
     onProgress?.({
@@ -80,7 +81,8 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
       partialText: existingPartial,
     });
 
-    const priorDigest = buildPriorActsDigest(segments, activeSceneBeats);
+    // 正文还在上下文里就不再重复摘录各幕首尾，避免模型把同一段再写一遍。
+    const priorDigest = existingPartial.length > CHAPTER_SO_FAR ? buildPriorActsDigest(segments, activeSceneBeats) : '';
 
     const userPromptLines = [
       ...sharedContextLines,
@@ -213,9 +215,9 @@ export async function runActRelay(args: ActRelayArgs): Promise<ChapterGenerateRe
             role: 'user',
             content: [
               ...sharedContextLines,
-              buildPriorActsDigest(segments, activeSceneBeats),
+              combinedText.length > CHAPTER_SO_FAR ? buildPriorActsDigest(segments, activeSceneBeats) : '',
               `当前正文已写 ${currentTotal} 字，距离单章 ${targetWords} 字目标尚差约 ${targetWords - currentTotal} 字。`,
-              `请紧接下方正文的末尾无缝延展约 ${shortage} 字：通过补充在场众人的后续反应、物品/筹码交割细节、隐藏人物露面或新的变故，用一件具体事件或半句未说完的话收尾，不做旁白总结。严禁重复前文，直接输出纯正文。`,
+              `请紧接下方正文的末尾无缝延展约 ${shortage} 字：仅补尚未落地的选择、代价或交割，延续本章悬念。别再召集旁人复盘，别追加第二次反转、揭开下一章答案或重复收尾。直接输出新增纯正文。`,
               PROSE_NATURALNESS_TAIL_ANCHOR,
               `本章已经写好的正文：\n${runningChapterTail}`,
             ]

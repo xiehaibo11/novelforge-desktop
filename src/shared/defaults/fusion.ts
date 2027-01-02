@@ -1,11 +1,12 @@
 // 融书默认值：默认权重与题材选项。
 import type { FusionGenreFocus, FusionWeights } from '../types';
 
+/** 开篇默认融书权重（轻设定墙、高外挂与高钩子抓留存；立项后默认随章节推进自动演进） */
 export const DEFAULT_FUSION_WEIGHTS: FusionWeights = {
-  worldBuilding: 70,
-  goldenFinger: 90,
+  worldBuilding: 45,
+  goldenFinger: 85,
   pacingAndCoolPoints: 85,
-  comedyAndMemes: 95,
+  comedyAndMemes: 80,
 };
 
 export const FUSION_GENRE_OPTIONS: ReadonlyArray<{

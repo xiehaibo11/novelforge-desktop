@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { countWords } from './writerStudioHelpers';
+import { chapterMetrics, countWords } from '../../app/chapterMetrics';
 import type { WriterStudioViewProps, WriterStudioBaseState, WriterStudioDerivedState } from './writerStudioTypes';
 
 export function useWriterStudioDerived(ctx: WriterStudioViewProps & WriterStudioBaseState): WriterStudioDerivedState {
@@ -25,14 +25,9 @@ export function useWriterStudioDerived(ctx: WriterStudioViewProps & WriterStudio
         draftContent !== activeChapter.content),
   );
 
-  // 其余章节的字数只在章节列表变化时重算；打字时只数当前章，不随全书变长而变慢
-  const otherChaptersWords = useMemo(
-    () => chapters.reduce((sum, ch) => (ch.id === activeChapter?.id ? sum : sum + countWords(ch.content)), 0),
-    [activeChapter?.id, chapters],
-  );
-
-  const currentChapterWords = countWords(draftContent);
-  const totalBookWords = otherChaptersWords + (activeChapter ? currentChapterWords : 0);
+  const saved = chapterMetrics(chapters);
+  const currentChapterWords = useMemo(() => countWords(draftContent), [draftContent]);
+  const totalBookWords = saved.total + (activeChapter ? currentChapterWords - (saved.words.get(activeChapter.id) ?? 0) : 0);
   const targetPct = Math.min(100, Math.round((currentChapterWords / targetChapterWords) * 100));
   const chapterGoalReached = currentChapterWords >= Math.round(targetChapterWords * 0.9);
   const chapterBloated =

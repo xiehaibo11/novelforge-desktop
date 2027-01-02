@@ -30,13 +30,14 @@ export function extractForeshadowsFromBlueprint(blueprint: FusionBlueprint): For
 }
 
 export function buildChaptersFromBlueprint(blueprint: FusionBlueprint, now: string): ChapterItem[] {
-  const beats = blueprint.goldenThreeChapters;
-  if (beats.length === 0) {
+  const firstBeat = blueprint.goldenThreeChapters[0];
+  if (!firstBeat) {
     return [
       {
         id: `ch-bp-${Date.now()}-1`,
         chapterNo: 1,
-        title: '第1章：危机开局与首轮破局',
+        title: '第1章：危局初现',
+        volumeName: '第一卷 · 初入破局',
         outlineHook: blueprint.logline.slice(0, 90),
         outlineConflict: '主角初入核心局势即遭遇高位施压与生死/利益危机。',
         outlinePayoff: `主角触发「${blueprint.goldenFinger.slice(0, 45)}」完成首次反杀立威。`,
@@ -49,21 +50,20 @@ export function buildChaptersFromBlueprint(blueprint: FusionBlueprint, now: stri
     ];
   }
 
-  return beats.map((beat, index) => {
-    const chNo = index + 1;
-    const formattedTitle = formatChapterTitle(chNo, beat.title);
-    return {
-      id: `ch-bp-${Date.now()}-${chNo}-${Math.random().toString(36).slice(2, 5)}`,
-      chapterNo: chNo,
-      title: formattedTitle,
-      ...(beat.volumeName ? { volumeName: beat.volumeName } : {}),
-      outlineHook: beat.hook.trim(),
-      outlineConflict: beat.conflict.trim(),
-      outlinePayoff: beat.payoff.trim(),
-      memeLine: beat.memeLine.trim(),
+  // 逐章递进：立项进写作工坊时只落第 1 章，后续章节写完再由 AI 结合正文与账本逐章续推，严禁一次性灌入多章空壳目录
+  return [
+    {
+      id: `ch-bp-${Date.now()}-1-${Math.random().toString(36).slice(2, 5)}`,
+      chapterNo: 1,
+      title: formatChapterTitle(1, firstBeat.title),
+      volumeName: firstBeat.volumeName?.trim() || '第一卷 · 初入破局',
+      outlineHook: firstBeat.hook.trim(),
+      outlineConflict: firstBeat.conflict.trim(),
+      outlinePayoff: firstBeat.payoff.trim(),
+      memeLine: firstBeat.memeLine.trim(),
       content: '',
       status: 'outline',
       updatedAt: now,
-    };
-  });
+    },
+  ];
 }

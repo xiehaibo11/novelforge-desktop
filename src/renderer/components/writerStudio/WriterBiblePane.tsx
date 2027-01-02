@@ -16,6 +16,8 @@ export type WriterBiblePaneProps = Pick<
   | 'onJumpToSkillSettings'
   | 'savingWriterSkills'
   | 'handleSaveWriterSkills'
+  | 'savingWritingWeights'
+  | 'handleSaveWritingWeights'
   | 'handleOpenExternalUrl'
   | 'characters'
   | 'foreshadows'
@@ -71,6 +73,8 @@ export function WriterBiblePane({
   onJumpToSkillSettings,
   savingWriterSkills,
   handleSaveWriterSkills,
+  savingWritingWeights,
+  handleSaveWritingWeights,
   handleOpenExternalUrl,
   characters,
   foreshadows,
@@ -160,6 +164,10 @@ export function WriterBiblePane({
         </TabsContent>
         <TabsContent value="ledger" className="flex-1 min-h-0 overflow-y-auto pr-0.5">
           <StoryLedgerSidebar
+            chapterNo={activeChapter?.chapterNo ?? 1}
+            writingWeights={project.writingWeights}
+            savingWritingWeights={savingWritingWeights}
+            onSaveWritingWeights={(next, msg) => void handleSaveWritingWeights(next, msg)}
             ledger={ledgerDraft}
             extracting={extractingLedger}
             saving={savingLedger}

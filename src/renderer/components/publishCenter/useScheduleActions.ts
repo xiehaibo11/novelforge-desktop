@@ -1,7 +1,9 @@
 import { useRef } from 'react';
+import { chapterHold } from '@shared/chapterIntegrity';
+import { MAX_PUBLISH_BATCH } from '@shared/constants';
 import type { PublishCenterViewProps, PublishFormState } from './types';
 import type { ChapterItem, ChapterQualityGateResult } from '@shared/types';
-import { formatDateInput, pendingChapterIds } from './publishHelpers';
+import { cappedPendingChapterIds, formatDateInput, pendingChapterIds } from './publishHelpers';
 
 export interface ScheduleActions {
   readonly handleToggleSelect: (id: string) => void;
@@ -30,20 +32,33 @@ export function useScheduleActions(options: PublishCenterViewProps, form: Publis
   } = form;
 
   function handleToggleSelect(id: string): void {
+    if (!selectedIds.includes(id) && selectedIds.length >= MAX_PUBLISH_BATCH) {
+      onNotify(`单次最多勾选 ${MAX_PUBLISH_BATCH} 章批量发布，请分批发布`, 'info');
+      return;
+    }
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   }
 
   function handleToggleSelectAll(): void {
-    const pending = pendingChapterIds(chapters);
-    setSelectedIds(pending.every((id) => selectedIds.includes(id)) ? [] : pending);
+    const allPending = pendingChapterIds(chapters);
+    const capped = cappedPendingChapterIds(chapters);
+    const allSelected = capped.length > 0 && capped.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds([]);
+      return;
+    }
+    setSelectedIds(capped);
+    if (allPending.length > MAX_PUBLISH_BATCH) {
+      onNotify(`当前待发共 ${allPending.length} 章，已按单次上限自动勾选前 ${MAX_PUBLISH_BATCH} 章`, 'info');
+    }
   }
 
   async function handleAutoSchedule(): Promise<void> {
-    const targets = chapters.filter((ch) => ch.publishStatus !== 'published');
+    const targets = chapters.filter((ch) => ch.publishStatus !== 'published' && !chapterHold(ch));
     if (targets.length === 0) {
-      onNotify('全部章节均已标记为已发布，无需重复排期', 'info');
+      onNotify('没有可以排期的章节，请检查发布状态和待核稿提示', 'info');
       return;
     }
     const baseDate = new Date(`${scheduleStartDate}T00:00:00`);

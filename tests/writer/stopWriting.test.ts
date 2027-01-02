@@ -63,6 +63,19 @@ describe('写作途中点停止', () => {
     }
   });
 
+  it('写完后在前文核对时停止，空白章保留正文并标为待核，重写旧章则保留原稿', async () => {
+    for (const content of ['', '旧版正文。']) {
+      const net = stubHangingFetch(1);
+      const writer = new WriterService(config);
+      const job = writer.generateChapterText(expandRequest(content, { targetWords: 1000 }), undefined, []);
+      await net.hung;
+      writer.stopWriting();
+      if (content) await expect(job).rejects.toThrow('保留原来的正文');
+      else await expect(job).resolves.toMatchObject({ text: ACT, factCheckFailed: true });
+      expect(net.calls()).toBe(2);
+    }
+  });
+
   it('记账时停止：不留下本地粗略摘要', async () => {
     const net = stubHangingFetch(0);
     const writer = new WriterService(config);

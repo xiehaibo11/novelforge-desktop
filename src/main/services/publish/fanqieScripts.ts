@@ -56,6 +56,7 @@ export function latestChapterNoScript(bookId: string): string {
 export function fillChapterScript(input: FanqieFillInput): string {
   return wrap(input, `
     const ready = await until(() => /\\/publish\\/\\d+/.test(location.pathname)
+      && document.querySelector('input.serial-input')
       && document.querySelector('input[placeholder="请输入标题"]') && document.querySelector('.ProseMirror')
       && document.body.innerText.includes(INPUT.bookName), 20000);
     if (!ready || !location.pathname.includes('/' + INPUT.bookId + '/')) return fail('番茄的写作页没有打开，或者打开的不是《' + INPUT.bookName + '》');
@@ -73,6 +74,7 @@ export function fillChapterScript(input: FanqieFillInput): string {
     };
     const numberInput = document.querySelector('input.serial-input');
     const titleInput = document.querySelector('input[placeholder="请输入标题"]');
+    if (!numberInput || !titleInput) return fail('番茄写作页缺少章号或标题输入框');
     setValue(numberInput, String(INPUT.chapterNo));
     setValue(titleInput, INPUT.title);
     editor.focus();
@@ -91,7 +93,7 @@ export function fillChapterScript(input: FanqieFillInput): string {
     for (let i = 0; i < 12; i += 1) {
       button(document, '存草稿')?.click();
       await wait(1500);
-      const res = await fetch('/api/author/chapter/draft_list/v1?aid=2503&app_name=muye_novel&book_id=' + INPUT.bookId + '&page_index=0&page_count=50&status=0&sort=', { credentials: 'include' }).catch(() => null);
+      const res = await fetch('/api/author/chapter/draft_list/v1?aid=2503&app_name=muye_novel&book_id=' + INPUT.bookId + '&page_index=0&page_count=100&status=0&sort=', { credentials: 'include' }).catch(() => null);
       const json = await res?.json().catch(() => null);
       const draft = (json?.data?.draft_list ?? json?.data?.item_list ?? []).find((d) => String(d.item_id) === draftId);
       const words = Number(/正文字数\\s*(\\d+)/.exec(document.body.innerText)?.[1]);

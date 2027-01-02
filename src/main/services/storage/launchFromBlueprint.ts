@@ -1,9 +1,11 @@
 import { withShortNames } from '../fusion/legacyTitles';
+import { normalizeFusionWeights } from '../../../shared/writingWeights';
 import type {
   ChapterItem,
   LaunchFromBlueprintRequest,
   StoryLedger,
   WorkspaceState,
+  WritingWeightConfig,
 } from '../../../shared/types';
 import type { StorageContext } from './types';
 import { assetsFileName, normalizeProject } from './normalizers';
@@ -70,6 +72,11 @@ export async function launchFromBlueprint(ctx: StorageContext, req: LaunchFromBl
   const blueprintLedger = buildLedgerFromBlueprint(blueprint, blueprintChapters, now);
   const allDeconstructed = await loadOrSeedDeconstructedBooks(ctx);
   const blueprintDna = buildProjectFusionDna(blueprint, allDeconstructed);
+  // 继承蓝图开篇权重，并默认开启「按章自动演进」：前 15 章沿用融书设定，16 章起自动提世界观、收紧外挂防后期崩盘
+  const inheritedWeights = normalizeFusionWeights(blueprint.weightsApplied);
+  const blueprintWritingWeights: WritingWeightConfig | undefined = inheritedWeights
+    ? { mode: 'auto-stage', weights: inheritedWeights }
+    : undefined;
   const linkedSourceIds =
     blueprint.sourceBookIds && blueprint.sourceBookIds.length > 0
       ? [...blueprint.sourceBookIds]
@@ -93,6 +100,7 @@ export async function launchFromBlueprint(ctx: StorageContext, req: LaunchFromBl
       sourceBlueprintId: blueprint.id,
       ...(linkedSourceIds && linkedSourceIds.length > 0 ? { sourceBookIds: linkedSourceIds } : {}),
       fusionDna: blueprintDna,
+      ...(blueprintWritingWeights ? { writingWeights: blueprintWritingWeights } : {}),
       targetChapterWords,
       updatedAt: now,
     });
@@ -201,6 +209,7 @@ export async function launchFromBlueprint(ctx: StorageContext, req: LaunchFromBl
     // 无新来源时清空，避免残留旧的 sourceBookIds（A9）
     sourceBookIds: linkedSourceIds,
     fusionDna: blueprintDna,
+    writingWeights: mergeMode === 'append' ? current.writingWeights : blueprintWritingWeights,
     targetChapterWords,
     updatedAt: now,
   });

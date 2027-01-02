@@ -6,6 +6,7 @@ import type {
   NovelProject,
   StoryLedger,
 } from '../../../shared/types';
+import { invalidateInheritedSummary, reconcileChapterEvents } from '../../../shared/chapterMemory';
 import type { StorageContext } from './types';
 import {
   assetsFileName,
@@ -43,8 +44,8 @@ export async function getActiveProjectAndChapters(ctx: StorageContext, projectId
   chapters: ChapterItem[];
 }> {
   const registry = await loadOrSeedProjectRegistry(ctx);
-  const target =
-    resolveProjectFromRegistry(registry, projectId) ?? registry.projects[0];
+  const target = resolveProjectFromRegistry(registry, projectId);
+  if (!target) throw new Error(MISSING_PROJECT_MESSAGE);
   const assets = await loadOrSeedProjectAssets(ctx, target);
   return { project: target, chapters: assets.chapters };
 }
@@ -72,11 +73,11 @@ export async function saveChapters(ctx: StorageContext, chapters: ChapterItem[],
   const prevById = new Map(assets.chapters.map((c) => [c.id, c]));
   const normalized = normalizeChapterList(chapters).map((c) => {
     const prev = prevById.get(c.id);
-    return keepPolishedMark(prev, dropStaleAiScore(prev, c));
+    return invalidateInheritedSummary(prev, keepPolishedMark(prev, dropStaleAiScore(prev, c)));
   });
   await writeEnvelope(ctx, 
     assetsFileName(target.id),
-    { ...assets, chapters: normalized },
+    { ...assets, chapters: normalized, storyLedger: reconcileChapterEvents(assets.storyLedger, assets.chapters, normalized) },
     true,
   );
   return normalized;
@@ -101,12 +102,13 @@ export async function updateChapter(
   }
   const prev = assets.chapters[idx];
   const change = patch(prev);
-  const merged = { ...prev, ...change };
+  const merged = invalidateInheritedSummary(prev, { ...prev, ...change });
   // 改动里自带分数的，分数就是按新正文打的，哪怕碰巧和旧分一样
   const updated = keepPolishedMark(prev, 'aiScore' in change ? merged : dropStaleAiScore(prev, merged));
   const next = assets.chapters.map((c, i) => (i === idx ? updated : c));
   const normalized = normalizeChapterList(next);
-  await writeEnvelope(ctx, assetsFileName(target.id), { ...assets, chapters: normalized }, true);
+  const storyLedger = reconcileChapterEvents(assets.storyLedger, assets.chapters, normalized);
+  await writeEnvelope(ctx, assetsFileName(target.id), { ...assets, chapters: normalized, storyLedger }, true);
   return normalized.find((c) => c.id === chapterId) ?? null;
 }
 

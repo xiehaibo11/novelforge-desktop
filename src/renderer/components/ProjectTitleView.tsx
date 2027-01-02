@@ -8,6 +8,7 @@ import type {
   FusionBlueprint,
   NovelProject,
   WorkspaceState,
+  WritingWeightConfig,
 } from '@shared/types';
 import { ProjectAiChatPane } from './projectTitle/ProjectAiChatPane';
 import { ProjectCardForm } from './projectTitle/ProjectCardForm';
@@ -24,6 +25,7 @@ export interface ProjectTitleViewProps {
   settings?: AppSettings;
   deconstructedBooks?: readonly DeconstructedBook[];
   hasWrittenChapters?: boolean;
+  currentChapterNo?: number;
   resetVersion?: number;
   /** 最新一次融书蓝图（有则提示去融书台挑书名） */
   latestBlueprint?: FusionBlueprint;
@@ -42,6 +44,7 @@ export function ProjectTitleView({
   settings = DEFAULT_SETTINGS,
   deconstructedBooks = [],
   hasWrittenChapters = false,
+  currentChapterNo = 1,
   resetVersion = 0,
   onProjectUpdated,
   onSettingsSaved,
@@ -62,6 +65,16 @@ export function ProjectTitleView({
     if (!isMountedRef.current) return;
     if (!res.ok) onNotify(`风格标签没存上：${res.error.message}`, 'error');
     else if (projectIdRef.current === res.data.id) onProjectUpdated(res.data);
+  }
+
+  async function saveWritingWeights(next: WritingWeightConfig | undefined, doneMessage: string): Promise<void> {
+    const res = await api.updateProject({ writingWeights: next ?? null }, project.id);
+    if (!isMountedRef.current) return;
+    if (!res.ok) onNotify(`保存写作权重失败：${res.error.message}`, 'error');
+    else if (projectIdRef.current === res.data.id) {
+      onProjectUpdated(res.data);
+      onNotify(doneMessage, 'success');
+    }
   }
 
   const draft = useProjectDraft(project, resetVersion, (styles) => void saveStyles(styles));
@@ -108,10 +121,13 @@ export function ProjectTitleView({
         handleExportMarkdown={save.handleExportMarkdown}
       />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {!cardCollapsed && (
           <ProjectCardForm
             draft={draft}
+            currentChapterNo={currentChapterNo}
+            writingWeights={project.writingWeights}
+            onSaveWritingWeights={(next, msg) => void saveWritingWeights(next, msg)}
             projectTitleReport={checks.projectTitleReport}
             checkingProjectTitle={checks.checkingProjectTitle}
             setProjectTitleReport={checks.setProjectTitleReport}
@@ -120,9 +136,10 @@ export function ProjectTitleView({
           />
         )}
 
-        <div className={cardCollapsed ? 'xl:col-span-12' : 'xl:col-span-7'}>
+        <div className={cardCollapsed ? 'xl:col-span-12' : 'xl:col-span-7 xl:relative min-h-[600px]'}>
           <ProjectAiChatPane
             chat={chat}
+            stretchToSibling={!cardCollapsed}
             selectedTitle={draft.title}
             skillSettings={settings.skills}
             deconstructedBooks={deconstructedBooks}

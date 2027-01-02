@@ -10,6 +10,15 @@ export function syncMainSkillSettings(skills?: SkillSettingsConfig): void {
   activeSkillSettings = skills;
 }
 
+/** 查询某内置预设/技能是否被用户在全局设置中关闭（供 masterCraftPack 等直插模块共用同一开关） */
+export function isBuiltinSkillEnabled(
+  skillId: string,
+  overrideSkills?: SkillSettingsConfig,
+): boolean {
+  const cfg = overrideSkills ?? activeSkillSettings;
+  return !(cfg?.disabledBuiltinIds ?? []).includes(skillId);
+}
+
 export function buildWriterSkillBlock(
   project: WriterSkillContext,
   stage: WriterSkillStage,

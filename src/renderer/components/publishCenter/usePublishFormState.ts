@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PLATFORM_ORDER } from './constants';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { PublishCenterViewProps, PublishFormState, PublishSubTab } from './types';
-import { formatDateInput, pendingChapterIds } from './publishHelpers';
+import { cappedPendingChapterIds, formatDateInput } from './publishHelpers';
 import type {
   ChapterQualityGateResult,
   CreatorPlatformId,
@@ -22,7 +22,7 @@ export function usePublishFormState(options: PublishCenterViewProps): PublishFor
   const [subTab, setSubTab] = useState<PublishSubTab>(initialSubTab ?? 'schedule');
   const subTabRef = useRef<PublishSubTab>(subTab);
   subTabRef.current = subTab;
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => pendingChapterIds(chapters));
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => cappedPendingChapterIds(chapters));
 
   // Serialization Auto-Scheduler controls
   const [scheduleStartDate, setScheduleStartDate] = useState<string>(() => {

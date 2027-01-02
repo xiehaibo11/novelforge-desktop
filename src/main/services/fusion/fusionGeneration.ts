@@ -12,8 +12,9 @@ import { extractSourceTitleForbiddenTerms } from './titleTokens';
 import { SHORT_BOOK_TITLE_RULES } from '../../../shared/bookTitle';
 import { isRecord, toStringArray } from './utils';
 import { buildWriterSkillBlock } from '../writer/skillBlock';
+import { buildMasterCraftBlock } from '../writer/masterCraftPack';
 import { deriveStylesFromBlueprint } from '../storage/blueprintDna';
-import { CHAPTER_TITLE_RULES } from '../../../shared/chapterTitle';
+import { CHAPTER_TITLE_RULES, formatChapterTitle } from '../../../shared/chapterTitle';
 import { buildLeakFixNote, findLeakedSourceTerms } from './sourceTerms';
 
 /** 参考书目录里的非正文章节（感言、请假、公告等）不代表剧情 */
@@ -111,19 +112,20 @@ export async function generateFusionFlow(
           role: 'user',
           content: [
             buildWriterSkillBlock({ styles: deriveStylesFromBlueprint(localBaseline) }, 'outline', 1),
+            buildMasterCraftBlock('fusion', 1, deriveStylesFromBlueprint(localBaseline)),
             effectiveSourceDriven
               ? '创作基准：完全以本次勾选的拆书基因主导自由原创，彻底清空旧项目题材与人名记忆，严禁带入旧书设定。'
               : `参考项目名称：${req.projectTitle}\n核心梗概：${req.premise}`,
             `题材方向：${localBaseline.genreApplied === 'free-mix' ? '自由跨界混搭（不限题材边界）' : FUSION_GENRE_OPTIONS.find((o) => o.value === localBaseline.genreApplied)?.label ?? '随拆书内容自动识别'}`,
             `风格要求：${req.styles.length > 0 ? req.styles.join('、') : '不限风格，根据拆书内容自由发挥多样风格'}`,
-            `融书权重：世界观=${req.weights.worldBuilding}%, 金手指=${req.weights.goldenFinger}%, 爽点节奏=${req.weights.pacingAndCoolPoints}%, 情绪/玩梗张力=${req.weights.comedyAndMemes}%`,
+            `融书开篇权重（作用于蓝图与前 15 章基调；若规划长篇，中后期世界观与势力博弈须随卷升维、金手指须引入代价与反制防通胀）：世界观=${req.weights.worldBuilding}%, 金手指=${req.weights.goldenFinger}%, 爽点节奏=${req.weights.pacingAndCoolPoints}%, 风格与对话密度=${req.weights.comedyAndMemes}%`,
             `元素基因指定映射：\n${matrixText}`,
             `待融合拆书基因（已去原书名）：\n${sourceSummary}`,
             ...(fullBookScaleNote ? [fullBookScaleNote] : []),
             forbiddenBanner,
-            `goldenThreeChapters 每章 title 只写正文标题。以下长度仅限章名，与书名无关。${CHAPTER_TITLE_RULES}`,
+            `goldenThreeChapters 每章 title 只写 4–10 个纯汉字正文标题（严禁问号、感叹号、逗号等任何标点、口水反问与儿戏碎片）。以下长度仅限章名，与书名无关。${CHAPTER_TITLE_RULES}`,
             SHORT_BOOK_TITLE_RULES,
-            `请按顺序返回 JSON 字段：logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字原创开篇，会被当作全书文风样板：开头三句内主角就碰上麻烦，靠对话和动作推进，一个名词最多一个修饰词，不用天气光线气味开场，不写“眼底掠过一丝”“淡淡开口”这类套话), recommendedTitles(短书名字符串数组，无需打分、宣传语或解释)。`,
+            `请按顺序返回 JSON 字段：logline(string), worldRule(string), goldenFinger(string), protagonistCard(string), dialogueStyleGuide(string[]), goldenThreeChapters(${llmChapterLimit}条:{chapterNo,title,hook,conflict,payoff,memeLine}), openingSample(约300-450字原创开篇，会被当作全书文风样板：前3句用具体人物动作或对话直入现场，可直切危机或先给100-200字暖意再急转引爆变故，靠对话和动作推进，一个名词最多一个修饰词，不用天气光线气味开场，不写“眼底掠过一丝”“淡淡开口”这类套话), recommendedTitles(4-6条对象数组，每条含 {title, angle, hook}：title 为 4–6 字黄金档可打造国漫/动画/周边的有营养品牌书名，不带标点与书名号，严禁裸2字零件词和批量XX录/图/印套壳；angle 为「身份反差|高概念冲突|史诗画面|图腾器物」；hook 用 15–35 字写清它传达的主角命运、核心矛盾或国漫视觉画面，严禁营销空话)。`,
           ].join('\n\n'),
         },
       ];
@@ -160,6 +162,7 @@ export async function generateFusionFlow(
       genreApplied: localBaseline.genreApplied,
       sourceBookIds: localBaseline.sourceBookIds,
       stylesApplied: localBaseline.stylesApplied,
+      weightsApplied: localBaseline.weightsApplied,
       sourceDrivenOnly: localBaseline.sourceDrivenOnly,
       ...(localBaseline.fullBookReference ? { fullBookReference: true } : {}),
       ...(localBaseline.referenceBookTitle
@@ -186,7 +189,7 @@ export async function generateFusionFlow(
       goldenThreeChapters: parseLlmChapterBeats(
         parsed.goldenThreeChapters,
         localBaseline.goldenThreeChapters,
-      ),
+      ).map((beat) => ({ ...beat, title: formatChapterTitle(beat.chapterNo, beat.title) })),
       // 样章会被存成整本书的文风样板：AI 没给或太短就留空，绝不塞入带环境开场的本地模板样章
       openingSample:
         typeof parsed.openingSample === 'string' && parsed.openingSample.trim().length >= 80
@@ -201,6 +204,7 @@ export async function generateFusionFlow(
       logline: typeof parsed.logline === 'string' ? parsed.logline : '',
       worldRule: typeof parsed.worldRule === 'string' ? parsed.worldRule : '',
       goldenFinger: typeof parsed.goldenFinger === 'string' ? parsed.goldenFinger : '',
+      protagonistCard,
       goldenThreeChapters: Array.isArray(parsed.goldenThreeChapters)
         ? parsed.goldenThreeChapters.filter(isRecord).slice(0, 3).map((ch, i) => ({
             chapterNo: i + 1, title: typeof ch.title === 'string' ? ch.title : '',

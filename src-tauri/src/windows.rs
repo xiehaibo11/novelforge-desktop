@@ -125,9 +125,20 @@ fn build_site(app: &AppHandle, spec: &OpenSpec, url: Url) -> CmdResult<()> {
         .profile_identifier(profile_id(&spec.profile)?)
         // 窗口被挡住时页面计时器也要照常走，否则发到一半会卡住
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
-        .on_navigation(move |url| allows(&for_nav, url))
+        .on_navigation(move |url| {
+            let ok = allows(&for_nav, url);
+            if !ok {
+                log::warn!(
+                    "blocked site navigation: scheme={} host={}",
+                    url.scheme(),
+                    url.host_str().unwrap_or("-")
+                );
+            }
+            ok
+        })
         .on_new_window(move |url, _features| {
             if follow
+                && url.scheme() != "about"
                 && allows_popup(&for_popup, &url)
                 && let Some(window) = popup_app.get_webview_window(&popup_label)
             {
@@ -135,6 +146,12 @@ fn build_site(app: &AppHandle, spec: &OpenSpec, url: Url) -> CmdResult<()> {
                 tauri::async_runtime::spawn(async move {
                     let _ = window.navigate(url);
                 });
+            } else if follow && url.scheme() != "about" {
+                log::warn!(
+                    "blocked site popup: scheme={} host={}",
+                    url.scheme(),
+                    url.host_str().unwrap_or("-")
+                );
             }
             NewWindowResponse::Deny
         })
@@ -153,7 +170,9 @@ fn build_site(app: &AppHandle, spec: &OpenSpec, url: Url) -> CmdResult<()> {
         open.insert(spec.label.clone(), site.clone());
     }
     let window = builder.build().map_err(|err| {
-        if let Ok(mut open) = sites.open.lock() {
+        if let Ok(mut open) = sites.open.lock()
+            && open.get(&spec.label).is_some_and(|now| Arc::ptr_eq(now, &site))
+        {
             open.remove(&spec.label);
         }
         failed(err)
@@ -194,6 +213,7 @@ pub async fn window_open(app: AppHandle, spec: OpenSpec) -> CmdResult<()> {
     window.navigate(url).map_err(failed)?;
     let _ = window.set_title(&spec.title);
     if !smoke::is_enabled() {
+        let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
@@ -222,7 +242,7 @@ pub async fn window_url(app: AppHandle, label: String) -> CmdResult<Option<Strin
 pub async fn window_reload(app: AppHandle, label: String) -> CmdResult<()> {
     match app.get_webview_window(checked_label(&label)?) {
         Some(window) => window.reload().map_err(failed),
-        None => Ok(()),
+        None => Err(script::closed()),
     }
 }
 

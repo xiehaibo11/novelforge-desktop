@@ -27,6 +27,9 @@ export interface ChapterItem {
   /** AI 为这一章挑的写作技能 ID；作者手动选过技能时不用 */
   skillIds?: string[];
   chapterSummary?: string;
+  /** 已知写作中断与写后核对提示，旧版本存档可缺省。 */
+  incompleteReason?: string;
+  reviewReason?: string;
   content: string;
   authorNote?: string;
   status: ChapterStatus;
@@ -71,6 +74,8 @@ export interface StoryLedger {
   protagonistState: string;
   inventory: string[];
   worldRules: string[];
+  /** 不可逆铁账：已考完大事、已耗尽或归还关键物品、重要角色永久伤残或死亡（不随近章滑动过期） */
+  irreversibleFacts?: string[];
   styleSample: string;
   chapterEvents: StoryLedgerEvent[];
   updatedAt: string;
@@ -103,7 +108,7 @@ export interface ForeshadowItem {
 /** 写作类请求携带的项目上下文 */
 export type WriterProjectContext = Pick<
   NovelProject,
-  'title' | 'premise' | 'goldenFinger' | 'styles' | 'writerSkillIds'
+  'title' | 'premise' | 'goldenFinger' | 'styles' | 'writerSkillIds' | 'writingWeights'
 >;
 
 export interface ChapterGenerateRequest {

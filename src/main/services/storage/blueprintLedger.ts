@@ -25,7 +25,7 @@ export function buildDefaultLedgerForProject(
     styleSample: '',
     chapterEvents: chapters
       .filter((ch) => ch.chapterSummary && ch.chapterSummary.trim().length > 0)
-      .slice(-10)
+      .slice(-24)
       .map((ch) => ({
         chapterNo: ch.chapterNo,
         title: ch.title,

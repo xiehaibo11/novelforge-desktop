@@ -14,7 +14,8 @@ export interface ClassroomCourse extends WriterSkillSource {
   readonly skillIds: readonly string[];
 }
 
-export const COURSE_SNAPSHOT_DATE = '2026-12-17';
+// 公开课堂五个栏目按文章 ID 去重。视频仅记录公开配文或简介，专访经验不作发布门槛。
+export const COURSE_SNAPSHOT_DATE = '2027-01-02';
 export const CLASSROOM_COURSES: readonly ClassroomCourse[] = [...WRITING_COURSES, ...GUIDES_COURSES].map(
   ([id, title, tab, material, skillIds]) => ({
     id, title, tab, material, skillIds, link: 'https://fanqienovel.com/writer/zone/article/' + id,

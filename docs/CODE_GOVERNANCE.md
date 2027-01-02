@@ -1,7 +1,9 @@
 # 代码治理：单文件 ≤ 300 行
 
+> 当前开发、升级和更新统一使用 **Tauri 1.0.47** 及后续桌面端版本，禁止使用 Electron。下文的 2026 年拆分记录保留作历史参考，当前工作区与交付命令见[开发约定](../AGENTS.md)。
+
 > 依据：`docs/CODING_STANDARDS.md` §2「单文件行数上限」与 §2.1「代码类别分类」。
-> 目标：`src/`、`tests/` 下所有源码文件 ≤ 300 行（`wc -l`），**行为不变**，调用方 import 路径不变。
+> `src/`、`tests/`、`src-tauri/src/` 下每个源码文件不超过 300 行（`wc -l`）。拆分时保留原有行为与导入路径。
 
 ## 1. 基线
 
@@ -44,19 +46,20 @@
 4. **类拆分**：超限的服务类保留类外壳与公开方法签名，方法体委托给同领域的函数模块，依赖（`getLlmConfig`、`storage` 等）以参数显式传入。
 5. **组件拆分**：视图入口只组合；JSX 区块拆成只收 Props 的展示组件；成组的 `useState`/`useEffect`/异步动作拆成 `use<Xxx>.ts`，返回原有变量名；纯函数与常量放 `<view>Helpers.ts`/`constants.ts`。不改渲染顺序、条件分支与副作用依赖数组。
 6. **测试拆分**：按主题拆到 `tests/<domain>/<topic>.test.ts`，共享夹具放 `fixtures.ts`，删除原超限测试文件；用例数只增不减。
-7. **主进程与 preload 用相对路径**，渲染层与测试可用 `@shared/*`。
+7. **业务核心与 preload 用相对路径**，渲染层与测试可用 `@shared/*`。
 8. **只动本批文件**：不在本批目标目录之外新建共享文件；跨视图可复用的部分先就地放置，在交付说明里标注，由整合阶段统一上移。
 
 ## 5. 验收
 
-每批在自己的 worktree 里通过：
+在 Tauri 工作区执行以下检查。
 
 ```bash
-npm run typecheck && npx vitest run && npm run build
-find src tests \( -name '*.ts' -o -name '*.tsx' \) | xargs wc -l | awk '$1>300 && $2!="total"'  # 本批文件不得出现
+npm run typecheck && npm test && cargo test --manifest-path src-tauri/Cargo.toml
+npm run build:renderer && npm run smoke
+find src tests src-tauri/src \( -name '*.ts' -o -name '*.tsx' -o -name '*.rs' \) -print0 | xargs -0 wc -l | awk '$1>300 && $2!="total"'
 ```
 
-整合阶段：合并全部 `gov/*` 分支后再跑一遍完整门禁与冒烟自检（`NOVELFORGE_SMOKE_TEST=1`），然后把改动应用回主工作区。
+发布时用 `npm run package:tauri` 打包，按[工程规范](CODING_STANDARDS.md)核对版本和产物。
 
 ## 6. 进度（2026-12-16 完成）
 

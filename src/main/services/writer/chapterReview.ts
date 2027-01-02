@@ -1,14 +1,17 @@
 // 主编审稿诊断：本地质检报告 + 大模型深度审稿叠加（从 chapterRevise.ts 拆出以保持单职责 ≤ 100 行）。
 import type { ChapterReviewReport, ChapterReviewRequest } from '../../../shared/types';
 import { callLlmChat, extractJsonFromLlmResponse, requireLlm } from '../llmClient';
-import { formatCharacterSummary, formatOpenForeshadows } from './characters';
+import { canonExcerpt, excerptWrittenProse, priorContext, recentReviewEvidence } from './chapterEvidence';
+import { formatOpenForeshadows } from './characters';
+import { STORY_CHECKS } from './continuityRules';
 import type { WriterDeps } from './deps';
 import { buildGenreCraftBlock, inspectChapterStyleHealth } from './genreCraftPack';
+import { buildMasterCraftBlock } from './masterCraftPack';
+import { buildWritingWeightDirective } from './writingWeightPrompt';
 import { buildLocalChapterReview } from './localReview';
 import { normalizeReviewReport } from './reviewNormalize';
 import { formatSceneBeatsOverview } from './sceneBeats';
 import { buildWriterSkillBlock } from './skillBlock';
-import { formatStoryLedgerContext } from './storyLedger';
 import { countChars, isRecord } from './textUtils';
 
 /** 主编审稿：本地质检报告，配置大模型时叠加深度审稿 */
@@ -25,31 +28,16 @@ export async function reviewChapter(
   const llmConfig = await deps.getLlmConfig();
   requireLlm(llmConfig);
 
-  const ledgerBlock = formatStoryLedgerContext(req.storyLedger);
+  const { chapterNo } = req.chapter;
+  const trimmedContent = req.chapter.content.trim();
+  const { cast, ledgerBlock } = priorContext(chapterNo, req.characters, req.storyLedger, trimmedContent);
   const beatsBlock =
     req.chapter.sceneBeats && req.chapter.sceneBeats.length > 0
       ? `【本章锁定分场剧本】\n${formatSceneBeatsOverview(req.chapter.sceneBeats)}`
       : '';
-  const trimmedContent = req.chapter.content.trim();
-  const contentForReview =
-    trimmedContent.length > 6800
-      ? `${trimmedContent.slice(0, 3600)}\n\n……（中段已省略 ${trimmedContent.length - 6400} 字）……\n\n${trimmedContent.slice(-2800)}`
-      : trimmedContent;
-
-  const recentChaptersBlock = (() => {
-    const prev = (deps.bookChapters ?? [])
-      .filter((c) => c.chapterNo < req.chapter.chapterNo)
-      .sort((a, b) => a.chapterNo - b.chapterNo)
-      .slice(-3);
-    if (prev.length === 0) return '';
-    return [
-      '【近 3 章剧情与爽点参照（专门核查本章是否套路同质化、重复打脸模板或章末钩子撞车）】',
-      ...prev.map((c) => {
-        const digest = (c.chapterSummary || c.outlinePayoff || c.outlineConflict || '').trim().slice(0, 120);
-        return `- 第${c.chapterNo}章 ${c.title}：${digest || '无摘要'}`;
-      }),
-    ].join('\n');
-  })();
+  const sampled = trimmedContent.length > 6800;
+  const contentForReview = sampled ? excerptWrittenProse(trimmedContent, 6600) : trimmedContent;
+  const recentChaptersBlock = recentReviewEvidence(deps.bookChapters, chapterNo);
 
   try {
     const raw = await callLlmChat(
@@ -57,30 +45,38 @@ export async function reviewChapter(
       [
         {
           role: 'system',
-          content:
-            '你是苛刻且专业的番茄爆款网文总编，严格按番茄官方教程与商业留存红线审稿：1) 商业毒点一票否决（drift/character）：无端降智吃闷亏、圣母放死敌、配角抢主角核心决策高光、或长篇偏离书名核心脑洞/金手指卖点造成预期诈骗；2) 首屏与节奏留存（pacing）：前 3 章必须检验前 150 字是否直入具体人物与危机；每章须有「新信息/关系变化/冲突升级」与具体小收获，情绪连压不超 3 章，对照近 3 章排查打脸/震惊/章末钩子同质化；3) 设定与逻辑硬伤（canon）：吃设定、人物串名、时间线算术错位、物件归属打架、金手指代价悄悄失效；4) 竖屏网感与细节（detail）：结合客观体检排查 ≥120 字大段砖块、满屏流水账单、AI翻译腔、高频招牌动作复读（如反复敲指节/顿半拍/深吸气）及非现代题材乱入现代词；5) 人物立意（character）：反派智商在线按私心反咬，配角不做纯夸主角工具人。只挑真问题，没毛病 issues 留空。严格只输出单个 JSON 对象，不要附加任何解释。',
+          content: [
+            '你是中文连载小说主编。教材、字数和风格偏好只供参考，不冒充平台签约门槛。只审实际写出的内容，细纲与分场是计划，不能充当已发生的证据。',
+            '商业毒点一票否决仅适用于有实证的重大问题，如偏离主线、人物无故失智或主角丧失关键选择。检查标题兑现、能力代价、时间线、物件归属、重复套路和不合人物身份的对白。',
+            '先找原文再提意见。章内矛盾或重复列出两处依据，跨章对照注明前文章号。分清猜测、谎言与事实，正常伏笔、职业习惯、必要账目不能仅凭重复词频判错。证据不足的疑点只在总评中说明待核，不交给精修自动改。',
+            '仅输出单个 JSON 对象。只挑真问题，没毛病 issues 留空。',
+          ].join('\n'),
         },
         {
           role: 'user',
           content: [
             `书名：《${req.project.title.replace(/^《|》$/g, '').trim()}》`,
             req.project.styles.length > 0 ? `作品标签：${req.project.styles.join('、')}` : '',
-            req.project.premise.trim() ? `核心脑洞与主线：${req.project.premise.slice(0, 520)}` : '',
-            req.project.goldenFinger.trim() ? `硬核金手指规则：${req.project.goldenFinger.slice(0, 420)}` : '',
+            req.project.premise.trim() ? `核心脑洞与主线：${canonExcerpt(req.project.premise, 520)}` : '',
+            req.project.goldenFinger.trim() ? `硬核金手指规则：${canonExcerpt(req.project.goldenFinger, 520)}` : '',
             `本章标题：第 ${req.chapter.chapterNo} 章 ${req.chapter.title}`,
             `目标字数：${req.targetWords ?? 4000} 字（当前实写 ${countChars(trimmedContent)} 字）`,
-            req.chapter.chapterNo <= 3 ? '【开篇首屏专项核查】本章属黄金前三章，务必重点核查前 150 字是否直入人物、处境与危机，严禁景物/简历/设定墙开场。' : '',
+            chapterNo <= 3 ? '【开篇首屏专项核查】能否看出谁要保住什么、遇到什么阻力？保留会影响后文的日常。' : '',
             `本章细纲：\n- Hook：${req.chapter.outlineHook}\n- 冲突：${req.chapter.outlineConflict}\n- 爽点：${req.chapter.outlinePayoff}\n- 金句：${req.chapter.memeLine}`,
             beatsBlock,
             recentChaptersBlock,
             inspectChapterStyleHealth(trimmedContent),
             buildGenreCraftBlock(req.project.styles, req.project.goldenFinger),
-            `角色圣经：\n${formatCharacterSummary(req.characters, trimmedContent)}`,
-            `未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows, trimmedContent)}`,
+            buildMasterCraftBlock('review', req.chapter.chapterNo, req.project.styles),
+            buildWritingWeightDirective('review', req.chapter.chapterNo, req.project.writingWeights),
+            `角色圣经：\n${cast}`,
+            `未回收伏笔：\n${formatOpenForeshadows(req.openForeshadows.filter((f) => f.plantedChapter <= chapterNo), trimmedContent)}`,
             ledgerBlock,
             buildWriterSkillBlock(req.project, 'review', req.chapter.chapterNo),
+            STORY_CHECKS,
+            sampled ? '本次只抽查首、中、尾节选，省略处不作判断，不得宣称已审全文。' : '',
             `待审查正文：\n${contentForReview}`,
-            `请输出严格 JSON：{ "overallScore": 0-100, "titleAlignmentScore": 0-100, "detailRichnessScore": 0-100, "consistencyScore": 0-100, "verdict": "一句话总评（点出是否过签约质量线、脑洞卖点是否在线、有无商业毒点或套路重复）", "issues": [{ "category": "drift|canon|detail|character|pacing", "severity": "high|medium|low", "excerpt": "引用正文原句或位置", "problem": "一针见血指出问题", "fixSuggestion": "具体可执行的最小改法（不要求扩写拉长字数）" }] }`,
+            `请输出严格 JSON：{ "overallScore": 0-100, "titleAlignmentScore": 0-100, "detailRichnessScore": 0-100, "consistencyScore": 0-100, "verdict": "最值得保留的地方、首要修改点或待核疑点", "issues": [{ "category": "drift|canon|detail|character|pacing", "severity": "high|medium|low", "excerpt": "逐字摘录本章原句，勿引用细纲", "problem": "说明依据和对读者的影响", "fixSuggestion": "最小改法，保留原意与人物口气，不为凑字数加戏" }] }`,
           ]
             .filter((line) => line.length > 0)
             .join('\n\n'),
@@ -96,7 +92,8 @@ export async function reviewChapter(
     );
     const hasVerdict = typeof parsed.verdict === 'string' && parsed.verdict.trim().length > 0;
     if (!hasScore && !hasVerdict) throw new Error('AI 返回的审稿结果缺评分与总评');
-    return normalizeReviewReport(parsed, localReport);
+    const report = normalizeReviewReport(parsed, localReport);
+    return sampled ? { ...report, verdict: `仅抽查了首、中、尾节选。${report.verdict}` } : report;
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : '请求失败';
     throw new Error(`AI 审稿没审成（${reason}），可以再点一次`);

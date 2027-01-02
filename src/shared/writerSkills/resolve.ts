@@ -12,7 +12,7 @@ import { INTERVIEW_SKILLS } from './catalogInterview';
 import { PLATFORM_SKILLS } from './catalogPlatform';
 import { SUPPLEMENT_SKILLS } from './catalogSupplement';
 
-// 按作家课堂栏目分卷（保持 310 课官方映射纯净）
+// 按作家课堂栏目分卷，立项预设和自定义技能单独管理。
 export const WRITER_SKILL_MODULES: readonly WriterSkillModule[] = [
   ...BEGINNER_SKILLS,
   ...BEGINNER2_SKILLS,

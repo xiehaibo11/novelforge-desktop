@@ -1,6 +1,7 @@
 // IPC 入参校验：项目创建与补丁。
 
 import type { CreateProjectRequest, ProjectPatch } from '../../../shared/types';
+import { normalizeWritingWeightConfig } from '../../../shared/writingWeights';
 import { TARGET_PLATFORMS } from '../allowlists';
 import { isOneOf, isRecord, isStringArray } from '../guards';
 
@@ -50,6 +51,16 @@ export function parseProjectPatch(raw: unknown): ProjectPatch | null {
       return null;
     }
     patch.writerSkillIds = [...raw.writerSkillIds];
+  }
+
+  if (raw.writingWeights === null) {
+    patch.writingWeights = null;
+  } else if (raw.writingWeights !== undefined) {
+    const parsedWeights = normalizeWritingWeightConfig(raw.writingWeights);
+    if (!parsedWeights) {
+      return null;
+    }
+    patch.writingWeights = parsedWeights;
   }
 
   return patch;

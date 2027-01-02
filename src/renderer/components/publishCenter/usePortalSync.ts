@@ -3,12 +3,14 @@ import { CREATOR_PLATFORMS } from '@shared/constants';
 import type { CreatorPlatformId, CreatorPortalAuthStatus, ReaderBounds } from '@shared/types';
 import type { PublishCenterViewProps, PublishFormState, PortalSync } from './types';
 
-/** 官方后台开成独立窗口，位置和大小由窗口自己定；接口类型要求这个字段，主机忽略它 */
-const NO_BOUNDS: ReaderBounds = { x: 0, y: 0, width: 0, height: 0 };
+/** 官方后台开成独立窗口，位置和大小由窗口自己定；共享协议要求宽高至少为 1，主机忽略它 */
+export const NO_BOUNDS: ReaderBounds = { x: 0, y: 0, width: 1, height: 1 };
 
 /** 官方创作者后台的登录态轮询，以及每个平台只自动打开一次独立窗口。 */
 export function usePortalSync(options: PublishCenterViewProps, form: PublishFormState): PortalSync {
-  const { api, onNotify } = options;
+  const { api, isActive = true, onNotify } = options;
+  const isActiveRef = useRef<boolean>(isActive);
+  isActiveRef.current = isActive;
   const {
     isMountedRef,
     portalOpenRef,
@@ -74,14 +76,17 @@ export function usePortalSync(options: PublishCenterViewProps, form: PublishForm
         // 已被后一次打开取代：以后一次为准
         if (!isMountedRef.current || portalReqSeqRef.current !== reqSeq) return;
         if (res.ok) {
+          openedPlatformRef.current = platform;
           void refreshPortalAuth(platform);
         } else {
           portalOpenRef.current = false;
+          if (openedPlatformRef.current === platform) openedPlatformRef.current = null;
           setPortalError(res.error.message);
         }
       } catch (err: unknown) {
         if (isMountedRef.current && portalReqSeqRef.current === reqSeq) {
           portalOpenRef.current = false;
+          if (openedPlatformRef.current === platform) openedPlatformRef.current = null;
           setPortalError(err instanceof Error ? err.message : '打开创作者后台失败');
         }
       } finally {
@@ -93,29 +98,28 @@ export function usePortalSync(options: PublishCenterViewProps, form: PublishForm
     [api, refreshPortalAuth],
   );
 
-  // 扫码登录期间自动轮询检测（每 3.5 秒检查一次，手机确认扫码后立即变绿并弹出成功提示）
+  // 扫码登录期间自动轮询检测（仅在发布中心激活且处于门户页时每 3.5 秒检查一次）
   useEffect(() => {
-    if (subTab !== 'portal' || portalAuth?.loggedIn) {
+    if (!isActive || subTab !== 'portal' || portalAuth?.loggedIn) {
       return undefined;
     }
     const timer = window.setInterval(() => {
-      if (portalOpenRef.current && subTabRef.current === 'portal') {
+      if (isActiveRef.current && portalOpenRef.current && subTabRef.current === 'portal') {
         void refreshPortalAuth(activePlatform, true);
       }
     }, 3500);
     return () => {
       window.clearInterval(timer);
     };
-  }, [activePlatform, portalAuth?.loggedIn, refreshPortalAuth, subTab]);
+  }, [activePlatform, isActive, portalAuth?.loggedIn, refreshPortalAuth, subTab]);
 
-  // 进入标签页或切换平台时打开一次；窗口被作者手动关掉后，由卡片上的按钮重新打开
+  // 进入标签页或切换平台时打开一次；打开成功才记入已打开，失败则下次切回可自动重试
   useEffect(() => {
-    if (subTab !== 'portal' || openedPlatformRef.current === activePlatform) {
+    if (!isActive || subTab !== 'portal' || openedPlatformRef.current === activePlatform) {
       return;
     }
-    openedPlatformRef.current = activePlatform;
     void openOrSyncPortalView(activePlatform);
-  }, [activePlatform, openOrSyncPortalView, subTab]);
+  }, [activePlatform, isActive, openOrSyncPortalView, subTab]);
 
   return {
     refreshAllPortalAuth,

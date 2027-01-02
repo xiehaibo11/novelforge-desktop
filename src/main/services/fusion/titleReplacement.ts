@@ -21,6 +21,15 @@ export interface ReplacementFusionPort {
     salt?: number;
     count?: number;
   }): readonly TitleIdea[];
+  generateAiReplacementCandidates?(opts: {
+    premise: string;
+    blueprint?: FusionBlueprint;
+    styles: readonly string[];
+    sources: readonly DeconstructedBook[];
+    avoidTitles: readonly string[];
+    salt?: number;
+    count?: number;
+  }): Promise<readonly TitleIdea[] | null>;
 }
 
 export interface TitleCheckPort {
@@ -49,7 +58,7 @@ export function createFindVerifiedUniqueReplacement(ports: TitleReplacementPorts
     const avoidPool = new Set<string>([opts.conflictTitle, ...opts.avoidTitles]);
 
     for (let salt = 1; salt <= 3; salt += 1) {
-      const candidates: readonly TitleIdea[] = fusion.generateReplacementCandidates({
+      const reqOpts = {
         premise: opts.premise,
         blueprint: opts.blueprint,
         styles: opts.styles,
@@ -57,7 +66,15 @@ export function createFindVerifiedUniqueReplacement(ports: TitleReplacementPorts
         avoidTitles: Array.from(avoidPool),
         salt,
         count: 6,
-      });
+      };
+      const aiCandidates =
+        salt === 1 && fusion.generateAiReplacementCandidates
+          ? await fusion.generateAiReplacementCandidates(reqOpts)
+          : null;
+      const candidates: readonly TitleIdea[] =
+        aiCandidates && aiCandidates.length > 0
+          ? aiCandidates
+          : fusion.generateReplacementCandidates(reqOpts);
       if (!candidates.length) return null;
       for (const candidate of candidates) {
         avoidPool.add(candidate.title);

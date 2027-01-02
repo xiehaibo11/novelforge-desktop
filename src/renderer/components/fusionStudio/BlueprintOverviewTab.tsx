@@ -38,7 +38,7 @@ export function BlueprintOverviewTab({
             <GitMerge className="w-3.5 h-3.5" />
             四维融书基因映射矩阵
           </h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
             {activeBlueprint.fusionMatrix.map((row) => (
               <div
                 key={`${activeBlueprint.id}-${row.dimension}`}

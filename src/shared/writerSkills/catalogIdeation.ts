@@ -1,4 +1,4 @@
-// 立项孵化、二次创作与长篇节奏的预设技能（独立于 310 课官方课堂目录，供作品设定对话与写作工坊按阶段调用）
+// 立项孵化、二次创作与长篇节奏的预设技能（独立于官方课堂目录，供作品设定对话与写作工坊按阶段调用）
 import type { WriterSkillModule } from '../schema/writerSkill';
 
 export const IDEATION_PRESET_SKILLS: readonly WriterSkillModule[] = [
@@ -27,24 +27,24 @@ export const IDEATION_PRESET_SKILLS: readonly WriterSkillModule[] = [
   },
   {
     id: 'preset-fanqie-title-formula',
-    title: '高点击书名裂变公式',
+    title: 'IP / 国漫级高辨识度书名规范',
     tab: '写作技巧',
     genres: [],
     stages: ['ideation'],
     defaultOn: true,
     isPreset: true,
-    triggerKeywords: ['书名', '起名', '改名', '点击率', '吸量', '标题'],
-    summary: '按身份反差、代价悬念、器物外挂、口语吐槽四类模板裂变高点击书名',
+    triggerKeywords: ['书名', '起名', '改名', '点击率', '吸量', '标题', 'IP', '国漫', '动画', '周边'],
+    summary: '按可打造国漫、动画番剧与手办周边的长线 IP 品牌标准起名，拒随便拼词与廉价废话',
     rules: [
-      '每次提供候选书名不少于 4 个，且覆盖不同切入角度（身份反差型、器物/规则锚点型、悬念反问型、口语爽感型）。',
-      '书名控制在 6-14 字之间，避免生僻字与纯抽象文艺词，让读者一眼看出题材和金手指。',
-      '严禁直接拼接对标源书专属名词或超过 4 字的连续原句片段。',
+      '书名优先按「长线大 IP / 国漫番剧 / 手办周边」品牌标准拟定：2–6 字为主，念出来铿锵上口、3 秒记住、有鲜明视觉图腾感（对标《灵笼》《斩神》《沧元图》《道诡异仙》《剑来》《遮天》），印在国漫海报与周边礼盒上高级不尴尬。',
+      '每次提供 4–6 个不同切入维度的候选（主角宿命称谓 / 标志性本命器物图腾 / 世界级异象地标 / 核心宿命意象），宁缺毋滥；仅当用户明确要求流量口语长书名时，才额外补充长书名选项。',
+      '严禁随便截取负面状态或冷却期（如“焦脆反噬期”“虚弱态”）、一次性消耗丹药、俗语判词改编（如“一骨不容二火”）、脏臭残破生理词、生僻怪字或对标源书专属名词。',
     ],
     checklist: [
-      '读者扫一眼书名 2 秒内能否看懂题材和主角外挂？',
-      '书名是否避开了已上架爆款书的专属前缀或核心短词？',
+      '书名念出来是否朗朗上口、适合印在国漫动画片头和联名周边上？',
+      '是否避开了副作用状态词、普通消耗品、俗语改编与源书专属短词？',
     ],
-    sources: [{ title: '穿书热更工坊 · 书名吸量与查重规范', link: 'https://fanqienovel.com/writer/zone/', material: '立项预设' }],
+    sources: [{ title: '穿书热更工坊 · IP 与国漫品牌命名及查重规范', link: 'https://fanqienovel.com/writer/zone/', material: '立项预设' }],
   },
   {
     id: 'preset-derivative-desensitize',
@@ -241,5 +241,28 @@ export const IDEATION_PRESET_SKILLS: readonly WriterSkillModule[] = [
       '围观的人除了震惊，有没有别的反应？',
     ],
     sources: [{ title: '穿书热更工坊 · 追读与节奏规范（方法参考开源项目 webnovel-writer，文字为本软件自写）', link: 'https://fanqienovel.com/writer/zone/', material: '立项预设' }],
+  },
+  {
+    id: 'preset-blockbuster-master-craft',
+    title: '顶级爆款开篇与阶梯爽感心法',
+    tab: '写作技巧',
+    genres: [],
+    // 由 masterCraftPack.ts 按章号与题材动态注入并读取本条启停开关，避免与作家课堂技能块重复注入或挤占 2000 字预算
+    stages: [],
+    defaultOn: true,
+    isPreset: true,
+    summary: '前五章单点爆破不倒设定墙、情绪温差控场、自主破律量化外挂与阶梯爽点（在设置中可一键启停）',
+    rules: [
+      '前 4–5 章一章只吃透 1 个核心锚点，绝不在第 1 章堆砌多套境界与势力设定墙。',
+      '前 3 句直入人物动作或对话现场，善用先扬后抑情绪温差与生活化护短日常，避免全员苦大仇深。',
+      '升级类作品外挂须长在世界观痛点上由主角自主掌控升级并给量化刻度，拒绝被动打工感。',
+      '比试/亮牌类爽点按「基准标尺→实绩反超→对手嘴硬找借口→内行第三方改口补刀」阶梯推进，情绪全靠具体动作呈现。',
+    ],
+    checklist: [
+      '第 1 章是否避免设定墙，且前 3 句直入人物与事件现场？',
+      '主角是否自主掌控外挂/决策，而非疲于奔命？',
+      '亮牌爽点是否避免了廉价“秒杀+全场震惊”？',
+    ],
+    sources: [{ title: '穿书热更工坊 · 顶级商业网文开篇与爽感实战手册', link: 'https://fanqienovel.com/writer/zone/', material: '立项预设' }],
   },
 ];

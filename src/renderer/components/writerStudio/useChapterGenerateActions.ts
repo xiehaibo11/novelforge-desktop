@@ -3,6 +3,7 @@ import { CONTINUE_DIRECTIONS } from './constants';
 import { isDuplicateChapterTitle, isPlaceholderChapterTitle } from '@shared/chapterTitle';
 import { planBlankChapter } from './planBlankChapter';
 import { buildAvoidRepeatNote } from '@shared/bookRepetition';
+import { afterGeneration, chapterHold, priorHold } from '@shared/chapterIntegrity';
 import { factDoubtsAfterWriting } from '@shared/factDoubts';
 import { buildNeighborContext, countWords, replaceWith } from './writerStudioHelpers';
 import type { WriterStudioShared, ChapterListActions, LedgerActions, ChapterGenerateAction, GenerateArgs } from './writerStudioTypes';
@@ -18,6 +19,11 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
   async function generateChapter(...[action, chapterOverride, targetWordsOverride, ledgerOverride]: GenerateArgs): Promise<string | null> {
     const source = chapterOverride ?? buildUpdatedActiveChapter();
     if (!source) return null;
+    const blocked = priorHold(chaptersRef.current, source.chapterNo);
+    if (blocked) {
+      onNotify(blocked, 'error');
+      return null;
+    }
     // 平台规范：第 1 章开篇必须先写，第 1 章还空着时不生成后面章节的正文
     const chapterOne = chaptersRef.current.find((c) => c.chapterNo === 1);
     if (source.chapterNo > 1 && chapterOne && chapterOne.content.trim().length === 0) {
@@ -110,6 +116,7 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
           goldenFinger: project.goldenFinger,
           styles: project.styles,
           writerSkillIds: project.writerSkillIds,
+          writingWeights: project.writingWeights,
         },
         characters: liveCharacters,
         openForeshadows: liveForeshadows.filter((f) => f.status === 'open'),
@@ -145,9 +152,6 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
           if (res.data.generatedSceneBeats && res.data.generatedSceneBeats.length > 0) {
             setDraftSceneBeats(res.data.generatedSceneBeats);
           }
-          if (res.data.warning) {
-            setGenWarning(res.data.warning);
-          }
         }
         const totalNow = countWords(nextContent);
         const segNote =
@@ -162,12 +166,14 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
             content: nextContent,
             status: nextStatus,
             factDoubts: factDoubtsAfterWriting(apiMode, current, res.data.factDoubts),
+            ...afterGeneration(current, apiMode, res.data, nextContent),
             chapterSummary: undefined, // 正文变了，旧摘要作废，写下一章前会重新记账
             updatedAt: new Date().toISOString(),
           };
+          const hold = chapterHold(savedChapter);
           const saved = await persistChapterList(
             replaceWith(savedChapter),
-            action === 'expand'
+            hold ? undefined : action === 'expand'
               ? `第 ${current.chapterNo} 章已扩写至 ${totalNow.toLocaleString()} 字${segNote}`
               : action === 'fill'
                 ? `第 ${current.chapterNo} 章已补写 +${res.data.addedChars.toLocaleString()} 字（当前 ${totalNow.toLocaleString()} 字）`
@@ -175,7 +181,8 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
             originProjectId,
           );
           // 整章完整写完才接着写下一章；中途断掉就停在这里，等作者看过
-          if (saved && action !== 'continue' && !res.data.warning) {
+          if (saved && hold) onNotify(`第 ${current.chapterNo} 章已留作草稿，暂停连写。${hold}`, 'info');
+          if (saved && action !== 'continue' && !hold && !stopRequestedRef.current) {
             finishedId = current.id;
           }
         } else {
@@ -208,6 +215,9 @@ export function useChapterGenerateActions(ctx: WriterStudioShared & ChapterListA
       }
     } catch (err: unknown) {
       if (isMountedRef.current) {
+        if (projectIdRef.current === originProjectId && activeChapterIdRef.current === current.id) {
+          setDraftContent(current.content);
+        }
         const reason = err instanceof Error ? err.message : '写作生成异常';
         setGenWarning(`没写成：${reason}`);
         onNotify(reason, 'error');

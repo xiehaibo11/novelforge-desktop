@@ -1,6 +1,6 @@
 // 文件能力的 Tauri 实现。内容一律按字节原样过桥（不包 JSON），路径范围由 Rust 一侧把关。
 import { invoke } from '@tauri-apps/api/core';
-import type { PlatformFileStat, PlatformFs } from '../../../main/platform/types';
+import type { BookCounts, PlatformFileStat, PlatformFs } from '../../../main/platform/types';
 import { call, toHostError } from './invoke';
 
 /** 正常是 ArrayBuffer；Tauri 退回 postMessage 通道时会是数字数组 */
@@ -39,6 +39,7 @@ async function writeRaw(path: string, data: string | Uint8Array, atomic: boolean
 }
 
 export const tauriFs: PlatformFs = {
+  readBookCounts: (names) => call<(BookCounts | null)[]>('fs_book_counts', { names }),
   readText: async (path) => UTF8.decode(await readBytes(path)),
   readBytes,
   write: (path, data) => writeRaw(path, data, false),

@@ -12,6 +12,8 @@ import {
   isPlatformCookie,
   loggedOutCreatorStatus,
 } from '../../src/main/services/publish/creatorPortalAuth';
+import { parseOpenCreatorPortalRequest } from '../../src/main/ipc/validators/creator';
+import { NO_BOUNDS } from '../../src/renderer/components/publishCenter/usePortalSync';
 
 const cookie = (name: string, value: string, domain: string): { name: string; value: string; domain: string } => ({
   name,
@@ -85,5 +87,42 @@ describe('作家后台的放行规则和登录判断', () => {
     expect('currentUrl' in out).toBe(false);
     expect(out.summary).toContain('未登录');
     expect(loggedOutCreatorStatus('fanqie')).toMatchObject({ platform: 'fanqie', loggedIn: false, cookieCount: 0 });
+  });
+
+  it('番茄未登录访客/防爬 cookie 不得误判为已登录，其他平台 CSRF token 同样排除', () => {
+    const guestCookies = [
+      cookie('msToken', 'guest-ms-token-123', '.fanqienovel.com'),
+      cookie('passport_csrf_token', 'csrf-abc', '.fanqienovel.com'),
+      cookie('csrf_session_id', 'sess-csrf-1', 'fanqienovel.com'),
+      cookie('x-web-secsdk-uid', 'sec-uid-9', '.fanqienovel.com'),
+      cookie('ttwid', 'tt-wid-1', '.fanqienovel.com'),
+    ];
+    const fanqieGuest = buildCreatorAuthStatus('fanqie', guestCookies);
+    expect(fanqieGuest).toMatchObject({ platform: 'fanqie', loggedIn: false, cookieCount: 5 });
+
+    const fanqieReal = buildCreatorAuthStatus('fanqie', [
+      ...guestCookies,
+      cookie('sid_tt', 'real-sid-value', '.fanqienovel.com'),
+    ]);
+    expect(fanqieReal.loggedIn).toBe(true);
+
+    const qidianGuest = buildCreatorAuthStatus('qidian', [
+      cookie('csrf_token', 'q-csrf-1', '.write.qq.com'),
+      cookie('xsrf_token', 'q-xsrf-2', '.qidian.com'),
+    ]);
+    expect(qidianGuest.loggedIn).toBe(false);
+  });
+
+  it('独立窗口默认占位尺寸可以通过创作者后台入参校验（防止报创作者后台参数无效）', () => {
+    const parsed = parseOpenCreatorPortalRequest({
+      platform: 'fanqie',
+      bounds: NO_BOUNDS,
+      url: CREATOR_PLATFORMS.fanqie.loginUrl,
+    });
+    expect(parsed).toEqual({
+      platform: 'fanqie',
+      bounds: { x: 0, y: 0, width: 1, height: 1 },
+      url: CREATOR_PLATFORMS.fanqie.loginUrl,
+    });
   });
 });

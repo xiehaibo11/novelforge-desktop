@@ -80,7 +80,7 @@ export function PublishFooter({
           onChange={(e) => setBypassGate(e.target.checked)}
           className="accent-accent"
         />
-        跳过字数门禁
+        跳过字数、AI 味和标题检查（待核稿仍拦截）
       </label>
 
       {!connectorConfigured && (

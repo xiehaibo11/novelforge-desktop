@@ -1,5 +1,7 @@
 import { withShortNames } from '../fusion/legacyTitles';
 import { getPlatform } from '../../platform';
+import type { BookCounts } from '../../platform/types';
+import { assetsFileName } from './normalizers';
 import type { NovelProject, ProjectSummary, WorkspaceState } from '../../../shared/types';
 import type { ProjectRegistryData, StorageContext } from './types';
 import {
@@ -13,34 +15,42 @@ import {
 
 type LoadedAssets = Awaited<ReturnType<typeof loadOrSeedProjectAssets>>;
 
-function toProjectSummary(proj: NovelProject, assets: LoadedAssets): ProjectSummary {
-  const totalWordCount = assets.chapters.reduce(
-    (sum, ch) => sum + countNonWhitespaceChars(ch.content),
-    0,
-  );
+function countAssets(assets: LoadedAssets): BookCounts {
   return {
-    id: proj.id,
-    title: proj.title,
-    subtitle: proj.subtitle,
-    targetPlatform: proj.targetPlatform,
-    ...(proj.sourceBlueprintId ? { sourceBlueprintId: proj.sourceBlueprintId } : {}),
     chapterCount: assets.chapters.length,
-    totalWordCount,
-    updatedAt: proj.updatedAt,
+    totalWordCount: assets.chapters.reduce((sum, ch) => sum + countNonWhitespaceChars(ch.content), 0),
   };
 }
 
 export async function buildProjectSummaries(
   ctx: StorageContext,
   projects: readonly NovelProject[],
-  preloaded?: ReadonlyMap<string, LoadedAssets>,
+  preloaded?: ReadonlyMap<string, LoadedAssets | Promise<LoadedAssets>>,
 ): Promise<ProjectSummary[]> {
-  return Promise.all(
-    projects.map(async (proj) => {
-      const assets = preloaded?.get(proj.id) ?? (await loadOrSeedProjectAssets(ctx, proj));
-      return toProjectSummary(proj, assets);
-    }),
-  );
+  const { fs, env } = getPlatform();
+  const remaining = projects.filter((proj) => !preloaded?.has(proj.id));
+  const counts = new Map<string, BookCounts>();
+  // 原生端只读取应用当前书库。临时库、旧格式和损坏存档继续走原有加载逻辑。
+  if (remaining.length && fs.readBookCounts && ctx.dataDir === env.dataDir) {
+    const stats = await fs.readBookCounts(remaining.map((proj) => assetsFileName(proj.id)));
+    remaining.forEach((proj, i) => {
+      const value = stats[i];
+      if (value) counts.set(proj.id, value);
+    });
+  }
+  return Promise.all(projects.map(async (proj): Promise<ProjectSummary> => {
+    const summary = counts.get(proj.id) ??
+      countAssets(await (preloaded?.get(proj.id) ?? loadOrSeedProjectAssets(ctx, proj)));
+    return {
+      id: proj.id,
+      title: proj.title,
+      subtitle: proj.subtitle,
+      targetPlatform: proj.targetPlatform,
+      ...(proj.sourceBlueprintId ? { sourceBlueprintId: proj.sourceBlueprintId } : {}),
+      ...summary,
+      updatedAt: proj.updatedAt,
+    };
+  }));
 }
 
 export async function assembleWorkspaceState(ctx: StorageContext): Promise<WorkspaceState> {
@@ -58,15 +68,7 @@ export async function assembleWorkspaceState(ctx: StorageContext): Promise<Works
   const activeAssetsPromise = loadOrSeedProjectAssets(ctx, activeProject);
   const [assets, projectSummaries] = await Promise.all([
     activeAssetsPromise,
-    Promise.all(
-      registry.projects.map(async (proj) => {
-        const projAssets =
-          proj.id === activeProject.id
-            ? await activeAssetsPromise
-            : await loadOrSeedProjectAssets(ctx, proj);
-        return toProjectSummary(proj, projAssets);
-      }),
-    ),
+    buildProjectSummaries(ctx, registry.projects, new Map([[activeProject.id, activeAssetsPromise]])),
   ]);
 
   return {

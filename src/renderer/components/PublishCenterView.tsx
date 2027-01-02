@@ -21,7 +21,12 @@ export type { PublishCenterViewProps, PublishSubTab } from './publishCenter/type
 export function PublishCenterView(props: PublishCenterViewProps): ReactElement {
   const { project, chapters, onJumpToWriter, onSendChapterToDeAi } = props;
   const model = usePublishCenter(props);
-  const reloadCreatorPortal = (): Promise<unknown> => props.api.reloadCreatorPortal();
+  const reloadCreatorPortal = async (): Promise<void> => {
+    const res = await props.api.reloadCreatorPortal();
+    if (!res.ok) {
+      await model.openOrSyncPortalView(model.activePlatform);
+    }
+  };
 
   return (
     <div className="p-6 max-w-[1600px] mx-auto space-y-5">

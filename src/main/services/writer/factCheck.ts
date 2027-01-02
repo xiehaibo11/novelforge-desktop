@@ -50,13 +50,16 @@ const quotes = (text: string): string => text.replace(/[^“”「」"【】]/g,
 function buildMaterial(source: FactSource, text: string): string {
   const written = source.priorChapters.filter((c) => c.chapterNo < source.chapterNo && c.content.trim());
   const earlier = recallPassages(written.slice(0, -PRIOR_CHAPTERS), text, MAX_RECALL_CHARS);
-  // 重写或精修中间的章节时，账本和人物处境已经记到后面去了，拿来核对只会冤枉人；人物身份不会变，照给
-  const ledgerIsPrior = source.storyLedger?.chapterEvents.every((e) => e.chapterNo < source.chapterNo) ?? false;
+  // 重写或精修中间的章节时，账本实时状态与人物处境已记到后面去了，但世界观死规则始终有效
+  const ledgerIsPrior =
+    source.storyLedger !== undefined &&
+    source.storyLedger.chapterEvents.length > 0 &&
+    source.storyLedger.chapterEvents.every((e) => e.chapterNo < source.chapterNo);
   return [
     earlier ? `【更早章节里相关的段落】\n${earlier}` : '',
     ...written.slice(-PRIOR_CHAPTERS).map((c) => `【${c.title}】\n${c.content.trim()}`),
     source.existingText?.trim() ? `【本章前半】\n${source.existingText.trim()}` : '',
-    ledgerIsPrior ? formatStoryLedgerContext(source.storyLedger) : '',
+    formatStoryLedgerContext(source.storyLedger, source.chapterNo, text),
     source.characters.length > 0 ? formatCharacterSummary(source.characters, text, ledgerIsPrior) : '',
   ]
     .filter((block) => block.length > 0)
@@ -95,9 +98,12 @@ export async function fixConflicts(
     );
   const reply = await ask('你是网文出版社的校对，专查前后矛盾。', prompt, 3200);
 
+  if (!isRecord(reply) || !Array.isArray(reply.conflicts)) {
+    throw new Error('核对结果缺少冲突列表，不能判定通过');
+  }
   const evidence = bare(material);
   const found: (FactFix & { readonly sentence: NumberedSentence; readonly before: string })[] = [];
-  for (const item of isRecord(reply) && Array.isArray(reply.conflicts) ? reply.conflicts : []) {
+  for (const item of reply.conflicts) {
     if (!isRecord(item) || found.length >= MAX_FIXES) continue;
     const [before, from, to, why] = [item.before, item.from, item.to, item.why].map((v) => (typeof v === 'string' ? v.trim() : ''));
     const sentence = sentences[Number(item.n) - 1];
@@ -128,12 +134,23 @@ export async function fixConflicts(
     ].join('\n\n'),
     800,
   );
-  const numbersOf = (list: unknown): ReadonlySet<number> => new Set(Array.isArray(list) ? list.map(Number) : []);
-  const toFix = [...numbersOf(isRecord(verdict) ? verdict.fix : [])];
+  // 允许模型省略空分类。只采纳有证据且编号有效的意见，忽略夹带的无效编号。
+  if (!isRecord(verdict) || (verdict.fix === undefined && verdict.ask === undefined)) {
+    throw new Error('复核结果不完整，原文保留待核');
+  }
+  const numbersOf = (list: unknown): ReadonlySet<number> => {
+    if (list === undefined) return new Set();
+    if (!Array.isArray(list)) throw new Error('复核分类不是列表，原文保留待核');
+    const ids = list.filter((id) => typeof id === 'number' || typeof id === 'string')
+      .map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= found.length);
+    if (list.length && !ids.length) throw new Error('复核编号均无效，原文保留待核');
+    return new Set(ids);
+  };
+  const toFix = [...numbersOf(verdict.fix)];
   // 本章自己写的两个数打架，先写的那个未必对：后文常按后一个数算账，照先写的改会错得更多，留给作者定
   const ownCount = toFix.filter((n) => found[n - 1] && COUNT.test(found[n - 1].from) && !evidence.includes(bare(found[n - 1].before)));
-  const real = new Set(toFix.filter((n) => !ownCount.includes(n)));
-  const unsure = new Set([...numbersOf(isRecord(verdict) ? verdict.ask : []), ...ownCount]);
+  const unsure = new Set([...numbersOf(verdict.ask), ...ownCount]);
+  const real = new Set(toFix.filter((n) => !unsure.has(n)));
   const fixes: FactFix[] = [];
   // 同一句可能要改几处：记住改到一半的样子，后面的只在这句里找，不碰同段别的句子
   const current = new Map<NumberedSentence, string>();

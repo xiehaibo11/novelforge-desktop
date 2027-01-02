@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { reconcileChapterEvents } from '@shared/chapterMemory';
 import { polishSkipReason } from '@shared/chapterPolish';
 import type { DesktopApi } from '@shared/ipc';
 import type { ChapterItem } from '@shared/types';
@@ -39,11 +40,11 @@ export function useBatchPolish(api: DesktopApi, session: AppSession, notify: App
 
   const putChapter = useCallback(
     (projectId: string, chapter: ChapterItem): void =>
-      setWorkspace((prev) =>
-        prev && prev.project.id === projectId
-          ? { ...prev, chapters: prev.chapters.map((c) => (c.id === chapter.id ? chapter : c)) }
-          : prev,
-      ),
+      setWorkspace((prev) => {
+        if (!prev || prev.project.id !== projectId) return prev;
+        const next = prev.chapters.map((c) => c.id === chapter.id ? chapter : c);
+        return { ...prev, chapters: next, storyLedger: reconcileChapterEvents(prev.storyLedger, prev.chapters, next) };
+      }),
     [setWorkspace],
   );
 

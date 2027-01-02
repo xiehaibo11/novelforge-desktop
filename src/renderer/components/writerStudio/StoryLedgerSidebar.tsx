@@ -1,7 +1,7 @@
 import { BookOpen, Database, Plus, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
-import type { StoryLedger } from '@shared/types';
+import type { StoryLedger, WritingWeightConfig } from '@shared/types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
@@ -9,12 +9,18 @@ import { Input } from '../ui/Input';
 import { isEnterKey } from '@renderer/components/ui/keyboard';
 import { Spinner } from '../ui/Spinner';
 import { Textarea } from '../ui/Textarea';
+import { WritingWeightControl } from '../WritingWeightControl';
+import { IrreversibleFactsCard } from './IrreversibleFactsCard';
 
 // 「新增一条」那一行的输入框和小删除叉
 const ADD_INPUT = 'flex-1 min-w-0 w-auto px-2 text-xs bg-surface';
 const REMOVE_BUTTON = 'p-0 rounded text-slate-500';
 
 export interface StoryLedgerSidebarProps {
+  chapterNo?: number;
+  writingWeights?: WritingWeightConfig;
+  savingWritingWeights?: boolean;
+  onSaveWritingWeights?: (next: WritingWeightConfig | undefined, message: string) => void;
   ledger: StoryLedger;
   extracting: boolean;
   saving: boolean;
@@ -24,6 +30,10 @@ export interface StoryLedgerSidebarProps {
 }
 
 export function StoryLedgerSidebar({
+  chapterNo = 1,
+  writingWeights,
+  savingWritingWeights = false,
+  onSaveWritingWeights,
   ledger,
   extracting,
   saving,
@@ -33,6 +43,7 @@ export function StoryLedgerSidebar({
 }: StoryLedgerSidebarProps): ReactElement {
   const [newItem, setNewItem] = useState<string>('');
   const [newRule, setNewRule] = useState<string>('');
+  const [showAllEvents, setShowAllEvents] = useState<boolean>(false);
 
   function commitPatch(patch: Partial<StoryLedger>): void {
     onSaveLedger({
@@ -75,6 +86,9 @@ export function StoryLedgerSidebar({
       </Button>
 
       <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+        {onSaveWritingWeights && (
+          <WritingWeightControl compact chapterNo={chapterNo} value={writingWeights} saving={savingWritingWeights} onSave={onSaveWritingWeights} />
+        )}
         {/* Time & Location + Protagonist State */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-2">
           <div>
@@ -203,6 +217,13 @@ export function StoryLedgerSidebar({
           )}
         </div>
 
+        {/* Irreversible Facts (visible & editable so bad AI extractions can always be removed) */}
+        <IrreversibleFactsCard
+          facts={ledger.irreversibleFacts ?? []}
+          disabled={extracting}
+          onChange={(nextFacts) => commitPatch({ irreversibleFacts: nextFacts })}
+        />
+
         {/* Few-Shot Style Sample */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-1.5">
           <div className="flex items-center justify-between gap-1">
@@ -227,17 +248,30 @@ export function StoryLedgerSidebar({
 
         {/* Chapter Events Timeline */}
         <div className="p-3 rounded-xl bg-panel/70 border border-border space-y-2">
-          <span className="block text-[11px] font-semibold text-slate-200">
-            前文剧情脉络 ({ledger.chapterEvents.length} 章)
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="block text-[11px] font-semibold text-slate-200">
+              前文剧情脉络 ({showAllEvents || ledger.chapterEvents.length <= 6
+                ? `共 ${ledger.chapterEvents.length} 章`
+                : `最近 6 / 共 ${ledger.chapterEvents.length} 章`})
+            </span>
+            {ledger.chapterEvents.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllEvents((prev) => !prev)}
+                className="text-[10px] text-cyber-ink hover:underline"
+              >
+                {showAllEvents ? '收起' : '展开全部'}
+              </button>
+            )}
+          </div>
           {ledger.chapterEvents.length === 0 ? (
             <p className="text-[11px] text-slate-500">
               每写完一章点顶部「自动同步记忆账本」，后续章节自动延续时间线与人物关系。
             </p>
           ) : (
             <div className="space-y-1.5">
-              {ledger.chapterEvents
-                .slice(-6)
+              {(showAllEvents ? ledger.chapterEvents : ledger.chapterEvents.slice(-6))
+                .slice()
                 .reverse()
                 .map((ev) => (
                   <div

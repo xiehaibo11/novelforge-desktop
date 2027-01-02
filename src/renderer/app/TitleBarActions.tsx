@@ -1,4 +1,4 @@
-import type { Dispatch, ReactElement, SetStateAction } from 'react';
+import { useSyncExternalStore, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import { Cpu, Download, QrCode, Zap } from 'lucide-react';
 import type { CreateProjectRequest, WorkspaceState } from '@shared/types';
 import { Badge } from '@renderer/components/ui/Badge';
@@ -6,6 +6,8 @@ import { Button } from '@renderer/components/ui/Button';
 import { Spinner } from '@renderer/components/ui/Spinner';
 import { getLlmStatusBadgeText } from './appHelpers';
 import type { BackgroundStatus, NavTab, PublishSubTab } from './appTypes';
+import { WriterProgressText } from './SessionViews';
+import type { WriterStatus } from './sessionText';
 import { ProjectSwitcherMenu } from './ProjectSwitcherMenu';
 
 export interface TitleBarActionsProps {
@@ -16,9 +18,9 @@ export interface TitleBarActionsProps {
   readonly projectMenuOpen: boolean;
   readonly setProjectMenuOpen: Dispatch<SetStateAction<boolean>>;
   readonly setPublishInitialSubTab: Dispatch<SetStateAction<PublishSubTab>>;
-  readonly writerBgStatus: BackgroundStatus | null;
+  readonly writerStatus: WriterStatus;
   readonly videoBgStatus: BackgroundStatus | null;
-  readonly isElectron: boolean;
+  readonly hasDesktopApi: boolean;
   readonly hasLlmConfigured: boolean;
   readonly exportingProject: boolean;
   readonly handleExportWholeProject: () => Promise<void>;
@@ -38,9 +40,9 @@ export function TitleBarActions({
   projectMenuOpen,
   setProjectMenuOpen,
   setPublishInitialSubTab,
-  writerBgStatus,
+  writerStatus,
   videoBgStatus,
-  isElectron,
+  hasDesktopApi,
   hasLlmConfigured,
   exportingProject,
   handleExportWholeProject,
@@ -51,6 +53,7 @@ export function TitleBarActions({
   handleDeleteProject,
   handleCreateProject,
 }: TitleBarActionsProps): ReactElement {
+  const writing = useSyncExternalStore(writerStatus.subscribe, writerStatus.busy);
   return (
     <>
       {/* Quick 1-click entry to 8-platform QR-code creator login center */}
@@ -83,7 +86,7 @@ export function TitleBarActions({
         handleCreateProject={handleCreateProject}
       />
 
-      {writerBgStatus?.active && activeTab !== 'writer' && (
+      {writing && activeTab !== 'writer' && (
         <Button
           variant="tinted"
           tone="accent"
@@ -93,7 +96,7 @@ export function TitleBarActions({
           className="animate-pulse"
         >
           <Spinner />
-          <span className="max-w-[190px] truncate">后台写作：{writerBgStatus.label}</span>
+          <span className="max-w-[190px] truncate">后台写作：<WriterProgressText status={writerStatus} /></span>
         </Button>
       )}
 
@@ -111,7 +114,7 @@ export function TitleBarActions({
         </Button>
       )}
 
-      {!isElectron && (
+      {!hasDesktopApi && (
         <Badge tone="warning" size="md" pill={false} className="hidden md:inline-flex px-2 py-1 font-medium">
           预览模式
         </Badge>

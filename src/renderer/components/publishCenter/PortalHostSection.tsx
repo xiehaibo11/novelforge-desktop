@@ -24,7 +24,11 @@ export function PortalHostSection({
     <section className="rounded-2xl bg-surface border border-border p-5 flex flex-col items-start justify-center gap-3 min-h-[180px]">
       <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
         {portalLoading ? <Spinner className="w-4 h-4 text-accent" /> : <AppWindow className="w-4 h-4 text-accent-ink" />}
-        {portalLoading ? `正在打开 ${meta.label} 官方后台…` : `${meta.label} 官方后台已在独立窗口中打开`}
+        {portalLoading
+          ? `正在打开 ${meta.label} 官方后台…`
+          : portalError
+            ? `${meta.label} 官方后台未能打开`
+            : `${meta.label} 官方后台已在独立窗口中打开`}
       </div>
       <p className="text-xs text-slate-400">
         后台窗口与一键发番茄共用登录态。关掉窗口后，点下面的按钮即可重新打开（{meta.url}）。

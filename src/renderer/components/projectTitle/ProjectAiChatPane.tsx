@@ -4,6 +4,7 @@ import { Send, Square } from 'lucide-react';
 import type { DeconstructedBook, SkillSettingsConfig } from '@shared/types';
 import { SkillEditorModal } from '../SkillEditorModal';
 import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
 import { isEnterKey } from '../ui/keyboard';
 import { Textarea } from '../ui/Textarea';
 import { ChatMessageList } from './ChatMessageList';
@@ -13,6 +14,7 @@ import type { ProjectChatController } from './useProjectChat';
 
 export interface ProjectAiChatPaneProps {
   readonly chat: ProjectChatController;
+  readonly stretchToSibling?: boolean;
   readonly selectedTitle?: string;
   readonly skillSettings?: SkillSettingsConfig;
   readonly deconstructedBooks: readonly DeconstructedBook[];
@@ -24,6 +26,7 @@ export interface ProjectAiChatPaneProps {
 
 export function ProjectAiChatPane({
   chat,
+  stretchToSibling = false,
   selectedTitle = '',
   skillSettings,
   deconstructedBooks,
@@ -42,7 +45,14 @@ export function ProjectAiChatPane({
   const messages = chat.session?.messages ?? [];
 
   return (
-    <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col h-[calc(100vh-190px)] min-h-[600px]">
+    <section
+      className={cn(
+        'bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col',
+        stretchToSibling
+          ? 'h-[calc(100vh-190px)] min-h-[600px] xl:h-auto xl:min-h-0 xl:absolute xl:inset-0'
+          : 'h-[calc(100vh-190px)] min-h-[600px]',
+      )}
+    >
       <ChatTopToolbar
         creationMode={creationMode}
         derivativeSubMode={derivativeSubMode}

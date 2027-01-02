@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { FanqieBatchResponse, FanqieFetchResponse, WorkspaceState } from '@shared/types';
+import { createSessionText, createWriterStatus, type SessionText, type WriterStatus } from './sessionText';
 import type { BackgroundStatus, NavTab, PublishSubTab } from './appTypes';
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -20,8 +21,7 @@ export interface AppSession {
   readonly setActiveTab: Setter<NavTab>;
   readonly visitedTabs: NavTab[];
   readonly setVisitedTabs: Setter<NavTab[]>;
-  readonly writerBgStatus: BackgroundStatus | null;
-  readonly setWriterBgStatus: Setter<BackgroundStatus | null>;
+  readonly writerStatus: WriterStatus;
   readonly videoBgStatus: BackgroundStatus | null;
   readonly setVideoBgStatus: Setter<BackgroundStatus | null>;
   readonly isEditingTitle: boolean;
@@ -38,8 +38,8 @@ export interface AppSession {
   readonly setFanqieResponse: Setter<FanqieFetchResponse | null>;
   readonly fanqieBatchResponse: FanqieBatchResponse | null;
   readonly setFanqieBatchResponse: Setter<FanqieBatchResponse | null>;
-  readonly deAiEditorText: string;
-  readonly setDeAiEditorText: Setter<string>;
+  readonly deAiBuffer: SessionText;
+  readonly setDeAiEditorText: SessionText['write'];
   readonly activeChapterId: string | null;
   readonly setActiveChapterId: Setter<string | null>;
   readonly linkedDeAiChapterId: string | null;
@@ -66,7 +66,7 @@ export function useAppSession(): AppSession {
 
   const [activeTab, setActiveTab] = useState<NavTab>('project');
   const [visitedTabs, setVisitedTabs] = useState<NavTab[]>(['project']);
-  const [writerBgStatus, setWriterBgStatus] = useState<BackgroundStatus | null>(null);
+  const [writerStatus] = useState(createWriterStatus);
   const [videoBgStatus, setVideoBgStatus] = useState<BackgroundStatus | null>(null);
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function useAppSession(): AppSession {
   const [workspaceResetVersion, setWorkspaceResetVersion] = useState<number>(0);
   const [fanqieResponse, setFanqieResponse] = useState<FanqieFetchResponse | null>(null);
   const [fanqieBatchResponse, setFanqieBatchResponse] = useState<FanqieBatchResponse | null>(null);
-  const [deAiEditorText, setDeAiEditorText] = useState<string>('');
+  const [deAiBuffer] = useState(createSessionText);
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [linkedDeAiChapterId, setLinkedDeAiChapterId] = useState<string | null>(null);
   const [preselectedFusionIds, setPreselectedFusionIds] = useState<string[] | null>(null);
@@ -107,8 +107,7 @@ export function useAppSession(): AppSession {
     setActiveTab,
     visitedTabs,
     setVisitedTabs,
-    writerBgStatus,
-    setWriterBgStatus,
+    writerStatus,
     videoBgStatus,
     setVideoBgStatus,
     isEditingTitle,
@@ -125,8 +124,8 @@ export function useAppSession(): AppSession {
     setFanqieResponse,
     fanqieBatchResponse,
     setFanqieBatchResponse,
-    deAiEditorText,
-    setDeAiEditorText,
+    deAiBuffer,
+    setDeAiEditorText: deAiBuffer.write,
     activeChapterId,
     setActiveChapterId,
     linkedDeAiChapterId,

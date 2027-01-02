@@ -30,7 +30,7 @@ const chapter = (id: string, patch: Partial<ChapterItem> = {}): ChapterItem => (
 });
 
 const goodAnswers = {
-  detect: () => verdict(52, [{ n: 1 }]),
+  detect: (prompt = '') => prompt.includes('前后打架') ? JSON.stringify({ conflicts: [] }) : verdict(52, [{ n: 1 }]),
   proofread: () => JSON.stringify({ slips: [
     { n: 2, reason: '错别字', fix: '天水改添水，馄屯改馄饨' },
     { n: 3, reason: '收尾平淡', fix: '留个悬念' },

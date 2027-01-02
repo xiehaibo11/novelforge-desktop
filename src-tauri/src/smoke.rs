@@ -23,6 +23,7 @@ const DEADLINE: Duration = Duration::from_secs(90);
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SmokeInfo {
+    desktop_only: bool,
     stream_url: String,
     stream_text: String,
 }
@@ -47,6 +48,7 @@ pub fn setup(app: &AppHandle) -> std::io::Result<()> {
         std::process::exit(1);
     });
     app.manage(SmokeState(Some(SmokeInfo {
+        desktop_only: std::env::var("NOVELFORGE_DESKTOP_SMOKE").as_deref() == Ok("1"),
         stream_url: format!("http://127.0.0.1:{port}/stream"),
         stream_text: stream_text(),
     })));

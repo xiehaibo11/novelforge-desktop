@@ -1,5 +1,5 @@
 import { CheckSquare, Download, FileCode2, Square, Wand2 } from 'lucide-react';
-import type { Dispatch, ReactElement, SetStateAction } from 'react';
+import { useMemo, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import type {
   ChapterPublishStatus,
   ChapterItem,
@@ -16,7 +16,8 @@ import { PublishFooter } from './PublishFooter';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
-import { countWords, pendingChapterIds } from './publishHelpers';
+import { chapterMetrics } from '../../app/chapterMetrics';
+import { pendingChapterIds } from './publishHelpers';
 import type { PublishSubTab } from './types';
 
 export interface ChapterQueueCardProps extends UsedAiSelectProps {
@@ -68,7 +69,9 @@ export function ChapterQueueCard({
   usedAi,
   setUsedAi,
 }: ChapterQueueCardProps): ReactElement {
-  const pendingIds = pendingChapterIds(chapters);
+  const pendingIds = useMemo(() => pendingChapterIds(chapters), [chapters]);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const { words } = chapterMetrics(chapters);
   return (
     <div className="p-4 rounded-2xl bg-surface border border-border space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/80">
@@ -80,7 +83,7 @@ export function ChapterQueueCard({
             title="全选待发的章；已发布的和还没写的不勾"
             className="font-medium text-slate-200"
           >
-            {pendingIds.length > 0 && pendingIds.every((id) => selectedIds.includes(id)) ? (
+            {pendingIds.length > 0 && pendingIds.every((id) => selectedSet.has(id)) ? (
               <CheckSquare className="w-3.5 h-3.5 text-accent" />
             ) : (
               <Square className="w-3.5 h-3.5 text-slate-400" />
@@ -127,8 +130,8 @@ export function ChapterQueueCard({
 
       <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
         {chapters.map((ch) => {
-          const selected = selectedIds.includes(ch.id);
-          const wc = countWords(ch.content);
+          const selected = selectedSet.has(ch.id);
+          const wc = words.get(ch.id) ?? 0;
           const pubState: ChapterPublishStatus = ch.publishStatus ?? 'unpublished';
           const badge = PUBLISH_STATUS_BADGE[pubState];
           const gate = qualityResults[ch.id];
@@ -136,7 +139,7 @@ export function ChapterQueueCard({
           return (
             <div
               key={ch.id}
-              className={`p-3 rounded-xl border transition-all flex flex-wrap items-center justify-between gap-3 ${
+              className={`nf-publish-row p-3 rounded-xl border transition-colors flex flex-wrap items-center justify-between gap-3 ${
                 selected
                   ? 'bg-accent/10 border-accent/50'
                   : 'bg-panel/60 border-border hover:border-slate-600'
@@ -192,6 +195,9 @@ export function ChapterQueueCard({
                     )}
                     {pubState === 'failed' && ch.publishError && (
                       <span className="text-danger">没发成功：{ch.publishError}</span>
+                    )}
+                    {(ch.incompleteReason || ch.reviewReason) && (
+                      <span className="text-warning">待核稿 · {ch.incompleteReason || ch.reviewReason} 请点「编辑正文」。</span>
                     )}
                     {openFactDoubts(ch).length > 0 && (
                       <span className="text-warning">⚠ {openFactDoubts(ch).length} 处前后可能对不上，点「编辑正文」看</span>

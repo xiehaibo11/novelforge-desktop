@@ -4,9 +4,9 @@ import type { ChapterItem, ChapterSceneBeat } from '../../../shared/types';
 /** 对白一句一行太碎，凑到这么长才算一段 */
 const PASSAGE_CHARS = 160;
 const PER_PART = 3;
-/** 四十章的梗概约 5000 字，再长每一幕都要多等 */
-const MAX_SUMMARY_CHARS = 5000;
-const MAX_PASSAGE_CHARS = 5000;
+/** 六十章左右的梗概与关键旧段尽量带全，避免上游写纲与写完查错出现视野不对称 */
+const MAX_SUMMARY_CHARS = 6500;
+const MAX_PASSAGE_CHARS = 7500;
 
 /** 中文没有空格，按相邻两个字来比 */
 function pairsOf(text: string): ReadonlySet<string> {
@@ -41,8 +41,22 @@ interface CachedCorpus {
   readonly rank: (query: string) => Ranked[];
 }
 
-let cachedPassages: CachedCorpus | null = null;
-let cachedSummaries: CachedCorpus | null = null;
+const MAX_CACHE_SLOTS = 3;
+const passageCache: CachedCorpus[] = [];
+const summaryCache: CachedCorpus[] = [];
+
+function getCached(pool: CachedCorpus[], key: string, build: () => CachedCorpus): CachedCorpus {
+  const hitIdx = pool.findIndex((c) => c.key === key);
+  if (hitIdx >= 0) {
+    const [hit] = pool.splice(hitIdx, 1);
+    pool.unshift(hit);
+    return hit;
+  }
+  const created = build();
+  pool.unshift(created);
+  if (pool.length > MAX_CACHE_SLOTS) pool.pop();
+  return created;
+}
 
 function hashText(hash: number, text: string, step = 1): number {
   let h = hash;
@@ -106,12 +120,12 @@ export function pickRelated<T>(items: readonly T[], textOf: (item: T) => string,
 
 /** 从 chapters 里挑出和 query 有关的原文，按章排好；query 每一小段各自去找，免得只围着一件事转 */
 export function recallPassages(chapters: readonly ChapterItem[], query: string, maxChars: number): string {
+  if (chapters.length === 0 || !query.trim() || maxChars <= 0) return '';
   const key = corpusKey(chapters, false);
-  if (cachedPassages?.key !== key) {
+  const { docs: passages, rank } = getCached(passageCache, key, () => {
     const docs = chapters.flatMap((c) => toPassages(c.content).map((text) => `〔第${c.chapterNo}章〕${text}`));
-    cachedPassages = { key, docs, rank: rankerFor(docs) };
-  }
-  const { docs: passages, rank } = cachedPassages;
+    return { key, docs, rank: rankerFor(docs) };
+  });
   const best = new Map<number, number>();
   for (const part of toPassages(query)) {
     for (const { index, score } of rank(part).slice(0, PER_PART)) {
@@ -122,19 +136,39 @@ export function recallPassages(chapters: readonly ChapterItem[], query: string, 
   return fit(passages, ranked, maxChars);
 }
 
-/** 动笔前递给新来的 AI：前面每一章的梗概，和这一章会碰到的旧事原文；几百章的梗概放不下时只留最相关的 */
-export function formatEarlierChapters(chapters: readonly ChapterItem[] | undefined, chapterNo: number, query: string): string {
-  const prior = (chapters ?? []).filter((c) => c.chapterNo < chapterNo && c.content.trim());
-  const summaryChapters = prior.filter((c) => c.chapterSummary);
+/** 仅按相关性抽取前面各章的剧情梗概（不附原文段落，供前置核对做互斥分区避免重复） */
+export function formatEarlierSummaries(
+  chapters: readonly ChapterItem[] | undefined,
+  chapterNo: number,
+  query: string,
+  maxChars = MAX_SUMMARY_CHARS,
+): string {
+  const summaryChapters = (chapters ?? []).filter(
+    (c) => c.chapterNo < chapterNo && c.content.trim() && c.chapterSummary,
+  );
+  if (summaryChapters.length === 0) return '';
   const sKey = corpusKey(summaryChapters, true);
-  if (cachedSummaries?.key !== sKey) {
+  const cached = getCached(summaryCache, sKey, () => {
     const docs = summaryChapters.map((c) => `第${c.chapterNo}章：${c.chapterSummary}`);
-    cachedSummaries = { key: sKey, docs, rank: rankerFor(docs) };
-  }
-  const digest = fit(cachedSummaries.docs, cachedSummaries.rank(query), MAX_SUMMARY_CHARS);
-  const passages = recallPassages(prior, query, MAX_PASSAGE_CHARS);
+    return { key: sKey, docs, rank: rankerFor(docs) };
+  });
+  const digest = fit(cached.docs, cached.rank(query), maxChars);
+  return digest ? `【前面各章梗概】\n${digest}` : '';
+}
+
+/** 动笔前递给新来的 AI：前面每一章的梗概，和这一章会碰到的旧事原文；excludeRecent 可排除已另附实录的最近几章防重复 */
+export function formatEarlierChapters(
+  chapters: readonly ChapterItem[] | undefined,
+  chapterNo: number,
+  query: string,
+  excludeRecent = 0,
+): string {
+  const prior = (chapters ?? []).filter((c) => c.chapterNo < chapterNo && c.content.trim());
+  const digestBlock = formatEarlierSummaries(prior, chapterNo, query, MAX_SUMMARY_CHARS);
+  const pool = excludeRecent > 0 ? prior.slice(0, -excludeRecent) : prior;
+  const passages = recallPassages(pool, query, MAX_PASSAGE_CHARS);
   return [
-    digest ? `【前面各章梗概】\n${digest}` : '',
+    digestBlock,
     passages ? `【前面写过的相关原文 · 提到这些旧事时，人名、地点、日子、数目、输赢照这里写，别把句子搬进正文】\n${passages}` : '',
   ]
     .filter((block) => block.length > 0)

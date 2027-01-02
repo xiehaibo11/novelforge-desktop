@@ -7,6 +7,7 @@ import { call } from './invoke';
 import { checkCsp, checkLocalMedia, checkNavigationGuard } from './smokeShell';
 
 export interface SmokeInfo {
+  readonly desktopOnly: boolean;
   /** Rust 临时起的本地服务：分块返回一段中文，其中一个汉字被切在两块之间 */
   readonly streamUrl: string;
   readonly streamText: string;
@@ -80,7 +81,11 @@ async function checkWorkspace(): Promise<string> {
 }
 
 export async function runSmokeChecks(info: SmokeInfo): Promise<void> {
-  const steps: readonly (readonly [string, () => Promise<string | void>])[] = [
+  const steps: readonly (readonly [string, () => Promise<string | void>])[] = info.desktopOnly ? [
+    ['桌面交互', async () => (await import('./smokeDesktop')).checkDesktop()],
+    ['文件', checkFiles],
+    ['流式传输', () => checkStream(info)],
+  ] : [
     // 放最前：策略配错时别的检查只会报出看不懂的失败
     ['安全策略', () => checkCsp(info.streamUrl)],
     ['文件', checkFiles],

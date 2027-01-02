@@ -39,8 +39,8 @@ export function FusionBookAssetsPanel({
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
 
   return (
-    <section className="w-full lg:w-[42%] bg-surface border border-border rounded-2xl p-4 space-y-4">
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/80">
+    <section className="w-full bg-surface border border-border rounded-2xl p-4 flex flex-col gap-3.5 xl:absolute xl:inset-0">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/80 shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center">
             <Layers className="w-4 h-4 text-accent-ink" />
@@ -90,7 +90,7 @@ export function FusionBookAssetsPanel({
       </div>
 
       {deconstructedBooks.length === 0 ? (
-        <div className="py-14 px-4 text-center rounded-xl border border-dashed border-border bg-panel/30 space-y-3">
+        <div className="flex-1 flex flex-col items-center justify-center py-10 px-4 text-center rounded-xl border border-dashed border-border bg-panel/30 space-y-3">
           <div className="w-11 h-11 rounded-2xl bg-panel border border-border mx-auto flex items-center justify-center">
             <BookMarked className="w-5 h-5 text-slate-500" />
           </div>
@@ -118,7 +118,7 @@ export function FusionBookAssetsPanel({
           </div>
         </div>
       ) : (
-        <div className="space-y-3 max-h-[calc(100vh-250px)] overflow-y-auto pr-1">
+        <div className="flex-1 min-h-0 max-h-[620px] xl:max-h-none overflow-y-auto space-y-3 pr-1">
           {deconstructedBooks.map((book) => (
             <FusionBookCard
               key={book.id}

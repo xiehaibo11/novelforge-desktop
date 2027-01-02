@@ -1,5 +1,5 @@
 import type { RefObject, Dispatch, SetStateAction } from 'react';
-import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, ProjectSummary, SkillSettingsConfig, StoryLedger, WriterFusionDna, WriterProgressEvent } from '@shared/types';
+import type { ChapterItem, ChapterStatus, ChapterSceneBeat, ChapterReviewReport, CharacterCard, CharacterRole, ContinuationDirection, DeconstructedBook, ForeshadowItem, FusionBlueprint, LaunchFromBlueprintRequest, NovelProject, ProjectSummary, SkillSettingsConfig, StoryLedger, WriterFusionDna, WriterProgressEvent, WritingWeightConfig } from '@shared/types';
 import type { DesktopApi } from '@shared/ipc';
 import type { BibleTab } from './constants';
 
@@ -241,6 +241,8 @@ export interface ContinuousWritingActions {
 export interface ProjectActions {
   readonly savingWriterSkills: boolean;
   readonly handleSaveWriterSkills: (nextIds: string[] | undefined, doneMessage: string) => Promise<void>;
+  readonly savingWritingWeights: boolean;
+  readonly handleSaveWritingWeights: (next: WritingWeightConfig | undefined, doneMessage: string) => Promise<void>;
   readonly handleOpenExternalUrl: (url: string) => void;
   readonly handleTriggerResetMemory: (forceDirect?: boolean) => Promise<void>;
   readonly handleGenerateNextOutline: () => Promise<void>;

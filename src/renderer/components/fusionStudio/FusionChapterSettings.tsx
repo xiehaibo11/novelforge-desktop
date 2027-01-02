@@ -47,7 +47,7 @@ export function FusionChapterSettings({ config, selection }: FusionChapterSettin
     <>
       <div className="space-y-2 pt-2 border-t border-border/70">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-slate-200">题材方向与细纲规模</span>
+          <span className="text-xs font-semibold text-slate-200">细纲规模</span>
           <div className="flex flex-wrap items-center gap-1.5">
             <SegmentedControl<string>
               aria-label="细纲规模"
@@ -135,21 +135,24 @@ export function FusionChapterSettings({ config, selection }: FusionChapterSettin
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {FUSION_GENRE_OPTIONS.map((opt) => {
-          const active = genreFocus === opt.value;
-          return (
-            <ToggleChip
-              key={opt.value}
-              selected={active}
-              title={opt.desc}
-              onClick={() => setGenreFocus(opt.value)}
-              className={cn('text-xs', !active && 'bg-surface text-slate-400 font-normal hover:text-slate-200')}
-            >
-              {opt.label}
-            </ToggleChip>
-          );
-        })}
+      <div className="space-y-1.5 pt-2 border-t border-border/70">
+        <span className="block text-xs font-semibold text-slate-200">题材方向</span>
+        <div className="flex flex-wrap gap-1.5">
+          {FUSION_GENRE_OPTIONS.map((opt) => {
+            const active = genreFocus === opt.value;
+            return (
+              <ToggleChip
+                key={opt.value}
+                selected={active}
+                title={opt.desc}
+                onClick={() => setGenreFocus(opt.value)}
+                className={cn('text-xs', !active && 'bg-surface text-slate-400 font-normal hover:text-slate-200')}
+              >
+                {opt.label}
+              </ToggleChip>
+            );
+          })}
+        </div>
       </div>
     </>
   );

@@ -21,7 +21,14 @@ export interface PlatformFileStat {
   readonly isDirectory: boolean;
 }
 
+export interface BookCounts {
+  readonly chapterCount: number;
+  readonly totalWordCount: number;
+}
+
 export interface PlatformFs {
+  /** 只读当前书库的存档文件名，按入参顺序返回。缺失或需完整恢复的一项返回 null。 */
+  readBookCounts?(names: readonly string[]): Promise<readonly (BookCounts | null)[]>;
   readText(path: string): Promise<string>;
   readBytes(path: string): Promise<Uint8Array>;
   /** 普通写入，父目录不存在就建。只给可以重新生成的文件用 */

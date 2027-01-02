@@ -53,7 +53,7 @@ describe('防低质与防同质化全链路护栏（立项体检 + 细纲/审稿
       starterChapters: [
         {
           chapterNo: 1,
-          title: '第1章：发案当场遭撤保，寒门童生反抠假结状',
+          title: '第1章：县试当场遭撤保',
           outline: '县试放榜点名遭同窗临阵撤保除籍，当堂拆穿礼房篡改保结日期破绽保住考籍。',
           hook: '走出县学大门触及照壁碑文，青史签到碑激活，同时县衙师爷拦路递来一张陌生名帖。',
         },
@@ -61,6 +61,18 @@ describe('防低质与防同质化全链路护栏（立项体检 + 细纲/审稿
     };
 
     expect(inspectProposalQuality(strongProposal)).toEqual([]);
+
+    // 初始章节标题含违规问号/口水反问或琐碎短语会被拦截
+    const badTitleProposal: ProjectSettingProposal = {
+      ...strongProposal,
+      starterChapters: [
+        {
+          ...strongProposal.starterChapters![0],
+          title: '第1章：半夜凿船带钱了吗？',
+        },
+      ],
+    };
+    expect(inspectProposalQuality(badTitleProposal).some((w) => w.includes('初始章节标题不合规'))).toBe(true);
 
     // 番茄 2026 书名 15 字上限 + 7 标签上限 + 互斥标签拦截
     const tagAndTitleBad: ProjectSettingProposal = {

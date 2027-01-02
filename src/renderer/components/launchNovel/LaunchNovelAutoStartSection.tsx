@@ -24,16 +24,19 @@ export function LaunchNovelAutoStartSection({ blueprint, targetChapterWords, aut
           主角 / 对手角色卡
         </Badge>
         <Badge size="sm" className="font-normal">初始待回收伏笔</Badge>
-        <Badge size="sm" className="font-normal">{blueprint.goldenThreeChapters.length} 章四拍细纲</Badge>
+        <Badge size="sm" className="font-normal">逐章推进 · 先建第 1 章</Badge>
       </div>
 
       {forceChapterOne ? (
         <div className="pt-1 border-t border-border/70 text-xs">
           <span className="font-semibold text-slate-100">
-            第 1 章开篇必须先写：进入写作工坊后自动按番茄平台开篇规范写第 1 章（{targetChapterWords} 字）
+            第 1 章开篇必须先写：先载入第 1 章开篇细纲并按平台规范写满（{targetChapterWords} 字）
           </span>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            开篇黄金三章与内容红线两项平台规范技能强制生效；第 1 章写好之前，其他章节不能生成正文。
+            写完一章后由 AI 结合已写正文与账本逐章续推下一章高质量标题与四拍细纲
+            {blueprint.goldenThreeChapters.length > 1
+              ? `（蓝图其余 ${blueprint.goldenThreeChapters.length - 1} 章脉络留作参考，不一次性灌入空壳目录）。`
+              : '。'}
           </p>
         </div>
       ) : (
@@ -49,7 +52,7 @@ export function LaunchNovelAutoStartSection({ blueprint, targetChapterWords, aut
               进入写作工坊后，立即自动启动「四幕引擎」写满第 {initialStartChapterNo} 章（{targetChapterWords} 字）
             </span>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              不勾选则先进入写作工坊查看/微调角色卡与细纲，准备好后随时点「四幕写满 4000 字」按钮开始。
+              逐章推进：先载入第 1 章开篇细纲，写完一章后由 AI 结合已写正文与账本逐章续推下一章高质量标题与四拍细纲。
             </p>
           </div>
         </label>

@@ -3,6 +3,7 @@
 # 想用别的目录就设 NOVELFORGE_DATA_DIR（绝不能指向正在用的书稿目录，只能是副本）。
 # 多个进程同时调用时排队：vite 会清空 dist/，并行会互相覆盖。
 set -eu
+if [ "${1:-}" = "--desktop" ]; then export NOVELFORGE_DESKTOP_SMOKE=1; fi
 cd "$(dirname "$0")/.."
 mkdir -p src-tauri/target
 LOCK=src-tauri/target/.smoke.lock

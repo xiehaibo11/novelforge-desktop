@@ -115,8 +115,8 @@ export async function getActiveProjectId(ctx: StorageContext): Promise<string> {
 
 export async function resetProjectMemory(ctx: StorageContext, projectId?: string): Promise<WorkspaceState> {
   const registry = await loadOrSeedProjectRegistry(ctx);
-  const target =
-    resolveProjectFromRegistry(registry, projectId) ?? registry.projects[0];
+  const target = resolveProjectFromRegistry(registry, projectId);
+  if (!target) throw new Error('目标作品不存在，未清空任何作品');
   const now = new Date().toISOString();
   const clearedProject: NovelProject = {
     id: target.id,

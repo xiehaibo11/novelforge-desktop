@@ -1,7 +1,7 @@
 // IPC 入参校验：账本抽取、蓝图立项与下一章细纲。
 
 import type { ChapterItem, CharacterCard, DraftOutline, ExtractLedgerRequest, ForeshadowItem, LaunchFromBlueprintRequest, NextChapterOutlineRequest, StoryLedger } from '../../../shared/types';
-import { isFiniteNumber, isRecord, isStringArray, pickWriterSkillIds } from '../guards';
+import { isFiniteNumber, isRecord, isStringArray, pickWriterSkillIds, pickWritingWeights } from '../guards';
 import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseStoryLedger } from './writer';
 
 export function parseExtractLedgerRequest(raw: unknown): ExtractLedgerRequest | null {
@@ -38,6 +38,7 @@ export function parseExtractLedgerRequest(raw: unknown): ExtractLedgerRequest | 
       goldenFinger: raw.project.goldenFinger,
       styles: [...raw.project.styles],
       ...pickWriterSkillIds(raw.project),
+      ...pickWritingWeights(raw.project),
     },
     characters,
     openForeshadows,
@@ -128,7 +129,7 @@ export function parseNextChapterOutlineRequest(raw: unknown): NextChapterOutline
       outlineHook: ch.outlineHook,
       outlineConflict: ch.outlineConflict,
       outlinePayoff: ch.outlinePayoff,
-      content: ch.content.slice(-1500),
+      content: ch.content.slice(-3000),
     });
   }
 
@@ -167,6 +168,7 @@ export function parseNextChapterOutlineRequest(raw: unknown): NextChapterOutline
       goldenFinger: raw.project.goldenFinger,
       styles: [...raw.project.styles],
       ...pickWriterSkillIds(raw.project),
+      ...pickWritingWeights(raw.project),
     },
     recentChapters,
     characters,

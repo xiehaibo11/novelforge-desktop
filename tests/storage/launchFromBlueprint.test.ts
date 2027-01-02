@@ -75,12 +75,14 @@ describe('launchFromBlueprint 样稿与覆盖保护', () => {
     const ws = await storage.launchFromBlueprint({ blueprintId: 'bp-u1', mode: 'new-project' });
 
     expect(ws.project.draftText).toBe('');
+    expect(ws.chapters).toHaveLength(1);
+    expect(ws.chapters[0].chapterNo).toBe(1);
     expect(ws.chapters.every((c) => c.content === '')).toBe(true);
     expect(ws.chapters[0].status).toBe('outline');
     expect(ws.storyLedger.styleSample).toContain('沈砚整了整衣领');
   });
 
-  it('U1：apply-current 的 replace 模式同样不填样稿，细纲全部为 outline', async () => {
+  it('U1：apply-current 的 replace 模式同样只建第 1 章不填样稿，细纲全部为 outline', async () => {
     const storage = new StorageService(await newDir());
     await storage.addFusionBlueprint(makeBlueprint('bp-u1-replace'));
     const ws = await storage.launchFromBlueprint({
@@ -89,7 +91,8 @@ describe('launchFromBlueprint 样稿与覆盖保护', () => {
       chapterMergeMode: 'replace',
     });
     expect(ws.project.draftText).toBe('');
-    expect(ws.chapters).toHaveLength(3);
+    expect(ws.chapters).toHaveLength(1);
+    expect(ws.chapters[0].chapterNo).toBe(1);
     expect(ws.chapters.every((c) => c.content === '' && c.status === 'outline')).toBe(true);
   });
 

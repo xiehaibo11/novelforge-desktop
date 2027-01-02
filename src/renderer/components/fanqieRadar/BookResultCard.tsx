@@ -38,7 +38,7 @@ export function BookResultCard({
   return (
     <article
       key={book.bookId}
-      className={`p-5 rounded-2xl border transition-all flex flex-col justify-between gap-4 ${
+      className={`nf-radar-card p-5 rounded-2xl border transition-colors flex flex-col justify-between gap-4 ${
         isSelected
           ? 'bg-surface border-cyber/65 ring-1 ring-cyber/25'
           : isAdded

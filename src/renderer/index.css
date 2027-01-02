@@ -177,3 +177,21 @@ input[type='range'].studio-slider-cyber::-webkit-slider-thumb:hover {
 .animate-toast-in {
   animation: toast-slide-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* 只在持续更新时为滚动区请求独立合成层。静止后释放，避免长书每张卡片都占用显存。 */
+[data-nf-streaming='true'] {
+  contain: paint;
+  will-change: transform;
+}
+
+/* 屏外卡片跳过排版与绘制，首次显示后记住实际高度。旧 WebKit 保留常规滚动。 */
+@supports (content-visibility: auto) and (contain-intrinsic-block-size: auto 1px) {
+  .nf-publish-row,
+  .nf-radar-card {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 96px;
+  }
+  .nf-radar-card {
+    contain-intrinsic-block-size: auto 260px;
+  }
+}

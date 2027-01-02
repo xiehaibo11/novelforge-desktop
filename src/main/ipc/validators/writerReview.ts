@@ -1,7 +1,7 @@
 // IPC 入参校验：场景规划、章节审阅与修订。
 
 import type { ChapterReviewCategory, ChapterReviewIssue, ChapterReviewRequest, ChapterReviewSeverity, ChapterReviseRequest, CharacterCard, ForeshadowItem, PlanSceneBeatsRequest, StoryLedger } from '../../../shared/types';
-import { isFiniteNumber, isOneOf, isRecord, isStringArray, pickWriterSkillIds } from '../guards';
+import { isFiniteNumber, isOneOf, isRecord, isStringArray, pickWriterSkillIds, pickWritingWeights } from '../guards';
 import { parseChapterItem, parseCharacterCard, parseForeshadowItem, parseStoryLedger } from './writer';
 
 const REVIEW_CATEGORIES: ReadonlySet<ChapterReviewCategory> = new Set<ChapterReviewCategory>([
@@ -60,6 +60,7 @@ export function parsePlanSceneBeatsRequest(raw: unknown): PlanSceneBeatsRequest 
       goldenFinger: raw.project.goldenFinger,
       styles: [...raw.project.styles],
       ...pickWriterSkillIds(raw.project),
+      ...pickWritingWeights(raw.project),
     },
     characters,
     openForeshadows,
@@ -117,6 +118,7 @@ export function parseChapterReviewRequest(raw: unknown): ChapterReviewRequest | 
       goldenFinger: raw.project.goldenFinger,
       styles: [...raw.project.styles],
       ...pickWriterSkillIds(raw.project),
+      ...pickWritingWeights(raw.project),
     },
     characters,
     openForeshadows,

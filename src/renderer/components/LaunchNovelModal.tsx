@@ -79,18 +79,21 @@ export function LaunchNovelModal({
             <span className="flex flex-wrap items-center gap-2">
               <PenTool className="w-4 h-4 text-accent-ink" />
               一键立项，进入小说写作工坊
+              <Badge tone="cyber" size="sm" className="font-semibold">
+                逐章推进 · 先建第 1 章
+              </Badge>
               {blueprint.fullBookReference && (
-                <Badge tone="cyber" size="sm" className="font-semibold">
-                  整书全章参考 · {chapterTotal} 章
+                <Badge size="sm" className="font-normal">
+                  整书脉络参考 · {chapterTotal} 章
                 </Badge>
               )}
             </span>
           }
           description={
             <>
-              将当前融书蓝图的书名、世界观、金手指、角色圣经、伏笔台账与全部{' '}
-              <span className="font-mono text-cyber-ink font-semibold">{chapterTotal}</span> 章细纲完整同步到写作工坊，直接开写单章{' '}
-              <span className="font-mono text-accent-ink font-semibold">{targetChapterWords}</span> 字正文。
+              逐章推进：先载入第 1 章开篇细纲（单章目标{' '}
+              <span className="font-mono text-accent-ink font-semibold">{targetChapterWords}</span>{' '}
+              字），写完一章后由 AI 结合已写正文与账本逐章续推下一章高质量标题与四拍细纲。
             </>
           }
           closeOnOutside={false}

@@ -1,4 +1,5 @@
 // 连续写作：写完一章接着记账、规划、写下一章，直到作者点「停止」。AI 写哪一章和作者正在看哪一章互不影响。
+import { chapterHold } from '@shared/chapterIntegrity';
 import { useEffect, useState } from 'react';
 import type { ChapterItem } from '@shared/types';
 import { createPlaceholderChapter, replaceWith } from './writerStudioHelpers';
@@ -62,6 +63,11 @@ export function useContinuousWriting(ctx: WriterStudioShared & ChapterListAction
    */
   async function writeNextAfter(current: ChapterItem | null): Promise<void> {
     if (!current || writingChapterId !== null) return;
+    const hold = chapterHold(current);
+    if (hold && current.publishStatus !== 'published') {
+      onNotify(`请先核对本章。${hold}`, 'error');
+      return;
+    }
     const hasContent = current.content.trim().length > 0;
     if (!chapterAfter(current.id) && !hasContent) return;
     const originProjectId = projectIdRef.current;
@@ -80,8 +86,8 @@ export function useContinuousWriting(ctx: WriterStudioShared & ChapterListAction
       if (!synced && hasUnsaved && !(await persistChapterList(replaceWith(current)))) return;
       let target = chapterAfter(current.id);
       if (!target) {
-        // 已是最后一章：先建一个待规划的空白章，开写前会按前文自动规划标题与细纲
-        const created = createPlaceholderChapter(chaptersRef.current.length + 1);
+        // 已是最后一章：先建一个待规划的空白章并继承上一章卷名，开写前会按前文自动规划高质量标题与细纲
+        const created = createPlaceholderChapter(chaptersRef.current.length + 1, current.volumeName);
         if (!(await persistChapterList((latest) => [...latest, created]))) return;
         target = created;
       }

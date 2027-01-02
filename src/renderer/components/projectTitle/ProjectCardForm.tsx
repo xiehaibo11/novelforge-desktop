@@ -1,8 +1,9 @@
 import type { Dispatch, FormEvent, ReactElement, SetStateAction } from 'react';
 import { BookOpen, Check, Plus, ShieldCheck, Tag } from 'lucide-react';
 import { AVAILABLE_STYLE_TAGS, BOOK_TAG_GROUPS } from '@shared/constants';
-import type { TitleUniquenessReport } from '@shared/types';
+import type { TitleUniquenessReport, WritingWeightConfig } from '@shared/types';
 import { TitleUniquenessBadge } from '../TitleUniquenessBadge';
+import { WritingWeightControl } from '../WritingWeightControl';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Field } from '../ui/Field';
@@ -16,6 +17,9 @@ import type { ProjectDraft } from './useProjectDraft';
 
 export interface ProjectCardFormProps {
   readonly draft: ProjectDraft;
+  readonly currentChapterNo?: number;
+  readonly writingWeights?: WritingWeightConfig;
+  readonly onSaveWritingWeights?: (next: WritingWeightConfig | undefined, message: string) => void;
   readonly projectTitleReport: TitleUniquenessReport | null;
   readonly checkingProjectTitle: boolean;
   readonly setProjectTitleReport: Dispatch<SetStateAction<TitleUniquenessReport | null>>;
@@ -26,6 +30,9 @@ export interface ProjectCardFormProps {
 /** 左栏：当前创作项目卡（书名、平台、风格标签、梗概、金手指） */
 export function ProjectCardForm({
   draft,
+  currentChapterNo = 1,
+  writingWeights,
+  onSaveWritingWeights,
   projectTitleReport,
   checkingProjectTitle,
   setProjectTitleReport,
@@ -212,6 +219,14 @@ export function ProjectCardForm({
             className="resize-y"
           />
         </Field>
+
+        {onSaveWritingWeights && (
+          <WritingWeightControl
+            chapterNo={currentChapterNo}
+            value={writingWeights}
+            onSave={onSaveWritingWeights}
+          />
+        )}
       </div>
     </form>
   );

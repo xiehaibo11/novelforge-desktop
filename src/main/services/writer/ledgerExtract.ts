@@ -166,7 +166,7 @@ export function extractLocalChapterLedger(req: ExtractLedgerRequest): ExtractLed
     newEvent,
   ]
     .sort((a, b) => a.chapterNo - b.chapterNo)
-    .slice(-15);
+    .slice(-24);
 
   const updatedLedger: StoryLedger = {
     ...currentLedger,

@@ -24,6 +24,7 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           goldenFinger: project.goldenFinger,
           styles: project.styles,
           writerSkillIds: project.writerSkillIds,
+          writingWeights: project.writingWeights,
         },
         characters,
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
@@ -83,6 +84,7 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           goldenFinger: project.goldenFinger,
           styles: project.styles,
           writerSkillIds: project.writerSkillIds,
+          writingWeights: project.writingWeights,
         },
         characters,
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
@@ -127,6 +129,7 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           goldenFinger: project.goldenFinger,
           styles: project.styles,
           writerSkillIds: project.writerSkillIds,
+          writingWeights: project.writingWeights,
         },
         characters,
         openForeshadows: foreshadows.filter((f) => f.status === 'open'),
@@ -151,6 +154,8 @@ export function useChapterQualityActions(ctx: WriterStudioShared & ChapterListAc
           ...latestChapter,
           content: revised,
           status: 'polished',
+          ...(res.data.warning && !latestChapter.reviewReason
+            ? { reviewReason: '精修未完整完成，请比对修改和原稿后确认。' } : {}),
           otherVersion: {
             content: latestChapter.content,
             ...(typeof latestChapter.aiScore === 'number' ? { aiScore: latestChapter.aiScore } : {}),

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PUBLISH_CONFIG } from '@shared/constants';
 import type { ChapterItem, PublishBatchResponse, PublishChapterRequest } from '@shared/types';
 import { fillChapterScript, submitChapterScript } from '../../src/main/services/publish/fanqieScripts';
+import { testConnector } from '../../src/main/services/publish/connectorTest';
 import type { FanqiePage } from '../../src/main/services/publish/fanqieSession';
 import { openFanqieSession } from '../../src/main/services/publish/fanqieSession';
 import { PublishService } from '../../src/main/services/publishService';
@@ -171,6 +172,50 @@ describe('一键发布到番茄', () => {
     await expect(publishTo(twins, [chapter(6)])).rejects.toThrow('没有和');
     await expect(publishTo(fakeSite(), [chapter(6)], { mode: 'schedule' })).rejects.toThrow('定时');
     await expect(openFanqieSession(fakeSite({ books: 'login' }).page, '武堂', 0)).rejects.toThrow('登录');
+  });
+
+  it('提交后番茄换页把结果冲掉了：先遇瞬时抛错与列表延迟(chapterNo-1)，轮询恢复后仍算成功', async () => {
+    const site = fakeSite({ latest: 5, onSubmit: async () => { throw new Error('页面中途跳转，脚本被冲掉了'); } });
+    const run = site.page.run;
+    let listCalls = 0;
+    const page: FanqiePage = {
+      ...site.page,
+      run: async (script) => {
+        if (!script.includes('/chapter_list/')) return run(script);
+        listCalls += 1;
+        if (listCalls === 1) return 5; // 会话初始化读取最新章号
+        if (listCalls === 2) throw new Error('页面中途跳转，脚本被冲掉了'); // 换页瞬间失败
+        if (listCalls === 3) return 5; // 接口缓存尚未刷新，仍返回上一章号
+        return 6; // 重试后刷出已提交的新章号
+      },
+    };
+    const session = await openFanqieSession(page, '武堂', 1);
+    const result = await session.publish({ chapterNo: 6, title: '第6章：破局', text: '正文内容'.repeat(20), mode: 'publish', usedAi: true });
+    expect(result.message).toContain('已提交番茄审核');
+    expect(session.latestNo()).toBe(6);
+  });
+
+  it('仅有序号无正文的章节名（如 第6章）会被质检拦截，测试连接器失败时也会关闭页面', async () => {
+    const site = fakeSite({ latest: 5 });
+    const blankTitle = { ...chapter(6), title: '第6章' };
+    const res = await publishTo(site, [blankTitle]);
+    expect(site.submitted).toEqual([]);
+    expect(res.results[0]?.ok).toBe(false);
+    expect(res.results[0]?.message).toContain('章节标题尚未正式拟定');
+
+    let closed = false;
+    await expect(
+      testConnector(
+        { ...DEFAULT_PUBLISH_CONFIG, activeConnector: 'fanqie' },
+        () => ({
+          load: async () => { throw new Error('网络断开'); },
+          run: async () => null,
+          stopped: () => undefined,
+          close: () => { closed = true; },
+        }),
+      ),
+    ).rejects.toThrow('网络断开');
+    expect(closed).toBe(true);
   });
 
   it('正文里有特殊字符时，页面脚本仍是合法的 JS', () => {

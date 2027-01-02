@@ -34,7 +34,7 @@ export function BlueprintTitlesSection({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5 text-accent-ink" />
-            剧情短书名 · 优先 3–6 字
+            IP / 国漫品牌书名 · 优先 4–6 字（有冲突 / 有画面 / 可出周边）
           </h3>
           {(() => {
             const reports = activeBlueprint.recommendedTitles
@@ -141,9 +141,9 @@ export function BlueprintTitlesSection({
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         {activeBlueprint.recommendedTitles.length === 0 && (
-          <p className="text-xs text-slate-400">暂无贴合剧情的可用短名，可在上方输入自己的书名查重。</p>
+          <p className="text-xs text-slate-400 lg:col-span-2">暂无贴合剧情的可用短名，可在上方输入自己的书名查重。</p>
         )}
         {orderTitleIdeas(activeBlueprint.recommendedTitles, getReportForIdea).map((idea) => {
           const stripQuotes = (s: string): string => s.replace(/^《|》$/g, '').trim();
@@ -168,7 +168,7 @@ export function BlueprintTitlesSection({
                     {idea.angle}
                   </Badge>
                   <span className="text-xs font-mono tabular-nums text-accent-ink font-semibold">
-                    {isShortBookTitle(idea.title) ? Array.from(bookTitleBody(idea.title)).length + ' 字' : '旧版候选'}
+                    {isShortBookTitle(idea.title) ? Array.from(bookTitleBody(idea.title)).length + ' 字' : '非IP规范·建议换名'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400">{idea.reason}</p>
@@ -181,6 +181,7 @@ export function BlueprintTitlesSection({
                   tone="warning"
                   onClick={() => void handleReplaceConflictingTitle(idea)}
                   disabled={replacingTitleId !== null || batchReplacing || checkingTitles}
+                  title="按 IP / 国漫 / 动画 / 周边品牌标准调用 AI 重拟短书名并全网查重"
                   className="gap-1 px-2.5"
                 >
                   {isReplacing ? <Spinner /> : <RefreshCw className="w-3.5 h-3.5" />}

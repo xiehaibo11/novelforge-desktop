@@ -46,12 +46,27 @@ function parseBooks(raw: unknown): FanqieBook[] | null {
   );
 }
 
-/** 页面刚打开时接口可能还没就绪，隔一会儿再读，读不到返回 null */
-async function readWithRetry<T>(read: () => Promise<T | null>, retryDelayMs: number): Promise<T | null> {
-  for (let i = 0; i < 10; i += 1) {
-    const value = await read();
-    if (value !== null) return value;
-    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+function isWindowClosedError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('发布窗口已关闭') || msg.includes('窗口已关闭');
+}
+
+/** 页面刚打开或刚跳转时接口可能还没就绪，隔一会儿再读，读不到返回 null */
+async function readWithRetry<T>(
+  read: () => Promise<T | null>,
+  retryDelayMs: number,
+  maxAttempts = 10,
+): Promise<T | null> {
+  for (let i = 0; i < maxAttempts; i += 1) {
+    try {
+      const value = await read();
+      if (value !== null) return value;
+    } catch (err: unknown) {
+      if (isWindowClosedError(err)) throw err;
+    }
+    if (i + 1 < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
   }
   return null;
 }
@@ -98,6 +113,17 @@ export async function openFanqieSession(
       const value = await page.run(latestChapterNoScript(book.id));
       return typeof value === 'number' ? value : null;
     }, retryDelayMs);
+  const confirmChapterSubmitted = async (targetNo: number): Promise<boolean> => {
+    const found = await readWithRetry(
+      async () => {
+        const value = await page.run(latestChapterNoScript(book.id));
+        return typeof value === 'number' && value >= targetNo ? value : null;
+      },
+      Math.min(retryDelayMs, 650),
+      5,
+    );
+    return found !== null;
+  };
   const latest = await readLatestNo();
   if (latest === null) {
     throw new Error(`没有读到《${book.name}》在番茄上的最新章号，为避免重复发布已停下`);
@@ -118,8 +144,9 @@ export async function openFanqieSession(
       // 填完时番茄已自动存进草稿箱
       if (input.mode === 'draft') return { remoteUrl, message: '已存到番茄草稿箱' };
       const message = await runStep(page, submitChapterScript({ chapterNo, title, usedAi })).catch(async (err: unknown) => {
-        // 提交后番茄马上换页，会把等结果的脚本冲掉：以番茄上有没有这一章为准，别把发成功的记成失败
-        if ((await readLatestNo().catch(() => null)) === chapterNo) return '已提交番茄审核';
+        if (isWindowClosedError(err)) throw err;
+        // 提交后番茄马上换页，会把等结果的脚本冲掉，且列表接口可能滞后 1-3 秒才同步：轮询直到见到该章号
+        if (await confirmChapterSubmitted(chapterNo).catch(() => false)) return '已提交番茄审核';
         throw err;
       });
       latestNo = chapterNo;

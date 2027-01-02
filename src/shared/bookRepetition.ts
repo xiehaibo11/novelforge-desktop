@@ -130,7 +130,12 @@ export function findOverusedPhrases(chapters: readonly ChapterItem[], setting: B
     project.goldenFinger,
     ...characters.map((c) => `${c.name} ${c.archetype} ${c.notes}`),
     ...(storyLedger
-      ? [...storyLedger.worldRules, ...storyLedger.inventory, ...storyLedger.chapterEvents.flatMap((e) => [e.summary, ...e.keyChanges])]
+      ? [
+          ...storyLedger.worldRules,
+          ...(storyLedger.irreversibleFacts ?? []),
+          ...storyLedger.inventory,
+          ...storyLedger.chapterEvents.flatMap((e) => [e.summary, ...e.keyChanges]),
+        ]
       : []),
     ...written.map((c) => `${c.title} ${c.outlineHook} ${c.outlineConflict} ${c.outlinePayoff}`),
   ].join('\n');

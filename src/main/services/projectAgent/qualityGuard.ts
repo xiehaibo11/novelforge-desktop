@@ -1,5 +1,6 @@
 // 立项防低质与防同质化体检：对照番茄「80%经典框架 + 20%微创新 + 真实代价 + 开篇单主角精简」标准自动输出可改进预警。
 import type { ProjectSettingProposal } from '../../../shared/types';
+import { diagnoseChapterTitle } from '../../../shared/chapterTitle';
 import { isClicheAiCharacterName, isGarbageOrTitleOnlyName } from '../writer/characterFilter';
 
 const CLICHE_GOLDFINGER_RE =
@@ -88,6 +89,10 @@ export function inspectProposalQuality(proposal: ProjectSettingProposal): string
 
   const chaps = proposal.starterChapters ?? [];
   if (chaps.length > 0) {
+    const titleReasons = Array.from(new Set(chaps.flatMap((ch) => diagnoseChapterTitle(ch.title))));
+    if (titleReasons.length > 0) {
+      warnings.push(`初始章节标题不合规：${titleReasons.slice(0, 2).join('；')}。`);
+    }
     const missingHook = chaps.some((ch) => !(ch.hook && ch.hook.trim().length >= 4));
     if (missingHook) {
       warnings.push('黄金开篇细纲有章节缺少明确的章末悬念钩子，建议每章兑现小爽点后抛出新麻烦或两难抉择。');

@@ -1,5 +1,15 @@
 // 项目契约：小说项目、立项请求与融书基因。
+import type { FusionWeights } from './fusion';
+
 export type TargetPlatform = 'fanqie' | 'qidian' | 'feilu' | 'custom';
+
+export type WritingWeightMode = 'auto-stage' | 'manual';
+
+export interface WritingWeightConfig {
+  /** auto-stage：按章节进度自动随前中后期曲线演进；manual：锁定使用当前手动四维权重 */
+  readonly mode: WritingWeightMode;
+  readonly weights: FusionWeights;
+}
 
 export interface NovelProject {
   id: string;
@@ -20,11 +30,16 @@ export interface NovelProject {
   targetChapterWords?: number;
   /** 本书启用的写作技能模块 ID；未设置时用技能包的默认启用项 */
   writerSkillIds?: string[];
+  /** 本书分阶段动态写作权重（自动随章节演进或手动锁定），未设置时默认按章号自动演进 */
+  writingWeights?: WritingWeightConfig;
   updatedAt: string;
 }
 
-/** 作品补丁；writerSkillIds 传 null 表示清掉手动选择，回到「默认项 + 按题材自动匹配」 */
-export type ProjectPatch = Partial<Omit<NovelProject, 'writerSkillIds'>> & { writerSkillIds?: string[] | null };
+/** 作品补丁；writerSkillIds / writingWeights 传 null 表示恢复默认自动模式 */
+export type ProjectPatch = Partial<Omit<NovelProject, 'writerSkillIds' | 'writingWeights'>> & {
+  writerSkillIds?: string[] | null;
+  writingWeights?: WritingWeightConfig | null;
+};
 
 export interface ProjectSummary {
   id: string;

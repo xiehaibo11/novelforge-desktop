@@ -159,26 +159,27 @@ function buildStarterChapters(
   proposal: ApplyProjectProposalRequest['proposal'],
   now: string,
 ): ChapterItem[] {
-  if (!proposal.starterChapters || proposal.starterChapters.length === 0) {
+  // 逐章递进：开书只建第 1 章，写完一章再由 AI 结合正文与账本续推下一章
+  const first = proposal.starterChapters?.slice(0, 1)[0];
+  if (!first) {
     return [];
   }
-  return proposal.starterChapters.map((ch, idx) => {
-    const chapterNo = ch.chapterNo || idx + 1;
-    const rawTitle = ch.title.replace(/^第\s*\d+\s*章[：:\s]*/, '').trim() || `黄金开篇·其${chapterNo}`;
-    return {
-      id: `chap-${Date.now()}-${idx}`,
-      chapterNo,
-      title: formatChapterTitle(chapterNo, rawTitle),
-      volumeName: '第一卷 · 潜龙破局',
-      outlineHook: idx === 0 ? '300字内切入主角迫在眉睫的困境与身份反差' : '承接上章悬念，矛盾升级',
-      outlineConflict: ch.outline || '围绕核心脑洞展开正面冲突与金手指兑现',
-      outlinePayoff: ch.hook || '阶段反杀兑现爽点，并抛出下一章更大危机钩子',
+  const rawTitle = first.title.replace(/^第\s*\d+\s*章[：:\s]*/, '').trim() || '危局初现';
+  return [
+    {
+      id: `chap-${Date.now()}-0`,
+      chapterNo: 1,
+      title: formatChapterTitle(1, rawTitle),
+      volumeName: '第一卷 · 初入破局',
+      outlineHook: '300字内切入主角迫在眉睫的困境与身份反差',
+      outlineConflict: first.outline || '围绕核心脑洞展开正面冲突与金手指兑现',
+      outlinePayoff: first.hook || '阶段反杀兑现爽点，并抛出下一章更大危机钩子',
       memeLine: '',
       content: '',
       status: 'outline',
       updatedAt: now,
-    };
-  });
+    },
+  ];
 }
 
 function buildStarterLedger(

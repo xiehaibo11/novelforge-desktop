@@ -28,6 +28,7 @@ export const WriterChapterRailCard = memo(function WriterChapterRailCard({ chapt
     <div
       // 目录靠这个属性找到章节卡并滚到眼前（useRailFollow）
       data-chapter-id={ch.id}
+      aria-current={selected ? 'true' : undefined}
       onClick={() => onOpen(ch.id)}
       role="button"
       tabIndex={0}
@@ -37,7 +38,7 @@ export const WriterChapterRailCard = memo(function WriterChapterRailCard({ chapt
           onOpen(ch.id);
         }
       }}
-      className={`p-2.5 rounded-xl border cursor-pointer transition-all space-y-1.5 ${
+      className={`h-[112px] flex flex-col justify-between p-2.5 rounded-xl border cursor-pointer transition-colors ${
         selected
           ? 'bg-accent/12 border-accent/60 shadow-sm'
           : 'bg-panel/55 border-border hover:border-slate-500'

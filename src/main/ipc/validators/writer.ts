@@ -1,6 +1,7 @@
 // IPC 入参校验：章节、故事账本、人物与伏笔。
 
 import { pickOtherVersion } from '../../../shared/chapterPolish';
+import { readGate } from '../../../shared/chapterIntegrity';
 import { parseFactDoubts } from '../../../shared/factDoubts';
 import type { ChapterItem, ChapterSceneBeat, CharacterCard, ForeshadowItem, StoryLedger, StoryLedgerEvent } from '../../../shared/types';
 import { CHAPTER_PUBLISH_STATUSES, CHAPTER_STATUSES, CHARACTER_ROLES, FORESHADOW_STATUSES } from '../allowlists';
@@ -43,8 +44,8 @@ export function parseStoryLedger(raw: unknown): StoryLedger | null {
   ) {
     return null;
   }
-  const chapterEvents: StoryLedgerEvent[] = [];
-  for (const item of raw.chapterEvents.slice(-20)) {
+  const eventByNo = new Map<number, StoryLedgerEvent>();
+  for (const item of raw.chapterEvents) {
     if (
       !isRecord(item) ||
       !isFiniteNumber(item.chapterNo) ||
@@ -55,19 +56,27 @@ export function parseStoryLedger(raw: unknown): StoryLedger | null {
     ) {
       return null;
     }
-    chapterEvents.push({
-      chapterNo: Math.max(1, Math.floor(item.chapterNo)),
+    const chapterNo = Math.max(1, Math.floor(item.chapterNo));
+    eventByNo.set(chapterNo, {
+      chapterNo,
       title: item.title.slice(0, 64),
       summary: item.summary.slice(0, 240),
       location: item.location.slice(0, 64),
       keyChanges: item.keyChanges.slice(0, 6),
     });
   }
+  const chapterEvents = Array.from(eventByNo.values())
+    .sort((a, b) => a.chapterNo - b.chapterNo)
+    .slice(-24);
+  const irreversibleFacts = isStringArray(raw.irreversibleFacts)
+    ? Array.from(new Set(raw.irreversibleFacts.map((s) => s.trim().slice(0, 100)).filter(Boolean))).slice(-60)
+    : [];
   return {
     currentTimeLocation: raw.currentTimeLocation.slice(0, 80),
     protagonistState: raw.protagonistState.slice(0, 160),
     inventory: raw.inventory.slice(0, 24),
     worldRules: raw.worldRules.slice(0, 12),
+    ...(irreversibleFacts.length > 0 ? { irreversibleFacts } : {}),
     styleSample: raw.styleSample.slice(0, 1800),
     chapterEvents,
     updatedAt: raw.updatedAt,
@@ -103,6 +112,7 @@ export function parseChapterItem(raw: unknown): ChapterItem | null {
     updatedAt: raw.updatedAt,
     ...pickChapterSkillIds(raw),
     ...pickOtherVersion(raw),
+    ...readGate(raw),
   };
   if (raw.sceneBeats !== undefined) {
     if (!Array.isArray(raw.sceneBeats)) return null;

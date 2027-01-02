@@ -57,7 +57,7 @@ export function FanqiePublishBox({
         {publishing ? '正在发布，请看弹出的番茄窗口…' : '一键发布本章到番茄'}
       </Button>
       <UsedAiSelect usedAi={usedAi} setUsedAi={setUsedAi} />
-      {!loggedIn && <p className="text-[11px] text-warning">请先在右侧扫码登录番茄。</p>}
+      {!loggedIn && <p className="text-[11px] text-warning">请先在弹出的官方后台窗口扫码登录番茄。</p>}
     </div>
   );
 }

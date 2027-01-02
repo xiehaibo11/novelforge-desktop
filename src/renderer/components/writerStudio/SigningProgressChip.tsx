@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import type { DesktopApi } from '@shared/ipc';
 import type { ChapterItem } from '@shared/types';
 import { computeSigningProgress, DEFAULT_SIGNING_MODE, isSigningMode, SIGNING_MODES, type SigningMode } from '@shared/signing';
+import { chapterMetrics } from '../../app/chapterMetrics';
 import { Button } from '../ui/Button';
 import { SigningCheckModal } from './SigningCheckModal';
 
@@ -44,7 +45,7 @@ export function SigningProgressChip({ api, projectId, chapters, totalBookWords, 
   }
 
   const { thresholds } = SIGNING_MODES[mode];
-  const written = chapters.filter((c) => c.content.trim().length > 0).length;
+  const { written } = chapterMetrics(chapters);
   const progress = computeSigningProgress(totalBookWords, written > 0 ? totalBookWords / written : 4000, thresholds);
   const reached = progress.reachedTier > 0;
   const prefix = mode === 'lianzai' ? '签约进度' : mode === 'banlianzai' ? '半连载签约' : '完本签约';

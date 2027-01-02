@@ -10,8 +10,27 @@ export interface SessionCookie {
   readonly domain: string;
 }
 
+const FANQIE_AUTH_COOKIE_NAMES = new Set<string>([
+  'sessionid',
+  'sessionid_ss',
+  'sid_tt',
+  'uid_tt',
+  'uid_tt_ss',
+]);
+
+const NON_AUTH_COOKIE_HINTS =
+  /(csrf|xsrf|mstoken|secsdk|ttwid|__ac_|s_v_web_id|webid|device_?id|fp_?token|uuid|verify_?fp)/i;
+
 const AUTH_HINTS =
   /(session|sid_tt|uid_tt|passport|token|uin|skey|pt2gguin|ywguid|writer|author|login|auth|userid|uid|zhid|jjuid|cookie_user|access_?token|c_csc|qimao_?user|wtzw_?token|sq_?token|faloo)/i;
+
+function isAuthCookie(platform: CreatorPlatformId, cookie: SessionCookie): boolean {
+  if (cookie.value.trim().length === 0) return false;
+  const name = cookie.name.trim().toLowerCase();
+  if (platform === 'fanqie') return FANQIE_AUTH_COOKIE_NAMES.has(name);
+  if (NON_AUTH_COOKIE_HINTS.test(name)) return false;
+  return AUTH_HINTS.test(name);
+}
 
 /** 只认该平台自有登录域下的 cookie，微信/QQ 等几个平台共用的登录域不算 */
 export function isPlatformCookie(platform: CreatorPlatformId, cookie: SessionCookie): boolean {
@@ -27,7 +46,7 @@ export function buildCreatorAuthStatus(
 ): CreatorPortalAuthStatus {
   const meta = CREATOR_PLATFORMS[platform];
   const platformCookies = allCookies.filter((cookie) => isPlatformCookie(platform, cookie));
-  const loggedIn = platformCookies.some((c) => AUTH_HINTS.test(c.name) && c.value.trim().length > 0);
+  const loggedIn = platformCookies.some((c) => isAuthCookie(platform, c));
   return {
     platform,
     loggedIn,

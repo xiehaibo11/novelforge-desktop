@@ -184,7 +184,7 @@ export function FusionStudioView({
   }, [deconstructedBooks, onPreselectedBookIdsConsumed, pickDefaultSelection, preselectedBookIds]);
 
   return (
-    <div className="p-6 max-w-[1520px] mx-auto space-y-5">
+    <div className="p-5 xl:p-6 max-w-[1560px] mx-auto space-y-5">
       <FusionStudioHeader
         deconstructedBooks={deconstructedBooks}
         fusionHistory={fusionHistory}
@@ -202,21 +202,22 @@ export function FusionStudioView({
         onNavigateToWriter={onNavigateToWriter}
       />
 
-      {/* Two-Column Workbench: 42% Left / 58% Right */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <FusionBookAssetsPanel
-          deconstructedBooks={deconstructedBooks}
-          selection={selection}
-          config={config}
-          importOwn={importOwn}
-          onClearBooks={onClearBooks}
-          onNavigateToFanqie={onNavigateToFanqie}
-          setCompanionSeedDecon={setCompanionSeedDecon}
-          onNotify={onNotify}
-        />
+      {/* 上段双栏工作台：左拆书资产库（5列）与右融书配置（7列）等高对齐，底部严丝合缝 */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div className="xl:col-span-5 xl:relative min-h-[420px]">
+          <FusionBookAssetsPanel
+            deconstructedBooks={deconstructedBooks}
+            selection={selection}
+            config={config}
+            importOwn={importOwn}
+            onClearBooks={onClearBooks}
+            onNavigateToFanqie={onNavigateToFanqie}
+            setCompanionSeedDecon={setCompanionSeedDecon}
+            onNotify={onNotify}
+          />
+        </div>
 
-        {/* Right Column (58%): Fusion Configurator + Blueprint Viewer */}
-        <section className="w-full lg:w-[58%] space-y-5">
+        <div className="xl:col-span-7">
           <FusionConfigPanel
             config={config}
             selection={selection}
@@ -228,26 +229,28 @@ export function FusionStudioView({
             onNotify={onNotify}
             setCompanionSeedDecon={setCompanionSeedDecon}
           />
-          <BlueprintPreviewCard
-            project={project}
-            fusionHistory={fusionHistory}
-            onLaunchFromBlueprint={onLaunchFromBlueprint}
-            setLaunchModalState={setLaunchModalState}
-            onRemoveBlueprint={onRemoveBlueprint}
-            onClearBlueprints={onClearBlueprints}
-            onSendToDeAi={onSendToDeAi}
-            subTab={subTab}
-            setSubTab={setSubTab}
-            selection={selection}
-            active={active}
-            chapterFilter={chapterFilter}
-            titleChecks={titleChecks}
-            replacement={replacement}
-            generation={generation}
-            blueprintExport={blueprintExport}
-          />
-        </section>
+        </div>
       </div>
+
+      {/* 下段全宽舞台：融书蓝图预览（推荐书名、核心设定、分章细纲、试写开篇全宽舒展呈现） */}
+      <BlueprintPreviewCard
+        project={project}
+        fusionHistory={fusionHistory}
+        onLaunchFromBlueprint={onLaunchFromBlueprint}
+        setLaunchModalState={setLaunchModalState}
+        onRemoveBlueprint={onRemoveBlueprint}
+        onClearBlueprints={onClearBlueprints}
+        onSendToDeAi={onSendToDeAi}
+        subTab={subTab}
+        setSubTab={setSubTab}
+        selection={selection}
+        active={active}
+        chapterFilter={chapterFilter}
+        titleChecks={titleChecks}
+        replacement={replacement}
+        generation={generation}
+        blueprintExport={blueprintExport}
+      />
 
       <FusionStudioModals
         api={api}

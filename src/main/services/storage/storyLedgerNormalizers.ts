@@ -44,28 +44,30 @@ export function normalizeStoryLedger(raw: unknown): StoryLedger {
   if (!isRecord(raw)) {
     return fallback;
   }
-  const strList = (val: unknown, max: number, maxLen: number): string[] =>
-    Array.isArray(val)
-      ? Array.from(
-          new Set(
-            val
-              .filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
-              .map((s) => s.trim().slice(0, maxLen)),
-          ),
-        ).slice(0, max)
-      : [];
+  const strList = (val: unknown, max: number, maxLen: number, keepLatest = false): string[] => {
+    if (!Array.isArray(val)) return [];
+    const deduped = Array.from(
+      new Set(
+        val
+          .filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+          .map((s) => s.trim().slice(0, maxLen)),
+      ),
+    );
+    return keepLatest ? deduped.slice(-max) : deduped.slice(0, max);
+  };
 
-  const chapterEvents: StoryLedgerEvent[] = [];
+  const eventByNo = new Map<number, StoryLedgerEvent>();
   if (Array.isArray(raw.chapterEvents)) {
-    for (const item of raw.chapterEvents.slice(-20)) {
+    for (const item of raw.chapterEvents) {
       if (!isRecord(item) || typeof item.summary !== 'string') continue;
       const summary = item.summary.trim().slice(0, 220);
       if (!summary) continue;
-      chapterEvents.push({
-        chapterNo:
-          typeof item.chapterNo === 'number' && Number.isFinite(item.chapterNo) && item.chapterNo >= 1
-            ? Math.floor(item.chapterNo)
-            : chapterEvents.length + 1,
+      const chapterNo =
+        typeof item.chapterNo === 'number' && Number.isFinite(item.chapterNo) && item.chapterNo >= 1
+          ? Math.floor(item.chapterNo)
+          : eventByNo.size + 1;
+      eventByNo.set(chapterNo, {
+        chapterNo,
         title: typeof item.title === 'string' ? item.title.trim().slice(0, 64) : '',
         summary,
         location: typeof item.location === 'string' ? item.location.trim().slice(0, 48) : '',
@@ -73,6 +75,10 @@ export function normalizeStoryLedger(raw: unknown): StoryLedger {
       });
     }
   }
+  const chapterEvents = Array.from(eventByNo.values())
+    .sort((a, b) => a.chapterNo - b.chapterNo)
+    .slice(-24);
+  const irreversibleFacts = strList(raw.irreversibleFacts, 60, 100, true);
 
   return {
     currentTimeLocation:
@@ -81,8 +87,9 @@ export function normalizeStoryLedger(raw: unknown): StoryLedger {
       typeof raw.protagonistState === 'string' ? raw.protagonistState.trim().slice(0, 160) : '',
     inventory: strList(raw.inventory, 24, 40),
     worldRules: strList(raw.worldRules, 12, 160),
+    ...(irreversibleFacts.length > 0 ? { irreversibleFacts } : {}),
     styleSample: typeof raw.styleSample === 'string' ? raw.styleSample.trim().slice(0, 1800) : '',
-    chapterEvents: chapterEvents.sort((a, b) => a.chapterNo - b.chapterNo).slice(-15),
+    chapterEvents: chapterEvents.sort((a, b) => a.chapterNo - b.chapterNo).slice(-24),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : fallback.updatedAt,
   };
 }

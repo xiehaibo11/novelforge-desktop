@@ -1,8 +1,10 @@
 # 穿书热更工坊 · NovelForge Desktop
 
+> **桌面端基线为 Tauri 1.0.47。** 后续开发、修复、打包、升级与更新统一沿用 Tauri 2 + Rust，禁止使用 Electron。1.0.47 是应用版本的起点，升级时从最新 Tauri 版本继续。详见[开发约定](AGENTS.md)。
+
 > 面向中文长篇网文连载作者的本地 AI 创作桌面工坊 —— 基于 **Rust + Tauri 2 + React 19 + TypeScript**，打通 **选题立项 → 热门雷达与拆书融书 → 四幕真流式写章 → 双 AI 事实核对 → 主编审稿与定点去 AI 味 → 短剧分镜 → 连载发布** 全流程。
 
-![Version](https://img.shields.io/badge/version-1.0.38-blue)
+![Version](https://img.shields.io/badge/version-1.0.49-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-2.x%20(Rust)-orange)
 ![React](https://img.shields.io/badge/React-19-61dafb)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -71,11 +73,14 @@ cargo test --manifest-path src-tauri/Cargo.toml
 # 4. 运行桌面端真机冒烟自测（含安全策略、文件、流式联网、窗口隔离）
 npm run smoke
 
-# 5. 构建 macOS 原生安装包（.app 约 13 MB）
-npm run package:tauri -- --bundles app
+# 只验证写作、精修、目录切页与本地文件及流式传输
+npm run smoke -- --desktop
+
+# 5. 构建 macOS 应用及安装盘
+npm run package:tauri
 ```
 
-打包产物位于 `src-tauri/target/release/bundle/macos/穿书热更工坊.app`。
+应用位于 `src-tauri/target/release/bundle/macos/穿书热更工坊.app`，安装盘位于 `src-tauri/target/release/bundle/dmg/`。仅需应用时使用 `npm run package:tauri -- --bundles app`。安装或更新后请核对应用标识 `com.novelforge.tauri` 和目标版本。
 
 ---
 
@@ -85,7 +90,7 @@ npm run package:tauri -- --bundles app
 ├── src/
 │   ├── main/                 # 核心业务层（LLM 适配、四幕写作、事实核对、审稿精修、拆书融书、本地存储）
 │   │   ├── ipc/              # 进程内通道与参数校验
-│   │   ├── platform/         # Tauri / Electron 统一宿主适配层（零 node:* 耦合）
+│   │   ├── platform/         # 平台接口，桌面端使用 Tauri 实现，单测使用 Node 实现
 │   │   └── services/         # writer / llm / projectAgent / fanqie / fusion / deAi / publish / videoDrama
 │   ├── renderer/             # React 19 + Tailwind CSS 桌面端界面与自定义主题系统
 │   └── shared/               # 前后端共享类型、常量、番茄作家课堂技能库与纯工具函数
@@ -98,6 +103,8 @@ npm run package:tauri -- --bundles app
 ---
 
 ## 工程规范
+
+书库批量读取、编辑状态、目录按需渲染与复验方法见[桌面端架构说明](docs/DESKTOP_RENDERING.md)。
 
 - **模块化红线**：`src/`、`tests/`、`src-tauri/src/` 下所有源码文件严格控制在 **300 行以内**，详情见 [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md) 与 [docs/CODE_GOVERNANCE.md](docs/CODE_GOVERNANCE.md)。
 - **数据安全**：书稿与资产保存在用户本机应用数据目录，采用原子写入与变更前自动备份，敏感凭据加密落盘且不会上传至任何第三方中转服务器。

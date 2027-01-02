@@ -130,6 +130,7 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
     foreshadows.length > 0 ||
     storyLedger.chapterEvents.length > 0 ||
     storyLedger.worldRules.length > 0 ||
+    (storyLedger.irreversibleFacts?.length ?? 0) > 0 ||
     storyLedger.inventory.length > 0 ||
     Boolean(storyLedger.styleSample.trim()) ||
     Boolean(project.premise.trim()) ||
@@ -147,7 +148,7 @@ export function useWriterStudioState(props: WriterStudioViewProps): WriterStudio
   charactersRef.current = characters;
   foreshadowsRef.current = foreshadows;
   activeChapterIdRef.current = activeChapter?.id ?? null;
-  storyLedgerRef.current = storyLedger;
+  if (ledgerSaveTimerRef.current === null) storyLedgerRef.current = storyLedger;
   targetChapterWordsRef.current = targetChapterWords;
 
   return {

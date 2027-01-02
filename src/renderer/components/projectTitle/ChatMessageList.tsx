@@ -1,5 +1,5 @@
 // 作品设定对话消息流列表：完整呈现空态引导、加载态、错误重试态、历史气泡、实时流式气泡与追问胶囊（纯展示组件）。
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { AlertCircle, Bot, GraduationCap, RefreshCw, User } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -28,14 +28,23 @@ export function ChatMessageList({
   const derivativeSubMode = chat.session?.derivativeSubMode ?? 'fusion-remix';
   const referenceBookIds = chat.session?.referenceBookIds ?? [];
   const messages = chat.session?.messages ?? [];
-  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+  const lastAssistant = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'assistant') return messages[i];
+    }
+    return undefined;
+  }, [messages]);
   const activeSuggestions =
     chat.streamingSuggestions.length > 0
       ? chat.streamingSuggestions
       : (lastAssistant?.suggestions ?? []);
 
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const frame = requestAnimationFrame(() => {
+      const list = scrollEndRef.current?.parentElement;
+      if (list && list.clientHeight > 0) list.scrollTop = list.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [messages.length, chat.streamingText, chat.streamingTools.length, chat.streamingCards.length]);
 
   if (chat.loadingSession) {
@@ -63,7 +72,7 @@ export function ChatMessageList({
   }
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto py-3 pr-1 flex flex-col gap-3.5">
+    <div data-nf-streaming={chat.isStreaming} className="flex-1 min-h-0 overflow-y-auto py-3 pr-1 flex flex-col gap-3.5">
       {messages.length === 0 && !chat.isStreaming ? (
         <ChatOnboardingCards
           creationMode={creationMode}

@@ -91,7 +91,9 @@ describe('WriterService 融书开书', () => {
     expect(launched.projects.length).toBeGreaterThanOrEqual(2);
     expect(launched.project.title).toBe('《诡境伪神：我靠地下古墓规律骗过死亡游戏》');
     expect(launched.project.goldenFinger).toContain('规则漏洞透视');
-    expect(launched.chapters).toHaveLength(3);
+    expect(launched.chapters).toHaveLength(1);
+    expect(launched.chapters[0].chapterNo).toBe(1);
+    expect(launched.chapters[0].volumeName).toBe('第一卷 · 初入破局');
     // U1：第 1 章只保留细纲，正文由 AI 现写，样稿不再填入
     expect(launched.chapters[0].content).toBe('');
     expect(launched.chapters[0].status).toBe('outline');

@@ -39,6 +39,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // [commands:env-fs-shell-secrets]
             env::env_snapshot,
+            fs::fs_book_counts,
             fs::fs_read,
             fs::fs_write,
             fs::fs_exists,

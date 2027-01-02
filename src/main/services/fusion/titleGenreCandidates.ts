@@ -3,12 +3,14 @@ import type { FusionBlueprint } from '../../../shared/types';
 import { isShortBookTitle } from '../../../shared/bookTitle';
 import { GENERIC_GENRE_TOKENS, TITLE_STOP_PHRASES } from './titleTokens';
 
-export type TitlePlot = Pick<FusionBlueprint, 'logline' | 'goldenFinger' | 'worldRule' | 'goldenThreeChapters'>;
+export type TitlePlot = Pick<FusionBlueprint, 'logline' | 'goldenFinger' | 'worldRule' | 'goldenThreeChapters'> & {
+  readonly protagonistCard?: string;
+};
 export interface PlotTerm { readonly word: string; readonly kind: string; readonly weight: number }
 
 export function plotText(plot: TitlePlot): string {
   const opening = plot.goldenThreeChapters.slice(0, 3).flatMap((ch) => [ch.title, ch.hook, ch.conflict, ch.payoff]);
-  return [plot.logline, plot.goldenFinger, plot.worldRule, ...opening]
+  return [plot.logline, plot.goldenFinger, plot.worldRule, plot.protagonistCard ?? '', ...opening]
     .map((s) => (typeof s === 'string' ? s : '').slice(0, 1600).replace(/《[^》]*》/g, ' ')
       .replace(/【[^】]*权重[^】]*】/g, (tag) => tag.replace(/^【|（.*$/g, ''))
       .replace(/【[^】]*(?:融合|题材|自由|机制|权重|规则|世界观|体系|专属)[^】]*】/g, ' ').replace(/第\d+章[：:]?/g, ''))
@@ -26,7 +28,7 @@ const vocabulary: readonly [string, string][] = [
 export function isSpecific(word: string): boolean {
   return isShortBookTitle(word) && !TITLE_STOP_PHRASES.has(word) && !GENERIC_GENRE_TOKENS.has(word) &&
     !/^(?:规则|主角|底牌|武者|世界|命运|力量|修炼|能力|成长|战斗|觉醒|危机|隐藏|高阶|提纯|真相|上限|天才|废材|无名|普通人|秘术|残篇|灵根|兵器|饭馆|生产环境|数据化|新世界|半夜|左肋漏气|退场|功法|白银|城市|商机|自动掉线|触发|降临|金句|升阶|成长线|逆天悟性|火毒反噬)$/.test(word) &&
-    !/自动掉线|权重|密度|专属|底牌|世界法则|玩梗|自由融合|玄幻仙侠|悬疑规则怪谈|历史权谋|科幻末世|程序员穿书|独特|高概念|体系|设定|法则说明|主线|机制|简介|剧情|示例|话术|样本|核心|阶段|故事|等级|冲突|人设|背景|梗概|规则漏洞|角色|技能|诸天万界/.test(word);
+    !/自动掉线|权重|密度|专属|底牌|世界法则|玩梗|自由融合|玄幻仙侠|悬疑规则怪谈|历史权谋|科幻末世|程序员穿书|独特|高概念|体系|设定|法则说明|主线|机制|简介|剧情|示例|话术|样本|核心|阶段|故事|等级|冲突|人设|背景|梗概|规则漏洞|角色|技能|诸天万界|不容|不得|不可|严禁|导致|触发|消耗/.test(word);
 }
 
 export function collectPlotTerms(text: string): PlotTerm[] {
@@ -40,8 +42,14 @@ export function collectPlotTerms(text: string): PlotTerm[] {
   for (const m of text.matchAll(/[「【“『]([\p{Script=Han}0-9]{2,8})[」】”』]/gu)) {
     const word = m[1].replace(/^[半一两三][枚颗把座间]/, '');
     if (/毁天灭地|禁止|不准|你|我|他|她|是|了|怎么|什么|必须|不许|的|不要|^最|^神级/.test(word)) continue;
-    add(word, '专名', 15);
-    if (word.length >= 5) add(word.replace(/图鉴|图谱|系统|面板|手册|档案$/, ''), '核心器物', 18);
+    const strippedTool = word.replace(/(?:图鉴|图谱|系统|面板|手册|档案)$/, '');
+    if (strippedTool !== word && strippedTool.length >= 2) {
+      // 仅对明确带「图鉴/系统/面板/手册/档案」后缀的外挂本体标为「核心器物」，严禁把任意 5 字状态词或俗语误标成器物
+      add(strippedTool, '核心器物', 18);
+    } else if (word.length <= 5) {
+      // 6–8 字带引号短语多为口诀、规矩或说明词，不直接抓取充当书名
+      add(word, '专名', 13);
+    }
   }
   // 明确标注名称的设定也能识别词表之外的专名。
   for (const m of text.matchAll(/(?:名叫|名为|称作|唤作|人称|号称)([\p{Script=Han}]{2,6})(?=的|[，。；\s]|$)/gu)) {

@@ -5,6 +5,7 @@ import type {
   PublishChapterItemResult,
   PublishApiConnectorId,
 } from '../../../shared/types';
+import { chapterHold } from '../../../shared/chapterIntegrity';
 import { CREATOR_PLATFORMS } from '../../../shared/constants';
 import { cleanChapterForPublish } from '../../../shared/textFormat';
 import { countNonWsChars } from './publishFormat';
@@ -125,7 +126,12 @@ export async function publishChapters(
       indentParagraphs: config.indentParagraphs,
     });
 
-    // 发布前质检拦截：与 checkChaptersQuality 共用规则；跳过质检时只拦截空正文
+    // 跳过常规质检不能将中断稿或待核稿投递到外部。
+    const hold = chapterHold(chapter);
+    if (hold) {
+      stopped = toFanqie;
+      return skipResult(chapter, req, `请先在写作页核对本章：${hold}`, nowIso);
+    }
     if (!req.bypassQualityGate) {
       const quality = evaluateChapterQuality(chapter, config);
       if (!quality.passed) {

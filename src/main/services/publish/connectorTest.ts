@@ -20,13 +20,16 @@ export async function testConnector(
 
   if (connector === 'fanqie') {
     const page = openFanqiePage();
-    const books = await listFanqieBooks(page);
-    page.close();
-    return {
-      latencyMs: Math.max(1, Date.now() - startedAt),
-      target: '番茄作家后台',
-      detail: `番茄已登录，账号里有 ${books.length} 本书：${books.map((b) => `《${b.name}》`).join('、')}`,
-    };
+    try {
+      const books = await listFanqieBooks(page);
+      return {
+        latencyMs: Math.max(1, Date.now() - startedAt),
+        target: '番茄作家后台',
+        detail: `番茄已登录，账号里有 ${books.length} 本书：${books.map((b) => `《${b.name}》`).join('、')}`,
+      };
+    } finally {
+      page.close();
+    }
   }
 
   if (connector === 'webhook') {

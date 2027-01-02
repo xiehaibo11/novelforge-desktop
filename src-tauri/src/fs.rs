@@ -1,5 +1,6 @@
 //! 文件命令。每条命令先过范围检查（见 scope.rs），磁盘读写放到阻塞线程池，不占异步运行时的核心线程。
 
+pub(crate) mod book_counts;
 mod ops;
 pub(crate) mod scope;
 
@@ -47,6 +48,15 @@ fn body_bytes(body: &InvokeBody) -> CmdResult<Vec<u8>> {
         InvokeBody::Json(value) => serde_json::from_value(value.clone())
             .map_err(|_| CmdError::new("EIO", "写入内容必须是字节")),
     }
+}
+
+/// 一次返回未打开作品的章数与字数。
+#[tauri::command]
+pub async fn fs_book_counts(
+    scope: Scope<'_>,
+    names: Vec<String>,
+) -> CmdResult<Vec<Option<book_counts::Counts>>> {
+    with_scope(scope, move |s| book_counts::read_all(s, &names)).await
 }
 
 /// 读整个文件，原样回字节（界面层自己解码）：4 MB 的书稿不用再包一层 JSON 字符串

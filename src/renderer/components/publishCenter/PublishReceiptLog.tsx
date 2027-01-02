@@ -10,8 +10,10 @@ export interface PublishReceiptLogProps {
 export function PublishReceiptLog({ lastPublishResults }: PublishReceiptLogProps): ReactElement {
   return (
     <div className="p-4 rounded-2xl bg-surface border border-border space-y-2.5">
-      <h3 className="text-xs font-semibold text-slate-200">本次一键发布回执</h3>
-      <div className="space-y-1.5">
+      <h3 className="text-xs font-semibold text-slate-200">
+        本次一键发布回执（{lastPublishResults.length} 章）
+      </h3>
+      <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
         {lastPublishResults.map((item) => (
           <div
             key={`${item.chapterId}-${item.publishedAt}`}

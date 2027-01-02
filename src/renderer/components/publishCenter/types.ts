@@ -21,6 +21,7 @@ export interface PublishCenterViewProps {
   chapters: ChapterItem[];
   polish: BatchPolish;
   settings: AppSettings;
+  isActive?: boolean;
   resetVersion?: number;
   initialSubTab?: PublishSubTab | null;
   onInitialSubTabConsumed?: () => void;

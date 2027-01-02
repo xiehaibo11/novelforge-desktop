@@ -51,7 +51,7 @@ export function PortalQueueAside({
           合规极速发文助手 · {CREATOR_PLATFORMS[activePlatform].label}
         </h3>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          {CREATOR_PLATFORMS[activePlatform].loginHint}。在右侧官方新建章节框中依次粘贴下方清洗好的标题与正文，人工点官方「发布/定时发布」，100% 零风控。
+          {CREATOR_PLATFORMS[activePlatform].loginHint}。在弹出的官方后台新建章节框中依次粘贴下方清洗好的标题与正文，人工点官方「发布/定时发布」，100% 零风控。
         </p>
       </div>
 
@@ -183,7 +183,7 @@ export function PortalQueueAside({
               )}
               <div className="space-y-0.5 text-[11px] leading-relaxed">
                 <div className="font-semibold">
-                  发布前核对：在右侧官方编辑页勾选「AI 辅助创作 / AI 写作」
+                  发布前核对：在弹出的官方编辑页勾选「AI 辅助创作 / AI 写作」
                 </div>
                 <p className="text-[10px] opacity-80">
                   番茄、起点等平台均已支持 AI 辅助创作合规发布；若本章使用 AI 扩写，请按平台规范勾选官方 AI 标识并确认正文已做去 AI 味精修。
@@ -202,7 +202,7 @@ export function PortalQueueAside({
               }}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              ④ 已在右侧提交发布 → 标记已发并切下一章
+              ④ 已在官方后台提交发布 → 标记已发并切下一章
             </Button>
           </div>
         </div>
